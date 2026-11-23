@@ -234,7 +234,6 @@ describe('zigbee2mqtt numericType', () => {
     });
   });
 
-
   describe('ZLinky TIC phase voltage features', () => {
     // each phase must carry its own type: anything resolving a feature by
     // category+type would read phase 2 for the phase-3 feature otherwise
