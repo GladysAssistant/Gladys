@@ -150,7 +150,10 @@ merge exactly as two neighboring buttons do.
 - **Preview**: the usual components of a tariff are named in the language of the user
   (`mobile.previewComponents`: energy, subscription); another key is shown as the tariff writes
   it. Quantities (kWh, number of intervals) and amounts are written in the language of the
-  user, with the same separators. The label of a rate comes from the tariff itself.
+  user, with the same separators. The label of a rate comes from the tariff: the labels the
+  templates write (`peak`, `off-peak` and their Tempo colours, `red off-peak`…, in any case) are
+  translated, colour then slot ("Rouge HC" in French), as on desktop (`formatTierLabel`,
+  `energy-contracts.md` 8.2); any other label is shown as the tariff writes it.
 
 ## E. Settings (`MobileEnergySettings.jsx`, `contracts/MobileCalendars.jsx`)
 
