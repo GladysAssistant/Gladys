@@ -9,12 +9,15 @@ import ChartHeaderValues from './ChartHeaderValues';
 import mergeArray from '../../../utils/mergeArray';
 import {
   getHeaderValues,
+  getPeriodKey,
   getRangeLabel,
   getSeriesStats,
+  getStatsDecimals,
   getNiceRange,
   getSeriesTimeRange,
-  getPinchRange,
-  roundWith2DecimalIfNeeded
+  getMinZoomSpan,
+  widenZoomRange,
+  getPinchRange
 } from './chartUtils';
 import style from './style.css';
 
@@ -23,7 +26,7 @@ const STAT_COLUMNS = ['min', 'avg', 'max', 'last'];
 // says nothing more by being taller
 const TIMELINE_ROW_HEIGHT = 80;
 
-const formatStat = value => (value === null || value === undefined ? '–' : roundWith2DecimalIfNeeded(value));
+const formatStat = (value, decimals) => (value === null || value === undefined ? '–' : value.toFixed(decimals));
 
 /**
  * @description The chart of a card, enlarged over the dashboard to be read closely: the same
@@ -48,15 +51,12 @@ class ChartExpandedView extends Component {
   componentWillReceiveProps(nextProps) {
     const opening = nextProps.open && !this.props.open;
     const devicesChanged = nextProps.seriesKey !== this.props.seriesKey;
-    const periodChanged = nextProps.interval !== this.props.interval || nextProps.offset !== this.props.offset;
-    const loaded = nextProps.series !== this.props.series || (this.props.loading && !nextProps.loading);
-    // Between a change of period and its values, the chart still shows the previous period: a
-    // zoom started there would be a range of that period, applied to the next one
-    if (periodChanged) {
-      this.waitingForPeriod = true;
-    } else if (loaded) {
-      this.waitingForPeriod = false;
-    }
+    // the period picked, and the period of the values the chart shows: the second one follows
+    // the first once its values are loaded
+    const periodChanged =
+      nextProps.interval !== this.props.interval ||
+      nextProps.offset !== this.props.offset ||
+      nextProps.seriesPeriod !== this.props.seriesPeriod;
     // a view opens on the whole period with every series, and a zoom belongs to the period it
     // was made on — a pinch under way included
     if (opening || devicesChanged || periodChanged) {
@@ -68,6 +68,12 @@ class ChartExpandedView extends Component {
       this.setState({ zoomRange: null });
     }
   }
+
+  // Between a change of period and its values, the chart still shows the previous period: a zoom
+  // started there would be a range of that period, applied to the next one. The values say which
+  // period they are of (`seriesPeriod`), so no zoom starts until they are the ones of the period
+  // picked.
+  showsThePeriodPicked = () => this.props.seriesPeriod === getPeriodKey(this.props.interval, this.props.offset);
 
   componentWillUnmount() {
     this.setChartRef(null);
@@ -131,7 +137,7 @@ class ChartExpandedView extends Component {
     this.stopPinch();
     const grid = this.chartElement.querySelector('.apexcharts-grid');
     const fullRange = Array.isArray(this.props.series) ? getSeriesTimeRange(this.props.series) : null;
-    if (event.touches.length !== 2 || !grid || !fullRange || this.waitingForPeriod) {
+    if (event.touches.length !== 2 || !grid || !fullRange || !this.showsThePeriodPicked()) {
       return;
     }
     // the plot is measured once, for the same reason
@@ -145,6 +151,7 @@ class ChartExpandedView extends Component {
     this.pinch = {
       plot,
       fullRange,
+      minSpan: getMinZoomSpan(this.props.series, fullRange),
       targets,
       frame: null,
       start: {
@@ -170,7 +177,7 @@ class ChartExpandedView extends Component {
       event.preventDefault();
     }
     const { distance, ratio } = this.readPinch(event.touches, pinch.plot);
-    pinch.range = getPinchRange(pinch.start, distance, ratio, pinch.fullRange);
+    pinch.range = getPinchRange(pinch.start, distance, ratio, pinch.fullRange, pinch.minSpan);
     // one draw per frame, whatever the pace of the touch events
     if (!pinch.frame) {
       pinch.frame = requestAnimationFrame(() => {
@@ -180,12 +187,19 @@ class ChartExpandedView extends Component {
     }
   };
 
-  // A selection dragged while the values of a new period are awaited is not kept: the chart is
-  // drawn again with those values, on the whole period
+  // The selection dragged on the chart. One made while the values of a new period are awaited is
+  // not kept: the chart is drawn again with those values, on the whole period. One shorter than
+  // the shortest zoom is widened: zoomed closer than its points, a curve shows nothing.
   handleZoomChange = zoomRange => {
-    if (!this.waitingForPeriod) {
-      this.setState({ zoomRange });
+    if (!this.showsThePeriodPicked()) {
+      return;
     }
+    const fullRange = zoomRange && Array.isArray(this.props.series) ? getSeriesTimeRange(this.props.series) : null;
+    this.setState({
+      zoomRange: fullRange
+        ? widenZoomRange(zoomRange, fullRange, getMinZoomSpan(this.props.series, fullRange))
+        : zoomRange
+    });
   };
 
   resetZoom = () => {
@@ -262,6 +276,9 @@ class ChartExpandedView extends Component {
   renderStats(series, colors) {
     const { hiddenSeriesIndexes, zoomRange } = this.state;
     const stats = this.getStats(series, zoomRange);
+    // the unit of each series is the one of its summary (none for a series with no value)
+    const units = series.map((oneSeries, index) => (this.props.featuresSummary[index] || {}).unit);
+    const decimals = getStatsDecimals(stats, units);
     const labels = this.props.dictionary.dashboard.boxes.chart;
     // a lone series has nothing to be told apart from, and cannot be hidden
     const canToggle = series.length > 1;
@@ -313,7 +330,7 @@ class ChartExpandedView extends Component {
                   )}
                 </th>
                 {STAT_COLUMNS.map(column => (
-                  <td key={column}>{formatStat(oneStats && oneStats[column])}</td>
+                  <td key={column}>{formatStat(oneStats && oneStats[column], decimals[index][column])}</td>
                 ))}
               </tr>
             );
@@ -339,8 +356,7 @@ class ChartExpandedView extends Component {
       error,
       errorDetail,
       featuresSummary,
-      unit,
-      variationDownIsPositive,
+      allUnitsAreSame,
       nbFeaturesDisplayed,
       onPrevious,
       onNext,
@@ -402,11 +418,7 @@ class ChartExpandedView extends Component {
         <div class={style.expanded}>
           <div class={style.expandedTop}>
             {displayHeaderValues ? (
-              <ChartHeaderValues
-                unit={unit}
-                variationDownIsPositive={variationDownIsPositive}
-                {...getHeaderValues(featuresSummary, hiddenSeriesIndexes)}
-              />
+              <ChartHeaderValues {...getHeaderValues(featuresSummary, hiddenSeriesIndexes, allUnitsAreSame)} />
             ) : (
               zoomBar
             )}

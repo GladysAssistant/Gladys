@@ -31,9 +31,6 @@ const DEFAULT_COLORS = [
 ];
 const DEFAULT_COLORS_NAME = ['blue', 'red', 'green', 'yellow', 'purple', 'aqua', 'pink', 'orange', 'grey'];
 
-// The shortest range of the x axis a zoom may show
-const MIN_ZOOM_RANGE_IN_MS = 10 * 1000;
-
 class ApexChartComponent extends Component {
   chartRef = createRef();
   // One instance for the life of the chart, so the tooltip positioning state
@@ -311,10 +308,7 @@ class ApexChartComponent extends Component {
         }
         const { xaxis } = config;
         const zoomed = xaxis && Number.isFinite(xaxis.min) && Number.isFinite(xaxis.max);
-        // a selection of a few pixels would leave a chart with nothing on it
-        this.props.onZoomChange(
-          zoomed ? { min: xaxis.min, max: Math.max(xaxis.max, xaxis.min + MIN_ZOOM_RANGE_IN_MS) } : null
-        );
+        this.props.onZoomChange(zoomed ? { min: xaxis.min, max: xaxis.max } : null);
       }
     };
   }

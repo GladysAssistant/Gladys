@@ -1,5 +1,20 @@
 import dayjs from 'dayjs';
 
+import { DEVICE_FEATURE_UNITS } from '../../../../../server/utils/constants';
+
+// The units whose values are better lower: a variation that goes down is shown as good news
+const UNITS_WHEN_DOWN_IS_POSITIVE = [
+  DEVICE_FEATURE_UNITS.WATT_HOUR,
+  DEVICE_FEATURE_UNITS.KILOWATT_HOUR,
+  DEVICE_FEATURE_UNITS.WATT,
+  DEVICE_FEATURE_UNITS.KILOWATT,
+  DEVICE_FEATURE_UNITS.AQI,
+  DEVICE_FEATURE_UNITS.PPM,
+  DEVICE_FEATURE_UNITS.PPB,
+  DEVICE_FEATURE_UNITS.DECIBEL,
+  DEVICE_FEATURE_UNITS.UV_INDEX
+];
+
 const ONE_HOUR_IN_MINUTES = 60;
 const TWELVE_HOURS_IN_MINUTES = 12 * 60;
 const ONE_DAY_IN_MINUTES = 24 * 60;
@@ -80,22 +95,33 @@ const calculateVariation = (firstValue, lastValue) => {
   return Math.round(((lastValue - firstValue) / Math.abs(firstValue)) * 100);
 };
 
-// Compute the values displayed in the header of the box (last value + variation over the period)
-// from the per-series summaries, ignoring the series hidden by the user in the chart legend.
-// The variation is the one of the averaged value, so the two numbers describe the same thing:
-// "the average of the visible series is now X, that is Y% more/less than at the start of the period".
-const getHeaderValues = (featuresSummary, hiddenSeriesIndexes) => {
+// The period a chart shows, as one value: what the series loaded for a period are tagged with
+const getPeriodKey = (interval, offset) => `${interval}:${offset}`;
+
+// Compute the values displayed in the header of the box (last value, its unit, and the variation
+// over the period) from the per-series summaries ({ firstValue, lastValue, unit }, null for a
+// series with no value), ignoring the series hidden by the user in the chart legend.
+// When every series has the same unit, the header averages the visible ones, and the variation is
+// the one of the averaged value, so the two numbers describe the same thing: "the average of the
+// visible series is now X, that is Y% more/less than at the start of the period". Values of
+// different units cannot be averaged: the header is then the first visible series alone, with its
+// own unit — hiding that one hands the header to the next, rather than leaving it empty.
+const getHeaderValues = (featuresSummary, hiddenSeriesIndexes, allUnitsAreSame) => {
   const visibleSummaries = featuresSummary.filter(
     (summary, index) => summary !== null && !hiddenSeriesIndexes.includes(index)
   );
   if (visibleSummaries.length === 0) {
-    return { variation: undefined, lastValueRounded: null };
+    return { variation: undefined, lastValueRounded: null, unit: undefined, variationDownIsPositive: false };
   }
-  const firstValue = average(visibleSummaries.map(summary => summary.firstValue));
-  const lastValue = average(visibleSummaries.map(summary => summary.lastValue));
+  const summaries = allUnitsAreSame ? visibleSummaries : [visibleSummaries[0]];
+  const firstValue = average(summaries.map(summary => summary.firstValue));
+  const lastValue = average(summaries.map(summary => summary.lastValue));
+  const { unit } = summaries[0];
   return {
     variation: calculateVariation(firstValue, lastValue),
-    lastValueRounded: roundWith2DecimalIfNeeded(lastValue)
+    lastValueRounded: roundWith2DecimalIfNeeded(lastValue),
+    unit,
+    variationDownIsPositive: UNITS_WHEN_DOWN_IS_POSITIVE.includes(unit)
   };
 };
 
@@ -188,23 +214,76 @@ const getSeriesTimeRange = series => {
   return min === null || max <= min ? null : { min, max };
 };
 
-// A pinch never zooms closer than this share of the period: a handful of points, on which the
-// curve says nothing more
-const MIN_ZOOM_SHARE = 1 / 50;
-// ... and a pinch that opens back to nearly all of it is a way out of the zoom
+// The decimals shown in the table of the series, per series and per column. Series of the same
+// unit (`units`, one per series) share them, so their digits line up down a column: what their
+// values need (2 at most), and one more for the average, which falls between the values. Series
+// of another unit keep their own: a CO2 in ppm does not get the decimals of a temperature.
+const countDecimals = value => {
+  const hundredths = Math.round(Math.abs(value) * 100);
+  if (hundredths % 100 === 0) {
+    return 0;
+  }
+  return hundredths % 10 === 0 ? 1 : 2;
+};
+
+const getStatsDecimals = (stats, units) => {
+  const decimalsByUnit = {};
+  stats.forEach((oneStats, index) => {
+    if (oneStats) {
+      decimalsByUnit[units[index]] = Math.max(
+        decimalsByUnit[units[index]] || 0,
+        countDecimals(oneStats.min),
+        countDecimals(oneStats.max),
+        countDecimals(oneStats.last)
+      );
+    }
+  });
+  return stats.map((oneStats, index) => {
+    const decimals = decimalsByUnit[units[index]] || 0;
+    return { min: decimals, max: decimals, last: decimals, avg: Math.min(2, decimals + 1) };
+  });
+};
+
+// The shortest range a zoom shows, whatever the chart
+const MIN_ZOOM_RANGE_IN_MS = 10 * 1000;
+// ... and for a value chart, in points of its densest series: closer than that, the range may
+// hold no point at all, and the curve and the table have nothing left to say
+const MIN_ZOOM_POINTS = 4;
+// A pinch that opens back to nearly all of the period is a way out of the zoom
 const FULL_ZOOM_SHARE = 0.98;
+
+// The shortest range of the x axis a zoom may show on these series. A binary (timeline) chart is
+// made of segments, not of points: a short one (a door opened for a minute) is worth zooming on.
+const getMinZoomSpan = (series, fullRange) => {
+  const fullSpan = fullRange.max - fullRange.min;
+  const nbPoints = Math.max(0, ...series.map(oneSeries => oneSeries.data.filter(Array.isArray).length));
+  if (nbPoints < 2) {
+    return Math.min(fullSpan, MIN_ZOOM_RANGE_IN_MS);
+  }
+  const step = fullSpan / (nbPoints - 1);
+  return Math.min(fullSpan, Math.max(MIN_ZOOM_RANGE_IN_MS, MIN_ZOOM_POINTS * step));
+};
+
+// A range picked on the chart (a selection of the mouse), widened around its middle when it is
+// shorter than the shortest zoom, and kept inside the period then. A range long enough is
+// returned as it is.
+const widenZoomRange = (range, fullRange, minSpan) => {
+  if (range.max - range.min >= minSpan) {
+    return range;
+  }
+  const middle = (range.min + range.max) / 2;
+  const min = Math.max(fullRange.min, Math.min(middle - minSpan / 2, fullRange.max - minSpan));
+  return { min: Math.round(min), max: Math.round(min + minSpan) };
+};
 
 // The range of the x axis a pinch gives. `start` is the gesture as it began: the range shown
 // then (`span`, in ms), the distance between the two fingers and the instant that was under their
 // middle (`anchor`). That instant stays under the middle of the fingers (`ratio`, their position
 // along the plot, 0 to 1) while they spread or close, so the same gesture zooms and pans.
-// Returns null once the whole period is back.
-const getPinchRange = (start, distance, ratio, fullRange) => {
+// Never shorter than `minSpan`, and null once the whole period is back.
+const getPinchRange = (start, distance, ratio, fullRange, minSpan) => {
   const fullSpan = fullRange.max - fullRange.min;
-  const span = Math.min(
-    fullSpan,
-    Math.max(fullSpan * MIN_ZOOM_SHARE, (start.span * start.distance) / Math.max(1, distance))
-  );
+  const span = Math.min(fullSpan, Math.max(minSpan, (start.span * start.distance) / Math.max(1, distance)));
   if (span >= fullSpan * FULL_ZOOM_SHARE) {
     return null;
   }
@@ -221,10 +300,14 @@ export {
   notNullNotUndefined,
   roundWith2DecimalIfNeeded,
   getHeaderValues,
+  getPeriodKey,
   getPeriodLabel,
   getRangeLabel,
   getSeriesStats,
   getNiceRange,
+  getStatsDecimals,
   getSeriesTimeRange,
+  getMinZoomSpan,
+  widenZoomRange,
   getPinchRange
 };

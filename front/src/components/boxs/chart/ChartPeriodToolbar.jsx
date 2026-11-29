@@ -13,6 +13,8 @@ import { INTERVAL_LABELS, getIntervals, getPeriodLabel } from './chartUtils';
 class ChartPeriodToolbar extends Component {
   dropdownRef = createRef();
 
+  intervalButtonRef = createRef();
+
   state = { dropdown: false };
 
   setDropdown = dropdown => {
@@ -31,6 +33,19 @@ class ChartPeriodToolbar extends Component {
     }
   };
 
+  // Escape closes the menu, and only the menu: the listener is on the capture phase, ahead of the
+  // one of the sheet the toolbar may be in, which would close the whole enlarged view
+  handleKeyDown = event => {
+    if (event.key !== 'Escape' || !this.state.dropdown) {
+      return;
+    }
+    event.stopPropagation();
+    this.setDropdown(false);
+    if (this.intervalButtonRef.current) {
+      this.intervalButtonRef.current.focus();
+    }
+  };
+
   toggleDropdown = () => this.setDropdown(!this.state.dropdown);
 
   selectInterval = interval => {
@@ -40,10 +55,12 @@ class ChartPeriodToolbar extends Component {
 
   componentDidMount() {
     document.addEventListener('mousedown', this.handleClickOutside);
+    document.addEventListener('keydown', this.handleKeyDown, true);
   }
 
   componentWillUnmount() {
     document.removeEventListener('mousedown', this.handleClickOutside);
+    document.removeEventListener('keydown', this.handleKeyDown, true);
   }
 
   render({ interval, offset, chartType, language, dictionary, onPrevious, onNext, onBackToNow }, { dropdown }) {
@@ -61,7 +78,14 @@ class ChartPeriodToolbar extends Component {
         </button>
 
         <div class={style.toolbarBody} ref={this.dropdownRef}>
-          <button type="button" class={style.intervalButton} onClick={this.toggleDropdown}>
+          <button
+            type="button"
+            class={style.intervalButton}
+            onClick={this.toggleDropdown}
+            aria-haspopup="true"
+            aria-expanded={dropdown ? 'true' : 'false'}
+            ref={this.intervalButtonRef}
+          >
             <Text id={INTERVAL_LABELS[interval]} />
             <i class={cx('fe fe-chevron-down', style.intervalChevron, { [style.intervalChevronOpen]: dropdown })} />
           </button>

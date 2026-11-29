@@ -493,7 +493,14 @@
 
 /* touch-action: a finger scrolls the sheet up and down from the chart, and
    everything else is left to the chart — one finger reads the values, two
-   pinch the zoom (the browser must not zoom the page instead) */
+   pinch the zoom (the browser must not zoom the page instead). The rule is
+   said again on the chart's <svg>: the theme sets `svg { touch-action: none }`,
+   and what a touch may do is what every element under it allows — the plot
+   would refuse the scroll its container offers. */
+.expandedChart :global(svg) {
+  touch-action: pan-y;
+}
+
 .expandedChart {
   position: relative;
   flex: 0 0 auto;

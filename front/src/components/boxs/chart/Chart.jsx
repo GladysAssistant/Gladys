@@ -6,7 +6,7 @@ import localizedFormat from 'dayjs/plugin/localizedFormat';
 
 import { Text } from 'preact-i18n';
 import style from './style.css';
-import { WEBSOCKET_MESSAGE_TYPES, DEVICE_FEATURE_UNITS } from '../../../../../server/utils/constants';
+import { WEBSOCKET_MESSAGE_TYPES } from '../../../../../server/utils/constants';
 import { checkAndConvertUnit } from '../../../../../server/utils/units';
 import get from 'get-value';
 import withIntlAsProp from '../../../utils/withIntlAsProp';
@@ -14,23 +14,11 @@ import ApexChartComponent from './ApexChartComponent';
 import ChartPeriodToolbar from './ChartPeriodToolbar';
 import ChartHeaderValues from './ChartHeaderValues';
 import ChartExpandedView from './ChartExpandedView';
-import { ONE_HOUR_IN_MINUTES, intervalByName, notNullNotUndefined, getHeaderValues } from './chartUtils';
+import { ONE_HOUR_IN_MINUTES, intervalByName, notNullNotUndefined, getHeaderValues, getPeriodKey } from './chartUtils';
 import { getDeviceName } from '../../../utils/device';
 import { formatHttpError } from '../../../utils/formatErrors';
 
 dayjs.extend(localizedFormat);
-
-const UNITS_WHEN_DOWN_IS_POSITIVE = [
-  DEVICE_FEATURE_UNITS.WATT_HOUR,
-  DEVICE_FEATURE_UNITS.KILOWATT_HOUR,
-  DEVICE_FEATURE_UNITS.WATT,
-  DEVICE_FEATURE_UNITS.KILOWATT,
-  DEVICE_FEATURE_UNITS.AQI,
-  DEVICE_FEATURE_UNITS.PPM,
-  DEVICE_FEATURE_UNITS.PPB,
-  DEVICE_FEATURE_UNITS.DECIBEL,
-  DEVICE_FEATURE_UNITS.UV_INDEX
-];
 
 const getDeviceValueByAggregateFunction = (value, aggregateFunction) => {
   if (aggregateFunction === 'min') {
@@ -127,6 +115,9 @@ class Chartbox extends Component {
     await this.setState({ loading: true, error: null, errorDetail: null });
     try {
       const maxStates = 300;
+      // the period these values are asked for: the enlarged view tells with it whether the chart
+      // already shows the period picked
+      const seriesPeriod = getPeriodKey(this.state.interval, this.state.offset);
 
       const queryParams = {
         interval: this.state.interval,
@@ -225,6 +216,7 @@ class Chartbox extends Component {
       }
       const newState = {
         series,
+        seriesPeriod,
         loading: false,
         initialized: true,
         emptySeries,
@@ -232,23 +224,20 @@ class Chartbox extends Component {
       };
 
       if (data.length > 0 && this.props.box.chart_type !== 'timeline') {
-        const unit = unitsByFeature[0];
-
         // Convert distance units if necessary
         const userUnitPreference = this.props.user.distance_unit_preference;
-        let displayUnit = unit;
 
         // We check if all deviceFeatures selected are in the same unit
         const allUnitsAreSame = this.props.box.units ? allEqual(unitsByFeature) : false;
 
-        // First and last value of the period for each feature (one entry per series, in the same
-        // order as the chart series). If all features share the same unit, they are all summarized
-        // and averaged together, otherwise only the first feature is displayed.
-        // The header (last value + variation) is derived from these summaries, restricted to the
-        // series currently visible in the chart legend (see getHeaderValues).
+        // First and last value of the period for each feature, with its unit (one entry per series,
+        // in the same order as the chart series). The header (last value + variation) is derived
+        // from these summaries, restricted to the series currently visible in the chart legend:
+        // averaged when all features share the same unit, the first visible one alone otherwise
+        // (see getHeaderValues).
         const featuresSummary = data.map((oneFeature, index) => {
           const { values } = oneFeature;
-          if (values.length === 0 || (!allUnitsAreSame && index > 0)) {
+          if (values.length === 0) {
             return null;
           }
           const firstElement = values[0];
@@ -259,20 +248,18 @@ class Chartbox extends Component {
             return null;
           }
           // Convert the value if it is a convertible unit
-          const { value: firstValue, unit: firstElementUnit } = checkAndConvertUnit(
+          const { value: firstValue, unit } = checkAndConvertUnit(
             rawFirstValue,
-            unit,
+            unitsByFeature[index],
             userUnitPreference
           );
-          const { value: lastValue } = checkAndConvertUnit(rawLastValue, unit, userUnitPreference);
-          displayUnit = firstElementUnit;
-          return { firstValue, lastValue };
+          const { value: lastValue } = checkAndConvertUnit(rawLastValue, unitsByFeature[index], userUnitPreference);
+          return { firstValue, lastValue, unit };
         });
 
         newState.featuresSummary = featuresSummary;
-        newState.variationDownIsPositive = UNITS_WHEN_DOWN_IS_POSITIVE.includes(displayUnit);
-        newState.unit = displayUnit;
-        Object.assign(newState, getHeaderValues(featuresSummary, this.state.hiddenSeriesIndexes));
+        newState.allUnitsAreSame = allUnitsAreSame;
+        Object.assign(newState, getHeaderValues(featuresSummary, this.state.hiddenSeriesIndexes, allUnitsAreSame));
       }
       await this.setState(newState);
     } catch (e) {
@@ -307,7 +294,7 @@ class Chartbox extends Component {
       }
       return {
         hiddenSeriesIndexes,
-        ...getHeaderValues(prevState.featuresSummary, hiddenSeriesIndexes)
+        ...getHeaderValues(prevState.featuresSummary, hiddenSeriesIndexes, prevState.allUnitsAreSame)
       };
     });
   };
@@ -377,7 +364,9 @@ class Chartbox extends Component {
       error,
       errorDetail,
       expanded,
-      featuresSummary
+      featuresSummary,
+      allUnitsAreSame,
+      seriesPeriod
     }
   ) {
     const { box } = this.props;
@@ -534,9 +523,9 @@ class Chartbox extends Component {
             emptySeries={emptySeries}
             error={error}
             errorDetail={errorDetail}
+            seriesPeriod={seriesPeriod}
             featuresSummary={featuresSummary}
-            unit={unit}
-            variationDownIsPositive={variationDownIsPositive}
+            allUnitsAreSame={allUnitsAreSame}
             nbFeaturesDisplayed={nbFeaturesDisplayed}
             onPrevious={this.navigateToPreviousPeriod}
             onNext={this.navigateToNextPeriod}

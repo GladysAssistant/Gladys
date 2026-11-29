@@ -89,9 +89,9 @@ describe('Dashboard chart box: enlarged view', () => {
       cy.get('.apexcharts-yaxis').should('exist');
       cy.get('[data-cy="chart-expanded-stats"] tbody tr').should('have.length', 2);
     });
-    // min / average / max / last
-    statsOfRow(0).should('deep.equal', ['10', '22', '34', '34']);
-    statsOfRow(1).should('deep.equal', ['5', '6.80', '50', '5']);
+    // min / average / max / last: the same decimals down a column, one more for the average
+    statsOfRow(0).should('deep.equal', ['10', '22.0', '34', '34']);
+    statsOfRow(1).should('deep.equal', ['5', '6.8', '50', '5']);
   });
 
   it('hides a series from its row, but never the last one shown', () => {
@@ -156,6 +156,22 @@ describe('Dashboard chart box: enlarged view', () => {
       .should('be.visible');
   });
 
+  it('closes the period menu alone on Escape, then the view', () => {
+    const labels = Cypress.env('i18n').dashboard.boxes.chart;
+    openExpandedView();
+    cy.get('[data-cy="chart-expanded"]')
+      .contains('button', labels.lastDay)
+      .as('periodButton');
+    cy.get('@periodButton').should('have.attr', 'aria-expanded', 'false');
+    cy.get('@periodButton').click();
+    cy.get('@periodButton').should('have.attr', 'aria-expanded', 'true');
+    cy.get('body').type('{esc}');
+    cy.get('@periodButton').should('have.attr', 'aria-expanded', 'false');
+    cy.get('[data-cy="chart-expanded"]').should('be.visible');
+    cy.get('body').type('{esc}');
+    cy.get('[data-cy="chart-expanded"]').should('not.exist');
+  });
+
   it('zooms on a selection: the statistics follow the range, and the pill resets it', () => {
     openExpandedView();
     cy.get('[data-cy="chart-expanded-reset-zoom"]').should('not.exist');
@@ -177,10 +193,51 @@ describe('Dashboard chart box: enlarged view', () => {
       expect(Number(stats[3])).to.be.lessThan(34);
     });
     // the peak of the second series (the middle of the period) is out of the range
-    statsOfRow(1).should('deep.equal', ['5', '5', '5', '5']);
+    statsOfRow(1).should('deep.equal', ['5', '5.0', '5', '5']);
     cy.get('[data-cy="chart-expanded-reset-zoom"]').click();
     cy.get('[data-cy="chart-expanded-reset-zoom"]').should('not.exist');
-    statsOfRow(0).should('deep.equal', ['10', '22', '34', '34']);
+    statsOfRow(0).should('deep.equal', ['10', '22.0', '34', '34']);
+  });
+
+  it('never zooms closer than a few points: a tiny selection is widened', () => {
+    openExpandedView();
+    cy.get('[data-cy="chart-expanded"] .apexcharts-svg').then($svg => {
+      const grid = $svg.find('.apexcharts-grid')[0].getBoundingClientRect();
+      const y = grid.top + grid.height / 2;
+      // 15px: a few minutes of a period with one point an hour
+      const from = { clientX: grid.left + grid.width * 0.5, clientY: y, which: 1, button: 0, force: true };
+      const to = { ...from, clientX: from.clientX + 15 };
+      cy.wrap($svg).trigger('mousedown', from);
+      cy.wrap($svg).trigger('mousemove', { ...from, clientX: from.clientX + 8 });
+      cy.wrap($svg).trigger('mousemove', to);
+      cy.wrap($svg).trigger('mouseup', to);
+    });
+    cy.get('[data-cy="chart-expanded-reset-zoom"]').should('be.visible');
+    // the range holds points: the table still has something to say
+    statsOfRow(0).should(stats => {
+      expect(stats[0]).to.not.equal('–');
+      expect(Number(stats[2])).to.be.greaterThan(Number(stats[0]));
+    });
+  });
+
+  it('gives the headline to the next series when the units differ and the first one is hidden', () => {
+    const units = Cypress.env('i18n').deviceFeatureUnitShort;
+    // a temperature and a CO2: two units, nothing to average
+    cy.intercept('GET', STATES_URL, request => {
+      const states = buildStates();
+      states[1].deviceFeature.unit = 'ppm';
+      request.reply(states);
+    }).as('getStates');
+    openExpandedView();
+    cy.get('[data-cy="chart-expanded"] .h1')
+      .should('contain', '34')
+      .and('contain', units.celsius);
+    cy.get('[data-cy="chart-expanded-stats"] tbody tr')
+      .eq(0)
+      .click();
+    cy.get('[data-cy="chart-expanded"] .h1')
+      .should('contain', '5')
+      .and('contain', units.ppm);
   });
 
   it('opens as a sheet on a phone, and Escape closes it', () => {
