@@ -14,7 +14,8 @@ import { MobilePasswordField, MobileNotice, BigButton, kitStyle } from '../../co
 
 // What stops the creation before the form: nothing can be typed that would change it
 const BLOCKING_ERRORS = [
-  { prop: 'invitationError', textId: 'gatewaySignup.invalidInvitationError' },
+  { prop: 'invitationInvalid', textId: 'gatewaySignup.invalidInvitationError' },
+  { prop: 'invitationUnreachable', textId: 'gatewaySignup.invitationUnreachableError' },
   { prop: 'browserNotCompatible', textId: 'gatewaySignup.browserNotCompatibleError' }
 ];
 
@@ -52,7 +53,12 @@ const GeneratingKeys = props => (
  * bottom bar, then the wait while the keys are generated. Same props as the desktop form.
  */
 const MobileSignupGateway = props => {
-  const flags = { ...props, browserNotCompatible: !props.browserCompatible };
+  const flags = {
+    ...props,
+    invitationInvalid: props.invitationError === 'INVALID',
+    invitationUnreachable: props.invitationError === 'UNREACHABLE',
+    browserNotCompatible: !props.browserCompatible
+  };
   const blocking = BLOCKING_ERRORS.find(candidate => flags[candidate.prop]);
   const requestError = REQUEST_ERRORS.find(candidate => props[candidate.prop]);
   const generating = props.currentStep === 2;

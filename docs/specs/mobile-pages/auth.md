@@ -278,6 +278,12 @@ new account** in the bottom bar, with the refusal of the server above it (addres
 no subscription, unknown). While the keys are generated in the browser the screen only waits;
 once the account exists: "Your account is created" and **Sign in** in the bottom bar. An
 invitation that cannot be read, or a browser without WebCrypto, shows its reason and no form.
+The invitation lookup (`GET /invitations/:token` of the Gateway) tells two reasons apart, on
+every screen size, by the HTTP status: only a `404` says the invitation is dead — unknown,
+cancelled or already accepted; an invitation does not expire — ("invalid, already used or was
+cancelled": sign in if the account exists, otherwise ask the person who invited you for a new
+one); no answer, a `5xx` or the rate limit (`429`) say nothing about it ("Could not reach Gladys
+Plus… your invitation may still be valid": check the connection and reload).
 
 A new attempt starts from a clean form on every screen size: the container forgets what the
 previous one was refused for (the fields and the banner used to keep the errors of the attempt

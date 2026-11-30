@@ -30,9 +30,15 @@ const SignupForm = ({ children, ...props }) => (
         </div>
       )}
 
-      {props.invitationError && (
+      {props.invitationError === 'INVALID' && (
         <div class="alert alert-danger" role="alert">
           <Text id="gatewaySignup.invalidInvitationError" />
+        </div>
+      )}
+
+      {props.invitationError === 'UNREACHABLE' && (
+        <div class="alert alert-danger" role="alert">
+          <Text id="gatewaySignup.invitationUnreachableError" />
         </div>
       )}
 

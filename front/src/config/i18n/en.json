@@ -8591,7 +8591,8 @@
     "browserNotCompatibleError": "Sorry, your browser is not compatible with the Gladys Gateway. Your browser should support the WebCrypto API.",
     "tokenError": "You have to subscribe to the Gladys Community Package on Gladys website first!",
     "unknownError": "An unknown error occurred. Please try again later.",
-    "invalidInvitationError": "We cannot retrieve your invitation. Reload the page to try again. If it still fails, the invitation was probably already used or has expired: if you already created your account, simply sign in, otherwise ask the person who invited you to send you a new one."
+    "invalidInvitationError": "This invitation link is invalid, already used or was cancelled. If you already created your account, simply sign in. Otherwise, ask the person who invited you to send you a new invitation.",
+    "invitationUnreachableError": "Could not reach Gladys Plus to retrieve your invitation. Check your connection and reload the page: your invitation may still be valid."
   },
   "gatewaySubscribe": {
     "registerGladysPlus": "Register to Gladys Plus",

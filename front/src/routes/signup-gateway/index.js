@@ -1,6 +1,7 @@
 import { Component } from 'preact';
 import { connect } from 'unistore/preact';
 import linkState from 'linkstate';
+import get from 'get-value';
 import SignupForm from './SignupForm';
 import SignupBase from './SignupBase';
 import SignupGeneratingKeys from './SignupGeneratingKeys';
@@ -119,7 +120,12 @@ class SignupPage extends Component {
       this.props.session.gatewayClient
         .getInvitation(this.props.token)
         .then(invitation => this.setState({ email: invitation.email }))
-        .catch(() => this.setState({ invitationError: true }));
+        .catch(e => {
+          // only a 404 says the invitation is dead (unknown, cancelled or already accepted): no
+          // answer, a 5xx or the rate limit (429) say nothing about it, it may still be valid
+          const status = get(e, 'response.status');
+          this.setState({ invitationError: status === 404 ? 'INVALID' : 'UNREACHABLE' });
+        });
     }
   };
 
