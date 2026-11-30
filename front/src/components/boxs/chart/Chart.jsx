@@ -16,6 +16,7 @@ import ChartHeaderValues from './ChartHeaderValues';
 import ChartExpandedView from './ChartExpandedView';
 import { ONE_HOUR_IN_MINUTES, intervalByName, notNullNotUndefined, getHeaderValues, getPeriodKey } from './chartUtils';
 import { getDeviceName } from '../../../utils/device';
+import { lineValuesWithValuesInForce, timelineValuesWithStateInForce } from './valuesInForce';
 import { formatHttpError } from '../../../utils/formatErrors';
 
 dayjs.extend(localizedFormat);
@@ -129,7 +130,27 @@ class Chartbox extends Component {
         queryParams.offset = this.state.offset;
       }
 
-      const data = await this.props.httpClient.get(`/api/v1/device_feature/aggregated_states`, queryParams);
+      const rawData = await this.props.httpClient.get(`/api/v1/device_feature/aggregated_states`, queryParams);
+      // `values` is only what was recorded; the value in force at the bounds of the period comes next to
+      // it, for a feature that is set (a setpoint, a mode, a switch). Holding it over the period is a
+      // drawing decision of this box: the series and the header are drawn from these points.
+      const periodEndTime = dayjs()
+        .subtract(this.state.offset, 'minute')
+        .valueOf();
+      const periodStartTime = periodEndTime - this.state.interval * 60 * 1000;
+      const aggregateFunction = this.props.box.aggregate_function;
+      const data = rawData.map(oneFeature => ({
+        ...oneFeature,
+        values:
+          this.props.box.chart_type === 'timeline'
+            ? timelineValuesWithStateInForce(oneFeature, periodStartTime)
+            : lineValuesWithValuesInForce(oneFeature, {
+                periodStart: periodStartTime,
+                periodEnd: periodEndTime,
+                aggregateFunction,
+                displayedValue: value => getDeviceValueByAggregateFunction(value, aggregateFunction)
+              })
+      }));
 
       let emptySeries = true;
 
