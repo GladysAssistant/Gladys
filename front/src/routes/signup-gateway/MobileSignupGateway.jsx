@@ -131,9 +131,6 @@ const MobileSignupGateway = props => {
               <Text id="gatewaySignup.signin" />
             </a>
           </div>
-          <div class={kitStyle.footnote}>
-            <Text id="gatewaySignup.supportText" />
-          </div>
           <MobileAuthBar error={!blocking && requestError && <Text id={requestError.textId} />}>
             {!blocking && (
               <BigButton variant="primary" type="submit" data-cy="signup-gateway-submit">
