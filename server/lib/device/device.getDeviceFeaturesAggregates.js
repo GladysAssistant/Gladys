@@ -1,6 +1,6 @@
 const db = require('../../models');
 const { NotFoundError, BadParameters } = require('../../utils/coreErrors');
-const { carryForwardAggregates, carryForwardBinaryStates } = require('./device.carryForwardAggregates');
+const { getValuesInForce } = require('./device.getValuesInForce');
 
 const NON_BINARY_QUERY = `
   WITH intervals AS (
@@ -122,7 +122,7 @@ async function getDeviceFeaturesAggregates(
     throw new BadParameters('Invalid offset parameter. Must be a positive number.');
   }
 
-  // Real bounds of the period, for the points returned to the client
+  // Real bounds of the period, for the values in force
   const realEndDate = new Date(Date.now() - offset * 60 * 1000);
   const realStartDate = new Date(Date.now() - (offset + interval) * 60 * 1000);
 
@@ -143,16 +143,6 @@ async function getDeviceFeaturesAggregates(
 
   if (isBinary) {
     values = await db.duckDbReadConnectionAllAsync(BINARY_QUERY, deviceFeature.id, startDate, endDate, maxStates);
-    // A switch left on for days has no state change in the period: start the timeline with the state in force.
-    // A push (a button press) is an event, not a state that lasts, so it is not carried.
-    if (deviceFeature.type === 'binary') {
-      values = await carryForwardBinaryStates({
-        deviceFeature,
-        values,
-        startDate: realStartDate,
-        startDateForQuery: startDate,
-      });
-    }
   } else if (groupBy) {
     // Use the grouped query when groupBy is specified
     values = await db.duckDbReadConnectionAllAsync(GROUPED_QUERY, groupBy, deviceFeature.id, startDate, endDate);
@@ -171,17 +161,25 @@ async function getDeviceFeaturesAggregates(
       ...value,
       count_value: Number(value.count_value),
     }));
-    // A value that is set and does not move (a setpoint left as it is for days) has no state in the
-    // period: carry the value in force so the curve is still displayed.
-    values = await carryForwardAggregates({
-      deviceFeature,
-      values,
-      startDate: realStartDate,
-      endDate: realEndDate,
-      startDateForQuery: startDate,
-      endDateForQuery: endDate,
-    });
   }
+
+  // A value that is set and does not move (a setpoint, a switch left on for days) has no state in the
+  // period. The value in force is returned next to the recorded values, which stay strictly what was
+  // recorded: the chart box draws the hold. A push is an event, not a state that lasts, and a grouped
+  // chart sums or averages periods, so neither gets one.
+  const valuesInForce =
+    deviceFeature.type === 'push' || (!isBinary && groupBy)
+      ? { value_at_start: null, value_at_end: null }
+      : await getValuesInForce({
+          deviceFeature,
+          values,
+          startDate: realStartDate,
+          endDate: realEndDate,
+          startDateForQuery: startDate,
+          endDateForQuery: endDate,
+          // A timeline already carries its last segment to the end of the period
+          withEnd: !isBinary,
+        });
 
   return {
     device: {
@@ -192,6 +190,7 @@ async function getDeviceFeaturesAggregates(
       unit: deviceFeature.unit,
     },
     values,
+    ...valuesInForce,
   };
 }
 
