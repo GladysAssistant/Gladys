@@ -5,20 +5,45 @@ const STATES_URL = '**/api/v1/device_feature/aggregated_states*';
 const HOUR = 60 * 60 * 1000;
 const NB_POINTS = 25;
 
-// Two series over the last 24 hours, one point an hour: the first one climbs from 10 to 34, the
-// second one stays at 5 and peaks at 50 in its middle
-const buildStates = () => {
+// One series of the period that ends now: `times` are the hours of its points, from the start
+// of a 24-hour period
+const buildFeature = (name, times, valueAt) => {
   const end = Math.floor(Date.now() / HOUR) * HOUR;
-  const buildFeature = (name, valueAt) => ({
+  return {
     device: { name },
     deviceFeature: { name, selector: name.toLowerCase().replace(' ', '-'), unit: 'celsius' },
-    values: Array.from({ length: NB_POINTS }, (unused, index) => ({
-      created_at: new Date(end - (NB_POINTS - 1 - index) * HOUR).toISOString(),
+    values: times.map((time, index) => ({
+      created_at: new Date(end - (NB_POINTS - 1 - time) * HOUR).toISOString(),
       value: valueAt(index)
     }))
-  });
-  return [buildFeature('Living room', index => 10 + index), buildFeature('Bedroom', index => (index === 12 ? 50 : 5))];
+  };
 };
+
+const EVERY_HOUR = Array.from({ length: NB_POINTS }, (unused, index) => index);
+
+// Two series over the last 24 hours, one point an hour: the first one climbs from 10 to 34, the
+// second one stays at 5 and peaks at 50 in its middle
+const buildStates = () => [
+  buildFeature('Living room', EVERY_HOUR, index => 10 + index),
+  buildFeature('Bedroom', EVERY_HOUR, index => (index === 12 ? 50 : 5))
+];
+
+// A selection dragged on the plot, from and to a share of its width
+const dragOnChart = (fromRatio, toRatio) =>
+  cy.get('[data-cy="chart-expanded"] .apexcharts-svg').then($svg => {
+    const grid = $svg.find('.apexcharts-grid')[0].getBoundingClientRect();
+    const at = ratio => ({
+      clientX: grid.left + grid.width * ratio,
+      clientY: grid.top + grid.height / 2,
+      which: 1,
+      button: 0,
+      force: true
+    });
+    cy.wrap($svg).trigger('mousedown', at(fromRatio));
+    cy.wrap($svg).trigger('mousemove', at(fromRatio + (toRatio - fromRatio) / 2));
+    cy.wrap($svg).trigger('mousemove', at(toRatio));
+    cy.wrap($svg).trigger('mouseup', at(toRatio));
+  });
 
 const statsOfRow = index =>
   cy
@@ -176,16 +201,7 @@ describe('Dashboard chart box: enlarged view', () => {
     openExpandedView();
     cy.get('[data-cy="chart-expanded-reset-zoom"]').should('not.exist');
     // a selection over the second half of the period
-    cy.get('[data-cy="chart-expanded"] .apexcharts-svg').then($svg => {
-      const grid = $svg.find('.apexcharts-grid')[0].getBoundingClientRect();
-      const y = grid.top + grid.height / 2;
-      const from = { clientX: grid.left + grid.width * 0.6, clientY: y, which: 1, button: 0, force: true };
-      const to = { clientX: grid.left + grid.width * 0.9, clientY: y, which: 1, button: 0, force: true };
-      cy.wrap($svg).trigger('mousedown', from);
-      cy.wrap($svg).trigger('mousemove', { ...from, clientX: from.clientX + 20 });
-      cy.wrap($svg).trigger('mousemove', to);
-      cy.wrap($svg).trigger('mouseup', to);
-    });
+    dragOnChart(0.6, 0.9);
     cy.get('[data-cy="chart-expanded-reset-zoom"]').should('be.visible');
     // the climb of the first series is cut at both ends: its minimum went up, its last value down
     statsOfRow(0).should(stats => {
@@ -201,20 +217,53 @@ describe('Dashboard chart box: enlarged view', () => {
 
   it('never zooms closer than a few points: a tiny selection is widened', () => {
     openExpandedView();
-    cy.get('[data-cy="chart-expanded"] .apexcharts-svg').then($svg => {
-      const grid = $svg.find('.apexcharts-grid')[0].getBoundingClientRect();
-      const y = grid.top + grid.height / 2;
-      // 15px: a few minutes of a period with one point an hour
-      const from = { clientX: grid.left + grid.width * 0.5, clientY: y, which: 1, button: 0, force: true };
-      const to = { ...from, clientX: from.clientX + 15 };
-      cy.wrap($svg).trigger('mousedown', from);
-      cy.wrap($svg).trigger('mousemove', { ...from, clientX: from.clientX + 8 });
-      cy.wrap($svg).trigger('mousemove', to);
-      cy.wrap($svg).trigger('mouseup', to);
-    });
+    // a few minutes of a period with one point an hour
+    dragOnChart(0.5, 0.515);
     cy.get('[data-cy="chart-expanded-reset-zoom"]').should('be.visible');
     // the range holds points: the table still has something to say
     statsOfRow(0).should(stats => {
+      expect(stats[0]).to.not.equal('–');
+      expect(Number(stats[2])).to.be.greaterThan(Number(stats[0]));
+    });
+  });
+
+  it('widens a zoom to where the points are when they are not evenly spaced', () => {
+    // a sensor that spoke five times in four minutes, then once twenty hours later
+    const times = [0, 1 / 60, 2 / 60, 3 / 60, 4 / 60, 20];
+    cy.intercept('GET', STATES_URL, request =>
+      request.reply([
+        buildFeature('Living room', times, index => 10 + index),
+        buildFeature('Bedroom', times, index => 20 + index)
+      ])
+    ).as('getStates');
+    openExpandedView();
+    // a selection in the gap: no point for hours around it
+    dragOnChart(0.45, 0.55);
+    cy.get('[data-cy="chart-expanded-reset-zoom"]').should('be.visible');
+    // the range reached back to the points: the table has values
+    statsOfRow(0).should(stats => {
+      expect(stats[0]).to.not.equal('–');
+      expect(Number(stats[2])).to.be.greaterThan(Number(stats[0]));
+    });
+  });
+
+  it('fits a zoom on the series shown, not on a hidden one', () => {
+    // a point an hour, and a point every six hours
+    cy.intercept('GET', STATES_URL, request =>
+      request.reply([
+        buildFeature('Living room', EVERY_HOUR, index => 10 + index),
+        buildFeature('Bedroom', [0, 6, 12, 18, 24], index => 20 + index)
+      ])
+    ).as('getStates');
+    openExpandedView();
+    cy.get('[data-cy="chart-expanded-stats"] tbody tr')
+      .eq(0)
+      .click();
+    cy.get('[data-cy="chart-expanded"] .apexcharts-series').should('have.length', 1);
+    // a short selection between two points of the series left
+    dragOnChart(0.1, 0.15);
+    cy.get('[data-cy="chart-expanded-reset-zoom"]').should('be.visible');
+    statsOfRow(1).should(stats => {
       expect(stats[0]).to.not.equal('–');
       expect(Number(stats[2])).to.be.greaterThan(Number(stats[0]));
     });

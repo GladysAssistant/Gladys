@@ -246,44 +246,87 @@ const getStatsDecimals = (stats, units) => {
 
 // The shortest range a zoom shows, whatever the chart
 const MIN_ZOOM_RANGE_IN_MS = 10 * 1000;
-// ... and for a value chart, in points of its densest series: closer than that, the range may
-// hold no point at all, and the curve and the table have nothing left to say
+// ... and for a value chart, in points: closer than that, the range may hold no point at all, and
+// the curve and the table have nothing left to say
 const MIN_ZOOM_POINTS = 4;
 // A pinch that opens back to nearly all of the period is a way out of the zoom
 const FULL_ZOOM_SHARE = 0.98;
 
-// The shortest range of the x axis a zoom may show on these series. A binary (timeline) chart is
-// made of segments, not of points: a short one (a door opened for a minute) is worth zooming on.
-const getMinZoomSpan = (series, fullRange) => {
-  const fullSpan = fullRange.max - fullRange.min;
-  const nbPoints = Math.max(0, ...series.map(oneSeries => oneSeries.data.filter(Array.isArray).length));
-  if (nbPoints < 2) {
-    return Math.min(fullSpan, MIN_ZOOM_RANGE_IN_MS);
-  }
-  const step = fullSpan / (nbPoints - 1);
-  return Math.min(fullSpan, Math.max(MIN_ZOOM_RANGE_IN_MS, MIN_ZOOM_POINTS * step));
-};
+// The instants of the points of a value series that hold a value, in order. A binary (timeline)
+// series has none: it is made of segments.
+const getPointTimes = oneSeries =>
+  oneSeries.data
+    .filter(point => Array.isArray(point) && notNullNotUndefined(point[1]) && !Number.isNaN(Number(point[1])))
+    .map(point => point[0])
+    .sort((a, b) => a - b);
 
-// A range picked on the chart (a selection of the mouse), widened around its middle when it is
-// shorter than the shortest zoom, and kept inside the period then. A range long enough is
-// returned as it is.
-const widenZoomRange = (range, fullRange, minSpan) => {
-  if (range.max - range.min >= minSpan) {
+// The narrowest range that holds `range` and at least `nbPoints` of these instants: the points
+// that are missing are taken on the left, on the right or on both sides, whichever widens the
+// least. Null when there are not that many instants.
+const widenToPoints = (range, times, nbPoints) => {
+  const nbBefore = times.filter(time => time < range.min).length;
+  const firstAfter = times.length - times.filter(time => time > range.max).length;
+  const nbMissing = nbPoints - (firstAfter - nbBefore);
+  if (nbMissing <= 0) {
     return range;
   }
-  const middle = (range.min + range.max) / 2;
-  const min = Math.max(fullRange.min, Math.min(middle - minSpan / 2, fullRange.max - minSpan));
-  return { min: Math.round(min), max: Math.round(min + minSpan) };
+  let narrowest = null;
+  for (let nbLeft = 0; nbLeft <= nbMissing; nbLeft += 1) {
+    const nbRight = nbMissing - nbLeft;
+    if (nbLeft <= nbBefore && nbRight <= times.length - firstAfter) {
+      const candidate = {
+        min: nbLeft > 0 ? times[nbBefore - nbLeft] : range.min,
+        max: nbRight > 0 ? times[firstAfter + nbRight - 1] : range.max
+      };
+      if (!narrowest || candidate.max - candidate.min < narrowest.max - narrowest.min) {
+        narrowest = candidate;
+      }
+    }
+  }
+  return narrowest;
+};
+
+// A range picked on the chart (a selection of the mouse, a step of a pinch), widened by the least
+// it takes to have something to show: 10 seconds, and for a value chart four points of one of the
+// series drawn (`series`: the ones on screen, a hidden series has no say). The points are looked
+// for where they are: those of a sensor are not evenly spaced, and a range worked out from an
+// average step may fall in a gap and hold none. A binary chart, made of segments, only has the
+// 10 seconds. Returns null when the range ends up being the whole period: there is no zoom left.
+const fitZoomRange = (range, series, fullRange) => {
+  let fitted = range;
+  if (range.max - range.min < MIN_ZOOM_RANGE_IN_MS) {
+    const min = Math.round((range.min + range.max) / 2 - MIN_ZOOM_RANGE_IN_MS / 2);
+    fitted = { min, max: min + MIN_ZOOM_RANGE_IN_MS };
+  }
+  const timesBySeries = series.map(getPointTimes).filter(times => times.length > 0);
+  if (timesBySeries.length > 0) {
+    // a chart whose series all have fewer points shows them all
+    const nbPoints = Math.min(MIN_ZOOM_POINTS, Math.max(...timesBySeries.map(times => times.length)));
+    const floor = fitted;
+    fitted = timesBySeries
+      .map(times => widenToPoints(floor, times, nbPoints))
+      .filter(candidate => candidate !== null)
+      .reduce((narrowest, candidate) =>
+        candidate.max - candidate.min < narrowest.max - narrowest.min ? candidate : narrowest
+      );
+  }
+  if (fitted.min <= fullRange.min && fitted.max >= fullRange.max) {
+    return null;
+  }
+  return fitted;
 };
 
 // The range of the x axis a pinch gives. `start` is the gesture as it began: the range shown
 // then (`span`, in ms), the distance between the two fingers and the instant that was under their
 // middle (`anchor`). That instant stays under the middle of the fingers (`ratio`, their position
 // along the plot, 0 to 1) while they spread or close, so the same gesture zooms and pans.
-// Never shorter than `minSpan`, and null once the whole period is back.
-const getPinchRange = (start, distance, ratio, fullRange, minSpan) => {
+// Null once the whole period is back. The caller fits the range on the points (fitZoomRange).
+const getPinchRange = (start, distance, ratio, fullRange) => {
   const fullSpan = fullRange.max - fullRange.min;
-  const span = Math.min(fullSpan, Math.max(minSpan, (start.span * start.distance) / Math.max(1, distance)));
+  const span = Math.min(
+    fullSpan,
+    Math.max(MIN_ZOOM_RANGE_IN_MS, (start.span * start.distance) / Math.max(1, distance))
+  );
   if (span >= fullSpan * FULL_ZOOM_SHARE) {
     return null;
   }
@@ -307,7 +350,6 @@ export {
   getNiceRange,
   getStatsDecimals,
   getSeriesTimeRange,
-  getMinZoomSpan,
-  widenZoomRange,
+  fitZoomRange,
   getPinchRange
 };

@@ -15,8 +15,7 @@ import {
   getStatsDecimals,
   getNiceRange,
   getSeriesTimeRange,
-  getMinZoomSpan,
-  widenZoomRange,
+  fitZoomRange,
   getPinchRange
 } from './chartUtils';
 import style from './style.css';
@@ -136,7 +135,8 @@ class ChartExpandedView extends Component {
   onTouchStart = event => {
     this.stopPinch();
     const grid = this.chartElement.querySelector('.apexcharts-grid');
-    const fullRange = Array.isArray(this.props.series) ? getSeriesTimeRange(this.props.series) : null;
+    const series = this.getShownSeries();
+    const fullRange = series ? getSeriesTimeRange(series) : null;
     if (event.touches.length !== 2 || !grid || !fullRange || !this.showsThePeriodPicked()) {
       return;
     }
@@ -151,7 +151,7 @@ class ChartExpandedView extends Component {
     this.pinch = {
       plot,
       fullRange,
-      minSpan: getMinZoomSpan(this.props.series, fullRange),
+      series,
       targets,
       frame: null,
       start: {
@@ -177,7 +177,9 @@ class ChartExpandedView extends Component {
       event.preventDefault();
     }
     const { distance, ratio } = this.readPinch(event.touches, pinch.plot);
-    pinch.range = getPinchRange(pinch.start, distance, ratio, pinch.fullRange, pinch.minSpan);
+    const range = getPinchRange(pinch.start, distance, ratio, pinch.fullRange);
+    // closer than the points of the chart, the pinch stops zooming
+    pinch.range = range && fitZoomRange(range, pinch.series, pinch.fullRange);
     // one draw per frame, whatever the pace of the touch events
     if (!pinch.frame) {
       pinch.frame = requestAnimationFrame(() => {
@@ -187,19 +189,31 @@ class ChartExpandedView extends Component {
     }
   };
 
-  // The selection dragged on the chart. One made while the values of a new period are awaited is
-  // not kept: the chart is drawn again with those values, on the whole period. One shorter than
-  // the shortest zoom is widened: zoomed closer than its points, a curve shows nothing.
-  handleZoomChange = zoomRange => {
-    if (!this.showsThePeriodPicked()) {
-      return;
+  // The series the chart draws, the ones a gesture on it is about: every one of a binary chart,
+  // the ones the table does not hide otherwise (the same arrays as the ones `render` hands over)
+  getShownSeries = (hiddenSeriesIndexes = this.state.hiddenSeriesIndexes) => {
+    const { series, box } = this.props;
+    if (!Array.isArray(series)) {
+      return null;
     }
-    const fullRange = zoomRange && Array.isArray(this.props.series) ? getSeriesTimeRange(this.props.series) : null;
-    this.setState({
-      zoomRange: fullRange
-        ? widenZoomRange(zoomRange, fullRange, getMinZoomSpan(this.props.series, fullRange))
-        : zoomRange
-    });
+    return box.chart_type === 'timeline'
+      ? series
+      : this.getVisible(series, this.getColors(), hiddenSeriesIndexes).series;
+  };
+
+  // A range the chart can show something on (see fitZoomRange), null for the whole period
+  fitZoom = (zoomRange, series) => {
+    const fullRange = zoomRange && series ? getSeriesTimeRange(series) : null;
+    return fullRange ? fitZoomRange(zoomRange, series, fullRange) : null;
+  };
+
+  // The selection dragged on the chart. One made while the values of a new period are awaited is
+  // not kept: the chart is drawn again with those values, on the whole period. One closer than
+  // the points of the chart is widened: zoomed between two points, a curve shows nothing.
+  handleZoomChange = zoomRange => {
+    if (this.showsThePeriodPicked()) {
+      this.setState({ zoomRange: this.fitZoom(zoomRange, this.getShownSeries()) });
+    }
   };
 
   resetZoom = () => {
@@ -207,15 +221,18 @@ class ChartExpandedView extends Component {
   };
 
   toggleSeries = index => {
-    this.setState(({ hiddenSeriesIndexes }) => {
+    this.setState(({ hiddenSeriesIndexes, zoomRange }) => {
+      let nextHidden;
       if (hiddenSeriesIndexes.includes(index)) {
-        return { hiddenSeriesIndexes: hiddenSeriesIndexes.filter(hiddenIndex => hiddenIndex !== index) };
-      }
-      // the last series on screen stays: an empty chart explains nothing
-      if (hiddenSeriesIndexes.length + 1 >= (this.props.series || []).length) {
+        nextHidden = hiddenSeriesIndexes.filter(hiddenIndex => hiddenIndex !== index);
+      } else if (hiddenSeriesIndexes.length + 1 >= (this.props.series || []).length) {
+        // the last series on screen stays: an empty chart explains nothing
         return null;
+      } else {
+        nextHidden = [...hiddenSeriesIndexes, index].sort((a, b) => a - b);
       }
-      return { hiddenSeriesIndexes: [...hiddenSeriesIndexes, index].sort((a, b) => a - b) };
+      // the zoom is fitted again on the series left: the one hidden may have held its points
+      return { hiddenSeriesIndexes: nextHidden, zoomRange: this.fitZoom(zoomRange, this.getShownSeries(nextHidden)) };
     });
   };
 
