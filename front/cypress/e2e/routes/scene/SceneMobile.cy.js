@@ -380,15 +380,21 @@ describe('Scene on a phone', () => {
     cy.get('[data-cy="scene-step-row-0.0"]').should('not.have.attr', 'aria-current');
 
     // these messages reach every client: the step of another scene at the same path is not ours
-    // (checked once the stop below, sent after it, has been rendered)
+    // (checked once the step of this scene, sent after it, has been rendered)
     cy.sendWebSocket({
       type: 'scene.executing-action',
       payload: { path: '0.0', sceneSelector: 'another-scene' }
     });
+    // an action still pending when the scene is stopped (a device that never answers): it never
+    // gets its scene.finished-executing-action
+    cy.sendWebSocket({ type: 'scene.executing-action', payload: { path: '3.0', sceneSelector } });
+    cy.get('[data-cy="scene-step-row-3.0"]').should('have.attr', 'aria-current', 'step');
+    cy.get('[data-cy="scene-step-row-0.0"]').should('not.have.attr', 'aria-current');
 
+    // the stop of the last execution of the scene clears the marks left behind
     cy.sendWebSocket({ type: 'scene.stopped', payload: { executionId: 'cypress-run', sceneSelector } });
     cy.get('[data-cy=scene-run-button]').should('be.visible');
-    cy.get('[data-cy="scene-step-row-0.0"]').should('not.have.attr', 'aria-current');
+    cy.get('[data-cy="scene-step-row-3.0"]').should('not.have.attr', 'aria-current');
     cy.get('[data-cy=scene-unsaved-label]').should('not.exist');
   });
 
