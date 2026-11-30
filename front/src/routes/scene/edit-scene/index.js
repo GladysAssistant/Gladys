@@ -477,9 +477,10 @@ class EditScene extends Component {
     this.setState(prevState => {
       const runningScenes = prevState.runningScenes.filter(scene => scene.executionId !== payload.executionId);
       const newState = { runningScenes };
-      // A step is unmarked by scene.finished-executing-action, which never comes for an action still
-      // pending when the scene is stopped (a device command that never answers, then Stop): once no
-      // execution of this scene is left, no step of it can be running, so every mark is cleared
+      // A step is unmarked by scene.finished-executing-action, which comes late or never for an action
+      // still pending when the scene is stopped: a Stop does not cancel it (an HTTP request waits for its
+      // timeout, a device command may never answer). Once no execution of this scene is left, every
+      // mark is cleared; a late scene.finished-executing-action can only unmark, never mark a step again
       if (payload.sceneSelector === this.props.scene_selector && runningScenes.length === 0) {
         newState.highLightedActions = {};
       }
