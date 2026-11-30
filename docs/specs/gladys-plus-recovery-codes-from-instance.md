@@ -214,8 +214,9 @@ the instance was offline is refused, and kept, if the instance came back online 
   (`forgotPasswordUrl`).
 - Every recovery being self-service, no page of the front points to the support address any
   more: neither the note of "One last step!" (`gatewayLinkUser.noInstanceFoundNote`), nor the
-  account creation page (its "Support at…" line is gone, an invalid invitation says to sign in or
-  to ask the person who invited you for a new one), nor the unknown errors of the Gladys Plus
+  account creation page (its "Support at…" line is gone; an invitation that cannot be read, for
+  whatever reason, says to reload the page, then, if it still fails, to sign in or to ask the
+  person who invited you for a new one), nor the unknown errors of the Gladys Plus
   sign-in and sign-up (`gatewayLogin.unknownError`, `gatewaySignup.unknownError`: try again
   later).
 - On a phone these three screens have their phone layout (`mobile-pages/auth.md` D.1, D.6,
