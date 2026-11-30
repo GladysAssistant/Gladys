@@ -8,7 +8,15 @@ it to be rendered.
 ## Source
 
 [Meteocons](https://github.com/basmilius/meteocons) by Bas Milius, taken from
-the `@bybas/weather-icons` npm package (v2.0.0), `production/fill/all` set.
+the `@bybas/weather-icons` npm package (v2.0.0), **static** fill set
+(`design/fill/export/wi_<name>.svg`, the drawings of `production/fill/all`
+without their animation).
+
+The icons must stay **static**: the animated Meteocons carry SMIL loops
+(`<animate>` / `<animateTransform repeatCount="indefinite">`) that make the
+browser repaint at the full display refresh rate for as long as the dashboard
+is visible, which keeps a wall tablet or a laptop busy all day (#3461). Do not
+add a file with an animation to this folder.
 
 **Licensed under the MIT License** — see `LICENSE`. MIT allows redistribution
 and modification, which makes it compatible with the Apache-2.0 license of
