@@ -474,9 +474,17 @@ class EditScene extends Component {
     if (this.stoppedDuringFetch) {
       this.stoppedDuringFetch.add(payload.executionId);
     }
-    this.setState(prevState => ({
-      runningScenes: prevState.runningScenes.filter(scene => scene.executionId !== payload.executionId)
-    }));
+    this.setState(prevState => {
+      const runningScenes = prevState.runningScenes.filter(scene => scene.executionId !== payload.executionId);
+      const newState = { runningScenes };
+      // A step is unmarked by scene.finished-executing-action, which never comes for an action still
+      // pending when the scene is stopped (a device command that never answers, then Stop): once no
+      // execution of this scene is left, no step of it can be running, so every mark is cleared
+      if (payload.sceneSelector === this.props.scene_selector && runningScenes.length === 0) {
+        newState.highLightedActions = {};
+      }
+      return newState;
+    });
   };
   // Keep a 1s ticker running only while this scene is executing, so the
   // running badge can display a live elapsed time.

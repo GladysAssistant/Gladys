@@ -339,8 +339,10 @@ The action groups of the root level render as a **numbered vertical timeline**:
   sent to every client, whichever scene runs: an editor ignores those of another scene (and an
   event without a path), or two scenes running at once would mark each other's steps. Actions of
   a group run at the same time and are each marked on their own. `scene.finished-executing-action`
-  is sent whenever an action that was marked ends, including when it fails and aborts the scene,
-  so a step never stays marked after the scene stopped.
+  is sent whenever an action that was marked ends, including when it fails and aborts the scene.
+  An action still pending when the scene is stopped (a device command that never answers, then
+  Stop) never ends, so the editor also clears every mark when `scene.stopped` leaves no running
+  execution of the edited scene.
 - "+ Add a step" (dashed, full width) ends the timeline; a scene with no step shows "Add a first
   step" instead. A hint says rows can be swiped.
 
