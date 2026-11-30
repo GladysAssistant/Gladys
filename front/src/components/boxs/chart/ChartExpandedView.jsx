@@ -118,7 +118,7 @@ class ChartExpandedView extends Component {
       // the fingers left before the last step was drawn: it is drawn now, the gesture ends where
       // they were
       if (!discard && this.chartElement) {
-        this.setState({ zoomRange: range });
+        this.setState({ zoomRange: this.fitZoom(range, this.getShownSeries()) });
       }
     }
   };
@@ -151,7 +151,6 @@ class ChartExpandedView extends Component {
     this.pinch = {
       plot,
       fullRange,
-      series,
       targets,
       frame: null,
       start: {
@@ -177,14 +176,14 @@ class ChartExpandedView extends Component {
       event.preventDefault();
     }
     const { distance, ratio } = this.readPinch(event.touches, pinch.plot);
-    const range = getPinchRange(pinch.start, distance, ratio, pinch.fullRange);
-    // closer than the points of the chart, the pinch stops zooming
-    pinch.range = range && fitZoomRange(range, pinch.series, pinch.fullRange);
-    // one draw per frame, whatever the pace of the touch events
+    pinch.range = getPinchRange(pinch.start, distance, ratio, pinch.fullRange);
+    // One draw per frame, whatever the pace of the touch events. The range is fitted when it is
+    // drawn, on the series drawn then — closer than their points, the pinch stops zooming: a live
+    // chart may have loaded new values since the fingers landed.
     if (!pinch.frame) {
       pinch.frame = requestAnimationFrame(() => {
         pinch.frame = null;
-        this.setState({ zoomRange: pinch.range });
+        this.setState({ zoomRange: this.fitZoom(pinch.range, this.getShownSeries()) });
       });
     }
   };

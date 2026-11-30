@@ -291,11 +291,15 @@ const widenToPoints = (range, times, nbPoints) => {
 // series drawn (`series`: the ones on screen, a hidden series has no say). The points are looked
 // for where they are: those of a sensor are not evenly spaced, and a range worked out from an
 // average step may fall in a gap and hold none. A binary chart, made of segments, only has the
-// 10 seconds. Returns null when the range ends up being the whole period: there is no zoom left.
+// 10 seconds. A range that is widened stays inside the period (`fullRange`). Returns null when it
+// ends up being the whole period: there is no zoom left.
 const fitZoomRange = (range, series, fullRange) => {
   let fitted = range;
   if (range.max - range.min < MIN_ZOOM_RANGE_IN_MS) {
-    const min = Math.round((range.min + range.max) / 2 - MIN_ZOOM_RANGE_IN_MS / 2);
+    // around its middle, and shifted back inside the period when that reaches past one of its
+    // ends: the chart would draw an axis longer than its data
+    const middle = Math.round((range.min + range.max) / 2 - MIN_ZOOM_RANGE_IN_MS / 2);
+    const min = Math.max(fullRange.min, Math.min(middle, fullRange.max - MIN_ZOOM_RANGE_IN_MS));
     fitted = { min, max: min + MIN_ZOOM_RANGE_IN_MS };
   }
   const timesBySeries = series.map(getPointTimes).filter(times => times.length > 0);
