@@ -15,6 +15,7 @@ import dashboardStyle from '../dashboard/style.css';
 import NoCalendarConnected from './NoCalendarConnected';
 import CalendarLegend from './CalendarLegend';
 import EventDetails from './EventDetails';
+import AgendaView from './AgendaView';
 import { CalendarEvent, MonthEvent, focusable } from './CalendarEvent';
 import { getCalendarOwnerName, isCurrentEvent, isMultiDayEvent, isPastEvent } from './utils';
 
@@ -124,6 +125,8 @@ class CalendarPage extends Component {
       day: { event: this.renderDayEvent },
       timeGutterWrapper: this.renderTimeGutter
     };
+    // the agenda is Gladys' own list, in place of react-big-calendar's table
+    this.views = { month: true, week: true, day: true, agenda: AgendaView };
   }
 
   setHiddenCalendars = hiddenCalendars => {
@@ -462,6 +465,9 @@ class CalendarPage extends Component {
                               .toDate()}
                             eventPropGetter={this.eventPropGetter}
                             components={this.components}
+                            views={this.views}
+                            // what the agenda view needs beyond the events
+                            calendarContext={{ calendars, users: props.calendarUsers, user: props.user, now }}
                             // the event card replaces the browser tooltip, which
                             // only repeated the title written in the event
                             tooltipAccessor={null}

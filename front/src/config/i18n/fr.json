@@ -158,6 +158,16 @@
     },
     "dayView": {
       "inProgress": "En cours"
+    },
+    "agendaView": {
+      "tomorrow": "Demain",
+      "allDay": "Journée",
+      "until": "jusqu'au {{date}}",
+      "dayOf": "jour {{day}}/{{total}}",
+      "endsIn": "fin {{relative}}",
+      "nothingOnDay": "Rien de prévu le {{date}}",
+      "nothingFromTo": "Rien de prévu du {{start}} au {{end}}",
+      "ongoing": "{{names}} en cours"
     }
   },
   "device": {

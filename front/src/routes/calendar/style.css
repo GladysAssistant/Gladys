@@ -109,7 +109,7 @@
 
 :global(.glass-theme .rbc-month-view),
 :global(.glass-theme .rbc-time-view),
-:global(.glass-theme .rbc-agenda-view table.rbc-agenda-table) {
+.agendaView {
   border: 1px solid var(--gl-row-border);
   border-radius: var(--gl-radius-md);
   /* safe: the "+N more" popup overlay attaches to .rbc-calendar, not here */
@@ -228,42 +228,6 @@
 :global(.glass-theme .rbc-current-time-indicator) {
   background-color: var(--gl-accent);
   height: 2px;
-}
-
-/* ---------- Agenda view ---------- */
-
-:global(.glass-theme .rbc-agenda-view table.rbc-agenda-table thead > tr > th) {
-  border-bottom: 1px solid var(--gl-row-border);
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: var(--gl-muted);
-}
-
-:global(.glass-theme .rbc-agenda-view table.rbc-agenda-table tbody > tr > td) {
-  border-color: var(--gl-row-border);
-  color: var(--gl-ink);
-}
-
-:global(.glass-theme .rbc-agenda-view table.rbc-agenda-table tbody > tr + tr) {
-  border-top: 1px solid var(--gl-row-border);
-}
-
-/* eventPropGetter paints the whole <tr> with the calendar color: keep the
-   date/time columns on a quiet surface so the color reads as a band behind
-   the event name only, not a full-width stripe (the rowspanned date cell
-   would otherwise bleed the first event's color over the next row too) */
-:global(.glass-theme .rbc-agenda-time-cell),
-:global(.glass-theme .rbc-agenda-date-cell) {
-  background-color: var(--gl-surface-strong);
-  color: var(--gl-muted);
-  font-weight: 600;
-}
-
-:global(.glass-theme .rbc-agenda-empty) {
-  color: var(--gl-muted);
-  padding: 1rem;
 }
 
 /* ---------- "+N more" popup: a glass surface like the overflow menus ---------- */
@@ -886,4 +850,229 @@
   font-size: 0.68rem;
   font-weight: 700;
   line-height: 1.5;
+}
+
+/* ---------- Agenda: Gladys' own list of the coming days ---------- */
+
+.agendaView {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.agendaEmpty {
+  padding: 1rem;
+  color: var(--gl-muted);
+}
+
+.agendaDay {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  padding: 0.85rem 1rem;
+}
+
+.agendaView > * + * {
+  border-top: 1px solid var(--gl-row-border);
+}
+
+.agendaDayToday {
+  background: rgba(61, 109, 240, 0.06);
+}
+
+.agendaDayHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding-top: 0.35rem;
+}
+
+.agendaDayNumber {
+  flex: none;
+  min-width: 2.4rem;
+  font-size: 1.85rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-ink);
+}
+
+.agendaDayToday .agendaDayNumber {
+  color: var(--gl-accent);
+}
+
+.agendaDayLabel b {
+  display: block;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+
+.agendaDayLabel b::first-letter {
+  text-transform: uppercase;
+}
+
+.agendaDayLabel span {
+  display: block;
+  color: var(--gl-muted);
+  font-size: 0.8rem;
+}
+
+.agendaEvents {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.agendaOngoing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.25rem 0.6rem;
+}
+
+.agendaOngoingEvent {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.1rem 0.65rem 0.1rem 0.5rem;
+  border: 1px solid var(--gl-row-border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.agendaOngoingDot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--calendar-color);
+}
+
+.agendaEvent {
+  display: grid;
+  grid-template-columns: minmax(3.75rem, max-content) 4px minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.5rem 0.6rem;
+  border-radius: 14px;
+}
+
+.agendaEventCurrent {
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(44, 62, 118, 0.12);
+}
+
+.agendaEventPast {
+  opacity: 0.45;
+  filter: saturate(0.55);
+}
+
+.agendaTime {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.agendaTimeEnd {
+  display: block;
+  color: var(--gl-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.agendaBar {
+  align-self: stretch;
+  min-height: 2.25rem;
+  border-radius: 4px;
+  background: var(--calendar-color);
+}
+
+.agendaTitle {
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.25;
+}
+
+.agendaMeta,
+.agendaDescription {
+  color: var(--gl-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.agendaDescription {
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.agendaStatus {
+  color: var(--gl-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.agendaBadge {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.agendaProgress {
+  display: block;
+  width: 6.5rem;
+  height: 4px;
+  margin: 0.35rem 0 0.25rem auto;
+  border-radius: 2px;
+  background: var(--gl-row-border);
+  overflow: hidden;
+}
+
+.agendaProgress span {
+  display: block;
+  height: 100%;
+  background: #e5484d;
+}
+
+.agendaNothing {
+  padding: 0.6rem 1rem 0.6rem 12rem;
+  color: var(--gl-muted);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 767.98px) {
+  .agendaDay {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .agendaNothing {
+    padding-left: 1rem;
+  }
+
+  .agendaEvent {
+    grid-template-columns: minmax(3.5rem, max-content) 4px minmax(0, 1fr);
+  }
+
+  .agendaStatus {
+    grid-column: 3;
+    text-align: left;
+  }
+
+  .agendaProgress {
+    margin-left: 0;
+  }
 }
