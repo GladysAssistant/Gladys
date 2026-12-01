@@ -327,11 +327,12 @@ The integration has one page and no "Discovery": a camera is created by hand, in
   to do (`zigbee2mqtt/utils/deviceHealth.js`):
   - **no longer in Zigbee2MQTT** (it left the Zigbee network): red, "No longer in Zigbee2MQTT".
     Told only when the list of Zigbee2MQTT (`GET /discovered`, the one the IEEE addresses come
-    from) is known: the `deviceCount` of `GET /status`, read with it, is null until Zigbee2MQTT
-    told its devices, and an empty list beside a `deviceCount` above 0 was read before they were
-    told — both tell nothing. A `deviceCount` of 0 is an empty network: every device is gone. A
-    device Zigbee2MQTT does not support leaves that list while it is being interviewed (a few
-    seconds): it shows as gone meanwhile, a supported one stays;
+    from) is known and whole: the `deviceCount` of `GET /status`, read with it, is null until
+    Zigbee2MQTT told its devices, and a list shorter than `deviceCount` left out some of them —
+    read before they were told, or a device Zigbee2MQTT does not support whose interview runs (a
+    few seconds; a supported one stays in the list) — both tell nothing: no device is told gone
+    then, rather than one told gone wrongly. A `deviceCount` of 0 is an empty network: every
+    device is gone;
   - **silent**: every feature that ever received a value is older than the "Time to expiry of a
     state" of the system settings (`last_value_is_too_old` of the device list, 48 h by default):
     red, "Last heard" and how long ago;

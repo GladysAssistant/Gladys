@@ -349,7 +349,7 @@ describe('Zigbee2MQTT tabs on a phone', () => {
         });
       });
 
-      it('should not tell a device gone while Zigbee2MQTT did not tell its list', () => {
+      it('should not tell a device gone while the list of Zigbee2MQTT is not known and whole', () => {
         const goneOrSilent = () => {
           cy.visit(DEVICES_URL);
           cy.wait('@getDevices');
@@ -366,6 +366,10 @@ describe('Zigbee2MQTT tabs on a phone', () => {
         goneOrSilent();
         // an empty list read before the devices were told, the status after
         stubDiscovered([], 5);
+        goneOrSilent();
+        // a sixth device of the network left out of the list while its interview runs: the washing
+        // machine may be that one
+        stubDiscovered([lamp, cellar, remote, climate, newcomer], 6);
         goneOrSilent();
       });
 

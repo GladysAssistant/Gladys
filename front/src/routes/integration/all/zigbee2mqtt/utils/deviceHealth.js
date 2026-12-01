@@ -67,8 +67,11 @@ const getZ2mExternalIds = (discoveredDevices, deviceCount) => {
   if (typeof deviceCount !== 'number' || !Array.isArray(discoveredDevices)) {
     return undefined;
   }
-  // An empty list from Zigbee2mqtt that has devices: read before it told them, the status after
-  if (discoveredDevices.length === 0 && deviceCount > 0) {
+  // Fewer devices listed than Zigbee2mqtt has: a device whose interview runs is left out of the
+  // list (getDiscoveredDevices), or the list was read before Zigbee2mqtt told its devices and the
+  // status after. A device left out is not gone: nothing is told until the list is whole. An
+  // empty list with no device (deviceCount 0) is whole: an empty network
+  if (discoveredDevices.length < deviceCount) {
     return undefined;
   }
   const externalIds = {};
