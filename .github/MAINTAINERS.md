@@ -273,18 +273,36 @@ release can ship without the lead maintainer.
 
 ### Gladys Plus previews: the `gladys-plus-preview` environment
 
-Every pull request opened from a branch of this repository that touches the
-front gets a Gladys Plus preview, uploaded as a preview version of the
-`gladys-plus` Cloudflare Worker (never deployed to production) and commented
-on the pull request: `pr-<number>-gladys-plus.<subdomain>.workers.dev`
-always serves its last commit. Pull requests from forks get none.
+Every pull request that touches the front gets a Gladys Plus preview,
+uploaded as a preview version of the `gladys-plus` Cloudflare Worker (never
+deployed to production) and commented on the pull request:
+`pr-<number>-gladys-plus.<subdomain>.workers.dev` always serves its last
+commit. It is shared on the forum so that users can test a change with their
+own Gladys Plus account, which is why not every pull request gets one:
+
+- a pull request opened from a branch of this repository always does;
+- a pull request opened from a fork does when both its author and the owner of
+  the fork are **public** members of the GladysAssistant organization (any
+  team). The `GITHUB_TOKEN` of the workflow cannot read private memberships:
+  a member who keeps theirs private gets no preview, and the summary of the
+  deploy run says so. Making it public is done on the People page of the
+  organization. Both logins are checked because anyone can open a pull request
+  from the branch of someone else's fork;
+- any other pull request from a fork gets none.
+
+Joining the organization therefore means being trusted to publish a front on
+URLs where testers log in with their real Gladys Plus account, whose keys
+that front holds. Keep it in mind when inviting someone, and remove members
+who leave (see "Onboarding and offboarding").
 
 It takes two workflows so that the code of the pull request never runs next
 to the Cloudflare token: "Gladys Plus preview build" builds the front on
-`pull_request` without any secret and uploads it as an artifact, then
-"Gladys Plus preview deploy" runs on `workflow_run`, which always executes
-the file as it is on `master`, downloads the artifact and uploads it with
-Wrangler (static files only, no Worker script is run). Its token
+`pull_request` without any secret, for every pull request (a fork runs its own
+copy of that file, so the decision cannot live there), and uploads it as an
+artifact, then "Gladys Plus preview deploy" runs on `workflow_run`, which
+always executes the file as it is on `master`, checks who may publish the
+pull request, downloads the artifact and uploads it with Wrangler (static
+files only, no Worker script is run). Its token
 (`CLOUDFLARE_WORKERS_GLADYS_PLUS_API_TOKEN`, with `CLOUDFLARE_ACCOUNT_ID`)
 lives in the `gladys-plus-preview` environment, whose deployment policy
 only accepts `master`. Never move the upload into the `pull_request`
@@ -335,7 +353,9 @@ untouched.
 A contributor joins `triage` after a few merged contributions, and `core`
 once they have reviewed and been reviewed enough for the lead maintainer to
 trust their judgement on the scope above. Two-factor authentication is
-required by the organization.
+required by the organization. A member who makes their membership of the
+organization public gets Gladys Plus previews on the pull requests of their
+fork (see "Gladys Plus previews" above).
 
 Accesses are reviewed after every period of delegated maintenance, and
 removed when a maintainer is no longer active. Losing an access is never a
