@@ -78,7 +78,7 @@ class EventDetails extends Component {
   render({ event, calendar, ownerName, source, now }) {
     const current = isCurrentEvent(event, now);
     return (
-      <div class={style.eventDetails} role="tooltip" data-cy="calendar-event-details">
+      <div class={style.eventDetails} id="calendar-event-details" role="tooltip" data-cy="calendar-event-details">
         <div class={style.eventDetailsTitle}>{event.title}</div>
         <div class={style.eventDetailsWhen}>
           <When event={event} />

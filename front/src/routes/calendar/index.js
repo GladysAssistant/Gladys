@@ -37,6 +37,11 @@ localizer.getTotalMin = (start, end) => getTotalMin(start, end) + localizer.getD
 const HIDDEN_CALENDARS_KEY = 'calendar_hidden_calendars';
 const TIME_GRID_VIEWS = ['week', 'work_week', 'day'];
 const MINUTE = 60 * 1000;
+// what shows an event in the views: the pills of the grids and the cells of
+// react-big-calendar's agenda table
+const EVENT_SELECTOR = '.rbc-event, .rbc-agenda-event-cell';
+// the card describes the event the keyboard focus is on
+const EVENT_DETAILS_ID = 'calendar-event-details';
 
 // where a time falls in the grid of a day, in %: the grid keeps a 24 hour
 // scale on DST days too (see getTotalMin above). The gutter's own slot
@@ -131,7 +136,7 @@ class CalendarPage extends Component {
 
   // the card of the event under the pointer (a tap on touch screens)
   onCalendarMouseOver = e => {
-    const eventElement = e.target && e.target.closest ? e.target.closest('.rbc-event') : null;
+    const eventElement = e.target && e.target.closest ? e.target.closest(EVENT_SELECTOR) : null;
     if (eventElement === this.hoveredEvent) {
       return;
     }
@@ -141,17 +146,22 @@ class CalendarPage extends Component {
 
   // ...or of the event the keyboard focus is on, under it
   onCalendarFocusIn = e => {
-    const eventElement = e.target && e.target.closest ? e.target.closest('.rbc-event') : null;
+    const eventElement = e.target && e.target.closest ? e.target.closest(EVENT_SELECTOR) : null;
     if (!eventElement) {
       return;
     }
     const rect = eventElement.getBoundingClientRect();
     this.hoveredEvent = eventElement;
     this.showDetails(eventElement, rect.left, rect.bottom);
+    // a screen reader reads the card with the focused event
+    e.target.setAttribute('aria-describedby', EVENT_DETAILS_ID);
+    this.describedElement = e.target;
   };
 
   showDetails = (eventElement, x, y) => {
-    const marker = eventElement && eventElement.querySelector('[data-event-id]');
+    const marker =
+      eventElement &&
+      (eventElement.matches('[data-event-id]') ? eventElement : eventElement.querySelector('[data-event-id]'));
     const eventId = marker && marker.getAttribute('data-event-id');
     if (!eventId) {
       this.hideDetails();
@@ -162,6 +172,10 @@ class CalendarPage extends Component {
 
   hideDetails = () => {
     this.hoveredEvent = null;
+    if (this.describedElement) {
+      this.describedElement.removeAttribute('aria-describedby');
+      this.describedElement = null;
+    }
     if (this.state.details) {
       this.setState({ details: null });
     }
@@ -278,6 +292,8 @@ class CalendarPage extends Component {
     const language = this.props.user && this.props.user.language;
     if (language && language !== (prevProps.user && prevProps.user.language)) {
       dayjs.locale(language);
+      // this render already went out in the previous language
+      this.forceUpdate();
     }
   }
 
@@ -295,8 +311,11 @@ class CalendarPage extends Component {
     const noCalendarConnected = props.calendars && props.calendars.length === 0 && props.calendarIntegrations;
     const calendars = props.calendars || [];
     const allEvents = props.eventsFormated || [];
-    // an event of a calendar absent from the list cannot be hidden: it stays
-    const events = allEvents.filter(event => !hiddenCalendars.includes(event.calendarId));
+    // only the calendars of the legend can be hidden: a hidden calendar that
+    // left the list (no longer shared) would otherwise hide its events with no
+    // way to show them again
+    const hiddenListed = hiddenCalendars.filter(id => calendars.some(calendar => calendar.id === id));
+    const events = allEvents.filter(event => !hiddenListed.includes(event.calendarId));
     const eventCounts = {};
     allEvents.forEach(event => {
       eventCounts[event.calendarId] = (eventCounts[event.calendarId] || 0) + 1;

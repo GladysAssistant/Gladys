@@ -12,8 +12,10 @@ const legendCalendar = name => cy.contains('[data-cy=calendar-legend-calendar]',
 describe('Calendar - legend and event card', () => {
   beforeEach(() => {
     cy.login();
-    // the hidden calendars are remembered in the browser: start from none
+    // the hidden calendars and the view are remembered in the browser:
+    // start from none, in the default view
     cy.clearLocalStorage('calendar_hidden_calendars');
+    cy.clearLocalStorage('calendar_last_view');
     cy.then(() => {
       const me = JSON.parse(window.localStorage.getItem('user'));
       const now = Date.now();
@@ -57,10 +59,10 @@ describe('Calendar - legend and event card', () => {
           full_day: false
         }
       ]).as('getEvents');
-      cy.intercept('GET', '**/api/v1/user', [
+      cy.intercept({ method: 'GET', pathname: '/api/v1/user' }, [
         { id: me.id, firstname: me.firstname, selector: me.selector },
         { id: PEPPER_USER_ID, firstname: 'Pepper', selector: 'pepper' }
-      ]);
+      ]).as('getUsers');
       cy.intercept('GET', '**/api/v1/external_integration', []);
     });
     cy.visit('/dashboard/calendar');
@@ -68,6 +70,10 @@ describe('Calendar - legend and event card', () => {
   });
 
   it('groups the calendars by owner and hides one until shown again', () => {
+    // the first names only, not the emails of the household
+    cy.wait('@getUsers')
+      .its('request.url')
+      .then(url => expect(new URL(url).searchParams.get('fields')).to.eq('id,firstname,selector'));
     cy.get(LEGEND)
       .i18n('calendar.legend.me')
       .should('contain', 'Pepper');
@@ -121,5 +127,10 @@ describe('Calendar - legend and event card', () => {
     // off the events, the card goes
     cy.get('.rbc-toolbar-label').trigger('mouseover');
     cy.get('[data-cy=calendar-event-details]').should('not.exist');
+
+    // the agenda too, where the browser tooltip is gone as well
+    cy.contains('.rbc-toolbar button', Cypress.env('i18n').calendar.agenda).click();
+    cy.contains('.rbc-agenda-event-cell', 'Dentist').trigger('mouseover');
+    cy.get('[data-cy=calendar-event-details]').should('contain', 'Main street');
   });
 });

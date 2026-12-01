@@ -74,7 +74,8 @@ function createActions(store) {
     // owner, a calendar shared by another member is labelled with their name
     async getCalendarUsers(state) {
       try {
-        const users = await state.httpClient.get('/api/v1/user');
+        // their first name only: the legend needs nothing else (no email)
+        const users = await state.httpClient.get('/api/v1/user', { fields: 'id,firstname,selector' });
         store.setState({ calendarUsers: users || [] });
       } catch (e) {
         // without the list the legend still works, without the names
