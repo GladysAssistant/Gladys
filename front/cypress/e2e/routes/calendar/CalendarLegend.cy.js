@@ -247,7 +247,7 @@ describe('Calendar - legend and event card', () => {
 
     // the agenda too, where the browser tooltip is gone as well
     cy.contains('.rbc-toolbar button', Cypress.env('i18n').calendar.agenda).click();
-    cy.contains('.rbc-agenda-event-cell', 'Dentist').trigger('mouseover');
+    cy.contains('[data-cy=calendar-agenda-event]', 'Dentist').trigger('mouseover');
     cy.get('[data-cy=calendar-event-details]').should('contain', 'Main street');
   });
 

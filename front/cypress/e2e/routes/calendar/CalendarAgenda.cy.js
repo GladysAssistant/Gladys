@@ -50,7 +50,9 @@ describe('Calendar - agenda view', () => {
           full_day: false
         }
       ]).as('getEvents');
-      cy.intercept('GET', '**/api/v1/user', [{ id: me.id, firstname: me.firstname, selector: me.selector }]);
+      cy.intercept({ method: 'GET', pathname: '/api/v1/user' }, [
+        { id: me.id, firstname: me.firstname, selector: me.selector }
+      ]);
       cy.intercept('GET', '**/api/v1/external_integration', []);
     });
     cy.visit('/dashboard/calendar');
@@ -73,6 +75,12 @@ describe('Calendar - agenda view', () => {
     cy.contains('[data-cy=calendar-agenda-event]', 'Swimming pool')
       .parents('section')
       .should('contain', 'School holidays');
+
+    // its last day, empty, names it; the empty days after it do not
+    cy.contains('[data-cy=calendar-agenda-nothing]', 'School holidays').should('exist');
+    cy.get('[data-cy=calendar-agenda-nothing]')
+      .last()
+      .should('not.contain', 'School holidays');
   });
 
   it('moves by the length of the agenda', () => {

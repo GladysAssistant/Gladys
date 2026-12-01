@@ -20,7 +20,11 @@ const DEFAULT_LENGTH = 30;
 
 const sortEvents = (a, b) => b.allDay - a.allDay || a.start - b.start;
 
+// whose the calendar is, when calendars of several members show
 const Owner = ({ calendar, context }) => {
+  if (!context.severalOwners) {
+    return null;
+  }
   const ownerName = getCalendarOwnerName(calendar, context.user, context.users);
   if (ownerName === null) {
     return (
@@ -64,6 +68,9 @@ const AgendaEvent = ({ event, day, context }) => {
     <div
       class={cx(style.agendaEvent, { [style.agendaEventCurrent]: current, [style.agendaEventPast]: past })}
       style={{ '--calendar-color': getCalendarColor(calendar) }}
+      // the page opens the event card on it, like on the events of the grids
+      data-event-id={event.id}
+      tabIndex={0}
       data-cy="calendar-agenda-event"
     >
       <div class={style.agendaTime}>
@@ -115,15 +122,18 @@ const AgendaView = ({ date, events, length = DEFAULT_LENGTH, localizer, calendar
   const last = dayjs(localizer.add(date, length, 'day')).startOf('day');
   const sorted = [...events].sort(sortEvents);
   const blocks = [];
+  // a run of empty days names the events running through all of it: a new
+  // run starts when that set changes
   let emptyDays = [];
   let emptyOngoing = [];
   const closeEmptyDays = () => {
     if (emptyDays.length) {
-      blocks.push({ type: 'empty', days: emptyDays, ongoing: [...new Set(emptyOngoing)] });
+      blocks.push({ type: 'empty', days: emptyDays, ongoing: emptyOngoing.map(event => event.title) });
       emptyDays = [];
       emptyOngoing = [];
     }
   };
+  const sameEvents = (a, b) => a.length === b.length && a.every(event => b.includes(event));
   for (let day = first; !day.isAfter(last); day = day.add(1, 'day')) {
     const onDay = sorted.filter(
       event =>
@@ -135,8 +145,11 @@ const AgendaView = ({ date, events, length = DEFAULT_LENGTH, localizer, calendar
     const starting = onDay.filter(event => day.isSame(first) || dayjs(event.start).isSame(day, 'day'));
     const ongoing = onDay.filter(event => !starting.includes(event));
     if (starting.length === 0) {
+      if (emptyDays.length && !sameEvents(ongoing, emptyOngoing)) {
+        closeEmptyDays();
+      }
       emptyDays.push(day);
-      ongoing.forEach(event => emptyOngoing.push(event.title));
+      emptyOngoing = ongoing;
     } else {
       closeEmptyDays();
       blocks.push({ type: 'day', day, starting, ongoing });
@@ -160,7 +173,7 @@ const AgendaView = ({ date, events, length = DEFAULT_LENGTH, localizer, calendar
         if (block.type === 'empty') {
           const { days, ongoing } = block;
           return (
-            <div class={style.agendaNothing} key={days[0].valueOf()}>
+            <div class={style.agendaNothing} key={days[0].valueOf()} data-cy="calendar-agenda-nothing">
               {days.length === 1 ? (
                 <Text id="calendar.agendaView.nothingOnDay" fields={{ date: days[0].format('dddd D MMMM') }} />
               ) : (

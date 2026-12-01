@@ -39,9 +39,9 @@ localizer.getTotalMin = (start, end) => getTotalMin(start, end) + localizer.getD
 const HIDDEN_CALENDARS_KEY = 'calendar_hidden_calendars';
 const TIME_GRID_VIEWS = ['week', 'work_week', 'day'];
 const MINUTE = 60 * 1000;
-// what shows an event in the views: the pills of the grids and the cells of
-// react-big-calendar's agenda table
-const EVENT_SELECTOR = '.rbc-event, .rbc-agenda-event-cell';
+// what shows an event in the views: the pills of the grids and the rows of
+// Gladys' agenda
+const EVENT_SELECTOR = `.rbc-event, .${style.agendaEvent}`;
 // the card describes the event the keyboard focus is on
 const EVENT_DETAILS_ID = 'calendar-event-details';
 
@@ -467,7 +467,13 @@ class CalendarPage extends Component {
                             components={this.components}
                             views={this.views}
                             // what the agenda view needs beyond the events
-                            calendarContext={{ calendars, users: props.calendarUsers, user: props.user, now }}
+                            calendarContext={{
+                              calendars,
+                              users: props.calendarUsers,
+                              user: props.user,
+                              now,
+                              severalOwners: this.severalOwners
+                            }}
                             // the event card replaces the browser tooltip, which
                             // only repeated the title written in the event
                             tooltipAccessor={null}
