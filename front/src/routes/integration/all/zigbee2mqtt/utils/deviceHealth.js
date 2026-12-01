@@ -11,18 +11,28 @@ const DEVICE_HEALTH = {
 };
 
 // A remote reports its buttons as an "action", only when one is pressed
-const isRemote = device =>
-  (device.features || []).some(
-    feature =>
-      feature.category === DEVICE_FEATURE_CATEGORIES.BUTTON && feature.type === DEVICE_FEATURE_TYPES.BUTTON.CLICK
-  );
+const isButtonClick = feature =>
+  feature.category === DEVICE_FEATURE_CATEGORIES.BUTTON && feature.type === DEVICE_FEATURE_TYPES.BUTTON.CLICK;
+
+// What a remote tells with its buttons: its battery and the quality of its link
+const REMOTE_COMPANION_CATEGORIES = [
+  DEVICE_FEATURE_CATEGORIES.BATTERY,
+  DEVICE_FEATURE_CATEGORIES.BATTERY_LOW,
+  DEVICE_FEATURE_CATEGORIES.SIGNAL
+];
+
+// A device with buttons that reported nothing else: a device that also measures (a sensor, a plug
+// with an action) reports on its own, so its silence is not the one of a remote left unused
+const isRemote = (device, heardFeatures) =>
+  (device.features || []).some(isButtonClick) &&
+  heardFeatures.every(feature => isButtonClick(feature) || REMOTE_COMPANION_CATEGORIES.includes(feature.category));
 
 /**
  * @description Tells whether a Gladys device is still in Zigbee2mqtt and still speaks.
  * @param {object} device - The Gladys device, as the device list returns it (its features tell
  * `last_value_changed` and `last_value_is_too_old`).
  * @param {object} [z2mExternalIds] - The external ids of the devices Zigbee2mqtt knows, as keys;
- * undefined when Gladys did not get the list (Zigbee2mqtt did not answer yet).
+ * undefined when the list is not known (see getZ2mExternalIds).
  * @returns {object|null} { status, lastSeen }, null when nothing is wrong or nothing is known.
  * @example
  * getDeviceHealth(device, { 'zigbee2mqtt:Kitchen plug': true });
@@ -38,7 +48,7 @@ const getDeviceHealth = (device, z2mExternalIds) => {
   }
   const lastSeen = new Date(Math.max(...heardFeatures.map(feature => new Date(feature.last_value_changed).getTime())));
   return {
-    status: isRemote(device) ? DEVICE_HEALTH.SILENT_REMOTE : DEVICE_HEALTH.SILENT,
+    status: isRemote(device, heardFeatures) ? DEVICE_HEALTH.SILENT_REMOTE : DEVICE_HEALTH.SILENT,
     lastSeen
   };
 };
@@ -46,13 +56,19 @@ const getDeviceHealth = (device, z2mExternalIds) => {
 /**
  * @description The external ids of the devices Zigbee2mqtt knows, from the discovered devices.
  * @param {Array} discoveredDevices - The answer of /api/v1/service/zigbee2mqtt/discovered.
- * @returns {object|undefined} The external ids as keys; undefined when the list is empty: Gladys
- * gets it from Zigbee2mqtt once it answers, so an empty list cannot tell a device is gone.
+ * @param {number|null} [deviceCount] - The `deviceCount` of /api/v1/service/zigbee2mqtt/status: the
+ * number of devices Zigbee2mqtt told, null until it told its list.
+ * @returns {object|undefined} The external ids as keys; undefined when the list is not known.
  * @example
- * getZ2mExternalIds([{ external_id: 'zigbee2mqtt:Kitchen plug' }]);
+ * getZ2mExternalIds([{ external_id: 'zigbee2mqtt:Kitchen plug' }], 1);
  */
-const getZ2mExternalIds = discoveredDevices => {
-  if (!Array.isArray(discoveredDevices) || discoveredDevices.length === 0) {
+const getZ2mExternalIds = (discoveredDevices, deviceCount) => {
+  // Zigbee2mqtt did not tell its list yet (or the status could not be read)
+  if (typeof deviceCount !== 'number' || !Array.isArray(discoveredDevices)) {
+    return undefined;
+  }
+  // An empty list from Zigbee2mqtt that has devices: read before it told them, the status after
+  if (discoveredDevices.length === 0 && deviceCount > 0) {
     return undefined;
   }
   const externalIds = {};

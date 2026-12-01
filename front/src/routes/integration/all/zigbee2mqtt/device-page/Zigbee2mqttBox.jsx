@@ -56,8 +56,8 @@ const HealthNotice = ({ health }) => (
 );
 
 // On a wider screen: a tag in the header of the card, before the battery, and the notice at the top of its body
-const HealthTag = ({ health, language, spaced }) => (
-  <div class={cx('tag', `tag-${HEALTH_DISPLAY[health.status].tone}`, { 'mr-2': spaced })} data-cy="z2m-device-health">
+const HealthTag = ({ health, language }) => (
+  <div class={`tag tag-${HEALTH_DISPLAY[health.status].tone}`} data-cy="z2m-device-health">
     <HealthLabel health={health} language={language} />
     <span class="tag-addon">
       <i class={`fe fe-${HEALTH_DISPLAY[health.status].icon}`} />
@@ -228,11 +228,11 @@ class Zigbee2mqttBox extends Component {
     return (
       <div class="col-md-6">
         <div class="card">
-          <div class="card-header">
+          <div class={cx('card-header', { [style.z2mCardHeaderWrap]: health })}>
             {props.device.name}{' '}
             {(health || batteryLevel) && (
               <div class="page-options d-flex">
-                {health && <HealthTag health={health} language={props.language} spaced={Boolean(batteryLevel)} />}
+                {health && <HealthTag health={health} language={props.language} />}
                 {batteryLevel && <BatteryLevelFeature batteryLevel={batteryLevel} />}
               </div>
             )}

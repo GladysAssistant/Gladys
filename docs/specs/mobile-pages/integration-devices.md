@@ -326,14 +326,20 @@ The integration has one page and no "Discovery": a camera is created by hand, in
   its icon and a pill before the battery — and, in its sheet, a notice of the same tone says what
   to do (`zigbee2mqtt/utils/deviceHealth.js`):
   - **no longer in Zigbee2MQTT** (it left the Zigbee network): red, "No longer in Zigbee2MQTT".
-    Told only when Gladys has the list of Zigbee2MQTT, the one the IEEE addresses come from: an
-    empty list (Zigbee2MQTT did not answer yet) tells nothing;
+    Told only when the list of Zigbee2MQTT (`GET /discovered`, the one the IEEE addresses come
+    from) is known: the `deviceCount` of `GET /status`, read with it, is null until Zigbee2MQTT
+    told its devices, and an empty list beside a `deviceCount` above 0 was read before they were
+    told — both tell nothing. A `deviceCount` of 0 is an empty network: every device is gone. A
+    device Zigbee2MQTT does not support leaves that list while it is being interviewed (a few
+    seconds): it shows as gone meanwhile, a supported one stays;
   - **silent**: every feature that ever received a value is older than the "Time to expiry of a
     state" of the system settings (`last_value_is_too_old` of the device list, 48 h by default):
     red, "Last heard" and how long ago;
   - **a silent remote**: the same from a device that reports its buttons as an action (a feature
-    `button` / `click`), which sends nothing until it is used — its silence may be normal: orange,
-    and the notice asks to press one of its buttons.
+    `button` / `click`) and reported nothing else than its battery (`battery`, `battery-low`) and
+    its link quality (`signal`) — it sends nothing until it is used, its silence may be normal:
+    orange, and the notice asks to press one of its buttons. A device with an action that also
+    measures (a sensor, a plug) reports on its own: silent, it is red.
 
   A device that never received anything stays neutral. Being gone wins over being silent. On a
   wider screen the card of the device says the same: a tag of the same tone in its header, before
@@ -362,7 +368,7 @@ The integration has one page and no "Discovery": a camera is created by hand, in
 ## F. What does not change
 
 - From 768 px (a tablet, a desktop): the cards, as before — except that their "Delete" asks
-  first (D).
+  first (D), and that the card of a Zigbee2MQTT device gone or silent says so (E).
 - The containers, the requests and their payloads, the websocket updates.
 - The pages these tabs lead to: the MQTT device editor, the Bluetooth peripheral configuration
   and the thermostat form keep their layout; the Bluetooth and Zigbee2MQTT device pages are the

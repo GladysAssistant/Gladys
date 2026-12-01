@@ -40,9 +40,11 @@ function createActions(store) {
           options.search = state.zigbee2mqttSearch;
         }
 
-        const [zigbee2mqttsReceived, discoveredDevices] = await Promise.all([
+        // The status tells whether Zigbee2mqtt told its list of devices (deviceCount), read with it
+        const [zigbee2mqttsReceived, discoveredDevices, zigbee2mqttStatus] = await Promise.all([
           state.httpClient.get('/api/v1/service/zigbee2mqtt/device', options),
-          state.httpClient.get('/api/v1/service/zigbee2mqtt/discovered', { filter_existing: false }).catch(() => [])
+          state.httpClient.get('/api/v1/service/zigbee2mqtt/discovered', { filter_existing: false }).catch(() => []),
+          state.httpClient.get('/api/v1/service/zigbee2mqtt/status').catch(() => null)
         ]);
 
         const discoveredMap = {};
@@ -51,7 +53,7 @@ function createActions(store) {
         });
         // Kept beside the devices, not in them: a save replaces a device with what the server answers
         // (docs/specs/mobile-pages/integration-devices.md, E)
-        const z2mExternalIds = getZ2mExternalIds(discoveredDevices);
+        const z2mExternalIds = getZ2mExternalIds(discoveredDevices, zigbee2mqttStatus && zigbee2mqttStatus.deviceCount);
         const deviceHealth = {};
 
         zigbee2mqttsReceived.forEach(device => {

@@ -33,3 +33,21 @@
   height: 20px;
   object-fit: contain;
 }
+
+/* A device gone or silent: its tags go under its name, then under each other, on a narrow card,
+   never squeezed */
+.z2mCardHeaderWrap {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.z2mCardHeaderWrap :global(.page-options) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.z2mCardHeaderWrap :global(.tag) {
+  flex-shrink: 0;
+}
