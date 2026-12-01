@@ -1,0 +1,27 @@
+/* One user per row: avatar, first name, then the status badge on the right.
+   The row never wraps — with Bootstrap's flex-wrap a long badge
+   ("Absent (il y a quelques secondes)") dropped to a second line, under the
+   avatar and left-aligned. Instead the name column shrinks (truncated with
+   an ellipsis) and the badge folds on two balanced lines when space is
+   short, staying right-aligned. */
+.userRow:global(.row) {
+  flex-wrap: nowrap;
+}
+
+.userName:global(.col) {
+  min-width: 4.5rem;
+}
+
+.statusColumn:global(.col-auto) {
+  flex: 0 1 auto;
+  min-width: 0;
+  text-align: right;
+}
+
+.statusBadge:global(.badge) {
+  white-space: normal;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
