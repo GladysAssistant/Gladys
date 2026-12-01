@@ -91,6 +91,14 @@ const COMMAND_DEBOUNCE_MS = 300;
 // a cover stopped on the way (wall switch, remote) may never report anything else.
 const COVER_MOVEMENT_TIMEOUT_MS = 30 * 1000;
 
+// A light reporting both a colour and a colour temperature reports one of them as derived from the
+// other: zigbee2mqtt, for one, sends the white of the temperature as the colour of a light in white
+// mode, and the temperature closest to the colour for a light in colour mode. A colour this close to
+// the whites (distance to the Planckian locus, in CIE 1960 uv) is taken as a white...
+const WHITE_MAX_DUV = 0.005;
+// ...and a temperature reported this soon after a colour that is not a white, as derived from it.
+const COLOR_SYNC_WINDOW_MS = 3 * 1000;
+
 // Matter enums, by their numeric values from the Matter specification. They are kept here rather
 // than read from matter.js so the adapters stay plain data that tests can check without it.
 const COLOR_MODE = {
@@ -191,6 +199,8 @@ module.exports = {
   MAX_LABEL_BYTES,
   COMMAND_DEBOUNCE_MS,
   COVER_MOVEMENT_TIMEOUT_MS,
+  WHITE_MAX_DUV,
+  COLOR_SYNC_WINDOW_MS,
   COLOR_MODE,
   MOVEMENT_TYPE,
   MOVEMENT_STATUS,

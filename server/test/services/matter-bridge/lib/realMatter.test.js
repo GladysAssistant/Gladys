@@ -153,22 +153,17 @@ describe('Matter bridge on the real matter.js', function realMatter() {
     return endpoints;
   }
 
-  before(async () => {
-    matter = loadMatter();
-    const { Environment, ServerNode, Endpoint, Logger } = matter.main;
-    levelAfterLoad = Logger.level;
-    // Quieter than the bridge for the test run.
-    Environment.default.vars.set('log.level', 'error');
-
+  /**
+   * @description Create the node and its aggregator on the storage of the test, as the bridge does.
+   * @returns {Promise} Resolves once the node and its aggregator are created.
+   * @example
+   * await createNode();
+   */
+  async function createNode() {
+    const { Environment, ServerNode, Endpoint } = matter.main;
     // The node never goes online, but matter.js loads its mDNS service as the node is built: a
-    // stand-in keeps the test off the network.
-    mdnsService = { limitedToNetInterface: undefined, close: () => {} };
+    // stand-in keeps the test off the network. Closing a node closes it, so each node gets it again.
     Environment.default.set(MdnsService, mdnsService);
-
-    storagePath = await fse.mkdtemp(path.join(os.tmpdir(), 'gladys-matter-bridge-'));
-    Environment.default.vars.set('storage.path', storagePath);
-    Environment.default.vars.set('path.root', storagePath);
-
     server = await ServerNode.create({
       id: 'gladys-matter-bridge-test',
       commissioning: { passcode: 20202021, discriminator: 3840 },
@@ -177,6 +172,22 @@ describe('Matter bridge on the real matter.js', function realMatter() {
     });
     aggregator = new Endpoint(matter.endpoints.AggregatorEndpoint, { id: 'aggregator' });
     await server.add(aggregator);
+  }
+
+  before(async () => {
+    matter = loadMatter();
+    const { Environment, Logger } = matter.main;
+    levelAfterLoad = Logger.level;
+    // Quieter than the bridge for the test run.
+    Environment.default.vars.set('log.level', 'error');
+
+    mdnsService = { limitedToNetInterface: undefined, close: () => {} };
+
+    storagePath = await fse.mkdtemp(path.join(os.tmpdir(), 'gladys-matter-bridge-'));
+    Environment.default.vars.set('storage.path', storagePath);
+    Environment.default.vars.set('path.root', storagePath);
+
+    await createNode();
 
     // eslint-disable-next-line no-restricted-syntax
     for (const gladysDevice of DEVICES) {
@@ -402,5 +413,33 @@ describe('Matter bridge on the real matter.js', function realMatter() {
       expect(number, id).to.not.equal(numbers[id]);
     });
     built.set('lux', recreated);
+  });
+
+  // Runs last: it restarts the node.
+  it('should erase after a restart the stored endpoints of the devices that left Gladys, and only those', async () => {
+    const door = DEVICES.find(({ id }) => id === 'door');
+    const leak = DEVICES.find(({ id }) => id === 'leak');
+    const doorNumbers = endpointNumbers(built.get('door'));
+    const leakNumbers = endpointNumbers(built.get('leak'));
+    // The door is taken off the bridge, then Gladys restarts: the node closes with every endpoint.
+    await built.get('door').root.close();
+    await server.close();
+    await createNode();
+    const bridge = Object.assign(Object.create(MatterBridge.prototype), { matter, server, aggregator });
+    // Nothing is on the new node yet: the storage still holds every device, the closed door too.
+    const stored = bridge.storedDeviceIds();
+    DEVICES.forEach(({ id }) => expect(stored.has(id), id).to.equal(true));
+    expect(Array.from(stored).some((id) => id.includes('.'))).to.equal(false);
+
+    // The leak sensor was deleted from Gladys while the bridge was stopped.
+    await bridge.pruneStoredDevices(DEVICES.filter(({ id }) => id !== 'leak'));
+    expect(bridge.storedDeviceIds().has('leak')).to.equal(false);
+    expect(bridge.storedDeviceIds().has('door')).to.equal(true);
+
+    // The door still in Gladys gets its numbers back, a new device under the leak selector does not.
+    expect(endpointNumbers(await expose(door))).to.deep.equal(doorNumbers);
+    Object.entries(endpointNumbers(await expose(leak))).forEach(([id, number]) => {
+      expect(number, id).to.not.equal(leakNumbers[id]);
+    });
   });
 });

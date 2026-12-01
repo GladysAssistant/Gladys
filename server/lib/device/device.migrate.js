@@ -31,6 +31,10 @@ const FEATURE_PARAM_NAMES = [
 // Of those, the params that may name several features as a JSON array
 // (docs/specs/thermostat.md A.1.1): several windows, several temperature probes.
 const FEATURE_LIST_PARAM_NAMES = ['THERMOSTAT_TEMPERATURE_FEATURE', 'THERMOSTAT_WINDOW_FEATURE'];
+// Service variables holding a JSON array of device selectors: the devices the Matter bridge exposes
+// to the ecosystems when the user picks them one by one. Left on the source selector, the device
+// would silently leave Apple Home, Google Home... once the source is deleted.
+const DEVICE_LIST_VARIABLE_NAMES = ['MATTER_BRIDGE_EXPOSED_DEVICES'];
 const FEATURE_ARRAY_FIELDS = ['device_features'];
 // `electric_meter`: the meter of the energy-price box and of the energy price trigger / condition
 const DEVICE_STRING_FIELDS = ['device', 'camera', 'electric_meter'];
@@ -566,6 +570,25 @@ async function executeMigration(selector, options, jobId) {
     deviceIdsToRefresh.add(param.device_id);
   });
 
+  // The service variables listing devices by selector (B.3) name the destination instead of the
+  // source, which keeps its place in the list. A value that is not such a list is left untouched.
+  const deviceListVariables = await db.Variable.findAll({ where: { name: DEVICE_LIST_VARIABLE_NAMES } });
+  let deviceListsRewritten = false;
+  await Promise.each(deviceListVariables, async (variable) => {
+    let selectors;
+    try {
+      selectors = JSON.parse(variable.value);
+    } catch (e) {
+      return;
+    }
+    if (!Array.isArray(selectors) || !selectors.includes(source.selector)) {
+      return;
+    }
+    const rewritten = selectors.map((entry) => (entry === source.selector ? destination.selector : entry));
+    await variable.update({ value: JSON.stringify([...new Set(rewritten)]) });
+    deviceListsRewritten = true;
+  });
+
   // The destination inherits the source's room only when it has none.
   const roomInherited = destination.room_id === null && source.room_id !== null;
   if (roomInherited) {
@@ -591,7 +614,8 @@ async function executeMigration(selector, options, jobId) {
       devicesToNotify.push(plainDevice);
     }
   });
-  if (roomInherited) {
+  // Told of its new room, or of the lists it now belongs to: a running Matter bridge exposes it at once.
+  if (roomInherited || deviceListsRewritten) {
     await this.notify(refreshedDestination, EVENTS.DEVICE.UPDATE);
   }
   await Promise.each(devicesToNotify, (plainDevice) => this.notify(plainDevice, EVENTS.DEVICE.UPDATE));

@@ -2,7 +2,7 @@ const { expect } = require('chai');
 const sinon = require('sinon').createSandbox();
 const proxyquire = require('proxyquire').noCallThru();
 
-const { EVENTS } = require('../../../../utils/constants');
+const { EVENTS, COVER_STATE } = require('../../../../utils/constants');
 const { BadParameters, ConflictError } = require('../../../../utils/coreErrors');
 const { VARIABLES, ERROR_CODES } = require('../../../../services/matter-bridge/lib/constants');
 const { createMatter, feature } = require('../fakes');
@@ -60,7 +60,7 @@ describe('MatterBridge', () => {
           delete variables[name];
         }),
       },
-      device: { get: sinon.stub().callsFake(async () => devices) },
+      device: { get: sinon.stub().callsFake(async () => devices), setValue: sinon.stub().resolves() },
       stateManager: { get: sinon.stub().returns({ last_value: 1 }) },
       event: { on: sinon.stub(), removeListener: sinon.stub(), emit: sinon.stub() },
       service: {
@@ -256,11 +256,6 @@ describe('MatterBridge', () => {
       expect(matter.server.closed).to.equal(true);
       expect(bridge.server).to.equal(null);
       expect(bridge.devices.size).to.equal(0);
-      // Their endpoints are closed with the node: they stay in the storage until erased.
-      expect(Array.from(bridge.closedDevices.entries())).to.deep.equal([
-        ['light-id', 'light'],
-        ['sensor-id', 'sensor'],
-      ]);
       // The next node opens its window at once.
       expect(bridge.windowReopenedAt).to.equal(null);
       sinon.assert.calledWith(gladys.event.removeListener, EVENTS.TRIGGERS.CHECK, bridge.onTriggerCheck);
@@ -271,8 +266,8 @@ describe('MatterBridge', () => {
       await bridge.stop();
       devices = [sensor];
       await bridge.start();
+      // Closed with the node, the light stayed in the storage: it is erased.
       expect(matter.server.nodeStore.erased).to.deep.equal([{ id: 'light', owner: 'aggregator' }]);
-      expect(bridge.closedDevices.size).to.equal(0);
       expect(Array.from(bridge.devices.keys())).to.deep.equal(['sensor-id']);
     });
 
@@ -300,7 +295,6 @@ describe('MatterBridge', () => {
       sinon.assert.calledWith(gladys.variable.destroy, VARIABLES.PASSCODE, SERVICE_ID);
       sinon.assert.calledWith(gladys.variable.destroy, VARIABLES.DISCRIMINATOR, SERVICE_ID);
       expect(bridge.server).to.not.equal(null);
-      expect(bridge.closedDevices.size).to.equal(0);
       expect(bridge.reservedNumbers.size).to.equal(0);
       expect(variables[VARIABLES.PASSCODE]).to.not.equal(undefined);
       expect(typeof passcode).to.equal('number');
@@ -363,11 +357,14 @@ describe('MatterBridge', () => {
       };
       await bridge.onDeviceChange(coverDevice);
       const Behavior = bridge.devices.get('cover-id').built.children[0].type.behaviors[0];
+      // Unknown to the state manager: the device and the feature the bridge holds are used.
+      gladys.stateManager.get.returns(null);
       new Behavior().handleStopMovement();
       sinon.assert.calledWith(
-        gladys.event.emit,
-        EVENTS.ACTION.TRIGGERED,
-        sinon.match({ device_feature: 'cover-state' }),
+        gladys.device.setValue,
+        coverDevice,
+        sinon.match({ selector: 'cover-state' }),
+        COVER_STATE.STOP,
       );
     });
 
@@ -543,10 +540,9 @@ describe('MatterBridge', () => {
     it('should erase a device taken off the bridge once it is deleted from Gladys', async () => {
       const { root, children } = bridge.devices.get('light-id').built;
       await bridge.onDeviceChange({ ...light, features: [] });
-      expect(bridge.closedDevices.get('light-id')).to.equal('light');
+      expect(root.closed).to.equal(true);
       await bridge.onDeviceDelete(light);
       expect(matter.server.nodeStore.erased).to.deep.equal([{ id: 'light', owner: 'aggregator' }]);
-      expect(bridge.closedDevices.size).to.equal(0);
       // A new device under the same selector does not inherit its endpoint numbers.
       await bridge.onDeviceChange({ ...light, id: 'new-light-id' });
       const recreated = bridge.devices.get('new-light-id').built;
@@ -563,19 +559,49 @@ describe('MatterBridge', () => {
       expect(matter.server.nodeStore.erased).to.deep.equal([{ id: 'light', owner: 'aggregator' }]);
     });
 
-    it('should keep a device taken off a stopped bridge listed, to erase it on the next start', async () => {
+    it('should erase a device deleted while the bridge was stopped on the next start', async () => {
       await bridge.onDeviceChange({ ...light, features: [] });
       await bridge.stop();
-      await bridge.forgetDevice('light-id');
-      expect(bridge.closedDevices.get('light-id')).to.equal('light');
+      await bridge.forgetDevice('light-id', 'light');
       expect(matter.server.nodeStore.erased).to.deep.equal([]);
+      devices = [sensor];
+      await bridge.start();
+      expect(matter.server.nodeStore.erased).to.deep.equal([{ id: 'light', owner: 'aggregator' }]);
     });
 
-    it('should survive endpoints that cannot be erased', async () => {
+    it('should erase, after a restart, a device taken off the bridge then deleted from Gladys', async () => {
+      const offBridge = { ...light, features: [] };
+      devices = [offBridge, sensor];
+      await bridge.onDeviceChange(offBridge);
+      // Gladys restarts: nothing in memory tells the light was taken off the bridge.
+      await bridge.stop();
+      await bridge.start();
+      expect(matter.server.nodeStore.erased).to.deep.equal([]);
+      await bridge.onDeviceDelete(light);
+      expect(matter.server.nodeStore.erased).to.deep.equal([{ id: 'light', owner: 'aggregator' }]);
+    });
+
+    it('should erase on the next sync the endpoints an erase failed for', async () => {
       await bridge.onDeviceChange({ ...light, features: [] });
+      const { eraseStoreForEndpoint } = matter.server.nodeStore.endpointStores;
       matter.server.nodeStore.endpointStores.eraseStoreForEndpoint = sinon.stub().rejects(new Error('storage'));
       await bridge.onDeviceDelete(light);
-      expect(bridge.closedDevices.size).to.equal(0);
+      expect(matter.server.nodeStore.erased).to.deep.equal([]);
+      matter.server.nodeStore.endpointStores.eraseStoreForEndpoint = eraseStoreForEndpoint;
+      devices = [sensor];
+      await bridge.saveConfig({ exposureMode: 'all', exposedDevices: [] });
+      expect(matter.server.nodeStore.erased).to.deep.equal([{ id: 'light', owner: 'aggregator' }]);
+    });
+
+    it('should leave the stored endpoints alone when the storage cannot be read', async () => {
+      await bridge.onDeviceChange({ ...light, features: [] });
+      matter.server.nodeStore.endpointStores.storeForEndpoint = () => {
+        throw new Error('storage closed');
+      };
+      devices = [sensor];
+      await bridge.saveConfig({ exposureMode: 'all', exposedDevices: [] });
+      expect(matter.server.nodeStore.erased).to.deep.equal([]);
+      expect(Array.from(bridge.devices.keys())).to.deep.equal(['sensor-id']);
     });
 
     it('should survive an endpoint failing to be removed', async () => {
@@ -1059,7 +1085,6 @@ describe('MatterBridge', () => {
     });
 
     it('should rebuild every device once the node removed from its last ecosystem is online again', async () => {
-      bridge.closedDevices.set('closed-id', 'closed');
       bridge.reservedNumbers.set('closed-id', { closed: 9 });
       const before = bridge.devices.get('light-id').built;
       matter.server.lifecycle.decommissioned.emit({});
@@ -1070,7 +1095,6 @@ describe('MatterBridge', () => {
       expect(before.root.deleted).to.equal(true);
       expect(bridge.devices.size).to.equal(2);
       // The reset erased the storage: nothing is kept for the devices off the bridge.
-      expect(bridge.closedDevices.size).to.equal(0);
       expect(bridge.reservedNumbers.size).to.equal(0);
       // The new endpoints are bound: Gladys states reach them.
       await bridge.onTriggerCheck({ type: EVENTS.DEVICE.NEW_STATE, device_feature: 'light-binary', last_value: 0 });

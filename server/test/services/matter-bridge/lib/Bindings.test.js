@@ -4,7 +4,7 @@ const sinon = require('sinon').createSandbox();
 const { Bindings, isRemoteChange } = require('../../../../services/matter-bridge/lib/Bindings');
 const { buildEndpoints } = require('../../../../services/matter-bridge/lib/buildEndpoints');
 const { planDevice } = require('../../../../services/matter-bridge/lib/planDevice');
-const { EVENTS, ACTIONS, ACTIONS_STATUS } = require('../../../../utils/constants');
+const { toLevel } = require('../../../../services/matter-bridge/lib/converters');
 const {
   EXPRESSED_STATE,
   MOVEMENT_STATUS,
@@ -27,7 +27,10 @@ describe('Matter bridge Bindings', () => {
 
   beforeEach(() => {
     clock = sinon.useFakeTimers();
-    gladys = { event: { emit: sinon.stub() } };
+    gladys = {
+      stateManager: { get: sinon.stub().returns(null) },
+      device: { setValue: sinon.stub().resolves() },
+    };
     bindings = new Bindings(gladys, 100);
     built = buildEndpoints(matter, device, planDevice(device), createContext({ 'light-brightness': 50 }));
     bindings.add(device, built);
@@ -46,18 +49,65 @@ describe('Matter bridge Bindings', () => {
   it('should forward a Matter command to Gladys at once', () => {
     built.children[0].state.onOff.onOff = false;
     built.children[0].events.onOff.onOff$Changed.emit(false, true, REMOTE);
-    sinon.assert.calledOnceWithExactly(gladys.event.emit, EVENTS.ACTION.TRIGGERED, {
-      type: ACTIONS.DEVICE.SET_VALUE,
-      status: ACTIONS_STATUS.PENDING,
-      value: 0,
-      device: 'light',
-      device_feature: 'light-binary',
-    });
+    sinon.assert.calledOnceWithExactly(gladys.device.setValue, device, binary, 0);
+  });
+
+  it('should send a command with the feature and the device Gladys holds now', async () => {
+    const currentFeature = { ...binary, device_id: 'light-id', external_id: 'new-external-id' };
+    const currentDevice = { ...device, params: [{ name: 'NEW', value: '1' }] };
+    gladys.stateManager.get.withArgs('deviceFeature', 'light-binary').returns(currentFeature);
+    gladys.stateManager.get.withArgs('deviceById', 'light-id').returns(currentDevice);
+    await bindings.command(device, binary, 1);
+    sinon.assert.calledOnceWithExactly(gladys.device.setValue, currentDevice, currentFeature, 1);
+  });
+
+  it('should put the Matter state back when Gladys cannot apply a command', async () => {
+    gladys.stateManager.get.withArgs('deviceFeature', 'light-binary').returns({ ...binary, last_value: 0 });
+    gladys.device.setValue.rejects(new Error('device unreachable'));
+    // The controller wrote its value on the endpoint before the command was sent.
+    built.children[0].state.onOff.onOff = true;
+    await bindings.command(device, binary, 1);
+    expect(built.children[0].state.onOff.onOff).to.equal(false);
+  });
+
+  it('should keep the Matter state of a command that reached the device', async () => {
+    gladys.stateManager.get.withArgs('deviceFeature', 'light-binary').returns({ ...binary, last_value: 0 });
+    const error = new Error('state not saved');
+    error.deviceDriven = true;
+    gladys.device.setValue.rejects(error);
+    built.children[0].state.onOff.onOff = true;
+    await bindings.command(device, binary, 1);
+    expect(built.children[0].state.onOff.onOff).to.equal(true);
+  });
+
+  it('should keep the Matter state of a failed command when Gladys knows no value', async () => {
+    gladys.device.setValue.rejects(new Error('device unreachable'));
+    gladys.stateManager.get.withArgs('deviceFeature', 'light-binary').returns({ ...binary, last_value: null });
+    built.children[0].state.onOff.onOff = true;
+    await bindings.command(device, binary, 1);
+    gladys.stateManager.get.withArgs('deviceFeature', 'light-binary').returns(null);
+    await bindings.command(device, binary, 1);
+    expect(built.children[0].state.onOff.onOff).to.equal(true);
+  });
+
+  it('should not write a Gladys state over a Matter change waiting to be sent', async () => {
+    const [endpoint] = built.children;
+    // The user sets the lamp to 60 % in a Matter app...
+    endpoint.state.levelControl.currentLevel = toLevel(60, brightness);
+    endpoint.events.levelControl.currentLevel$Changed.emit(toLevel(60, brightness), toLevel(30, brightness), REMOTE);
+    // ...while the echo of the 30 % asked a second before comes from the lamp.
+    await bindings.push({ device_feature: 'light-brightness', last_value: 30 });
+    expect(endpoint.state.levelControl.currentLevel).to.equal(toLevel(60, brightness));
+    clock.tick(100);
+    sinon.assert.calledOnceWithExactly(gladys.device.setValue, device, brightness, 60);
+    // Once the command is sent, the states of the feature are pushed again.
+    await bindings.push({ device_feature: 'light-brightness', last_value: 30 });
+    expect(endpoint.state.levelControl.currentLevel).to.equal(toLevel(30, brightness));
   });
 
   it('should ignore the changes the bridge makes itself', () => {
     built.children[0].events.onOff.onOff$Changed.emit(true, false, {});
-    sinon.assert.notCalled(gladys.event.emit);
+    sinon.assert.notCalled(gladys.device.setValue);
   });
 
   it('should only forward the last of a series of level changes', () => {
@@ -66,13 +116,13 @@ describe('Matter bridge Bindings', () => {
     built.children[0].state.levelControl.currentLevel = 254;
     built.children[0].events.levelControl.currentLevel$Changed.emit(254, 100, REMOTE);
     clock.tick(100);
-    sinon.assert.calledOnce(gladys.event.emit);
-    expect(gladys.event.emit.firstCall.args[1].value).to.equal(100);
+    sinon.assert.calledOnce(gladys.device.setValue);
+    expect(gladys.device.setValue.firstCall.args[2]).to.equal(100);
   });
 
-  it('should not send a value the listener could not compute', () => {
-    bindings.command(device, brightness, null);
-    sinon.assert.notCalled(gladys.event.emit);
+  it('should not send a value the listener could not compute', async () => {
+    await bindings.command(device, brightness, null);
+    sinon.assert.notCalled(gladys.device.setValue);
   });
 
   it('should skip listeners whose cluster the endpoint does not have', () => {
@@ -95,7 +145,7 @@ describe('Matter bridge Bindings', () => {
     await bindings.push({ device_feature: 'light-brightness', last_value: 10 });
     clock.tick(100);
     expect(built.children[0].state.onOff.onOff).to.equal(false);
-    sinon.assert.notCalled(gladys.event.emit);
+    sinon.assert.notCalled(gladys.device.setValue);
   });
 
   it('should push the battery to every endpoint carrying it', async () => {
@@ -250,6 +300,21 @@ describe('Matter bridge Bindings', () => {
       expect(bindings.settles.size).to.equal(0);
     });
 
+    it('should end at once a movement Gladys could not start', async () => {
+      const position = shutterDevice.features[0];
+      gladys.stateManager.get.withArgs('deviceFeature', 'shutter-position').returns({ ...position, last_value: 50 });
+      gladys.device.setValue.rejects(new Error('device unreachable'));
+      bindings.settleLater('shutter-position');
+      await bindings.command(shutterDevice, position, 100);
+      clock.tick(0);
+      await bindings.pushes;
+      expect(shutter.children[0].state.windowCovering).to.include({
+        currentPositionLiftPercent100ths: 5000,
+        targetPositionLiftPercent100ths: 5000,
+      });
+      expect(shutter.children[0].state.windowCovering.operationalStatus.lift).to.equal(MOVEMENT_STATUS.STOPPED);
+    });
+
     it('should leave a cover that stopped meanwhile as it is', async () => {
       bindings.settleLater('shutter-position');
       await bindings.push({ device_feature: 'shutter-position', last_value: 100 });
@@ -293,7 +358,7 @@ describe('Matter bridge Bindings', () => {
     built.children[0].events.levelControl.currentLevel$Changed.emit(1, 50, REMOTE);
     bindings.remove('light-id');
     clock.tick(100);
-    sinon.assert.notCalled(gladys.event.emit);
+    sinon.assert.notCalled(gladys.device.setValue);
     expect(bindings.byFeature.size).to.equal(0);
     expect(built.children[0].events.onOff.onOff$Changed.handlers.size).to.equal(0);
     bindings.remove('unknown');

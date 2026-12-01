@@ -170,4 +170,17 @@ describe('Matter bridge converters', () => {
     expect(converters.airQualityOf({ co2: 1200 })).to.equal(AIR_QUALITY.MODERATE);
     expect(converters.airQualityOf({ pm25: null, co2: null })).to.equal(AIR_QUALITY.UNKNOWN);
   });
+
+  it('should tell the whites a light reports for a colour temperature from the colours', () => {
+    // The colours zigbee2mqtt reports for 153, 250, 370 and 454 mireds, once Gladys stored them.
+    [0xf4f9ff, 0xffecbd, 0xffce77, 0xffbc53, 0xffffff].forEach((white) => {
+      expect(converters.isNearWhite(white), white.toString(16)).to.equal(true);
+    });
+    // Saturated colours, and the pastels closest to the whites.
+    [0xff0000, 0x00ff43, 0x0000ff, 0xffbf00, 0xc0d8ff, 0xffd0a0].forEach((colour) => {
+      expect(converters.isNearWhite(colour), colour.toString(16)).to.equal(false);
+    });
+    expect(converters.isNearWhite(0)).to.equal(false);
+    expect(converters.isNearWhite(null)).to.equal(false);
+  });
 });

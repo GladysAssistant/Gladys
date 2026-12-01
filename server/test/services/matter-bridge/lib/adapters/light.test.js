@@ -1,7 +1,8 @@
 const { expect } = require('chai');
+const sinon = require('sinon').createSandbox();
 
 const light = require('../../../../../services/matter-bridge/lib/adapters/light');
-const { COLOR_MODE } = require('../../../../../services/matter-bridge/lib/constants');
+const { COLOR_MODE, COLOR_SYNC_WINDOW_MS } = require('../../../../../services/matter-bridge/lib/constants');
 const { createMatter, feature, createContext } = require('../../fakes');
 
 const binary = feature('light-binary', 'light', 'binary', { max: 1 });
@@ -136,12 +137,17 @@ describe('Matter bridge light adapter', () => {
     ).to.equal(100);
     expect(mireds.toGladys({ colorControl: { colorMode: COLOR_MODE.XY } }, temperature)).to.equal(null);
     const hue = listener('color', 'currentHue');
+    const colorOnly = { binary, color };
     expect(
-      hue.toGladys({ colorControl: { colorMode: COLOR_MODE.HUE_SATURATION, currentHue: 0, currentSaturation: 254 } }),
+      hue.toGladys(
+        { colorControl: { colorMode: COLOR_MODE.HUE_SATURATION, currentHue: 0, currentSaturation: 254 } },
+        color,
+        colorOnly,
+      ),
     ).to.equal(0xff0000);
-    expect(hue.toGladys({ colorControl: { colorMode: COLOR_MODE.XY, currentX: 45940, currentY: 19595 } })).to.equal(
-      0xff0000,
-    );
+    expect(
+      hue.toGladys({ colorControl: { colorMode: COLOR_MODE.XY, currentX: 45940, currentY: 19595 } }, color, colorOnly),
+    ).to.equal(0xff0000);
     const roles = { binary, color, temperature };
     expect(hue.toGladys({ colorControl: { colorMode: COLOR_MODE.COLOR_TEMPERATURE } }, color, roles)).to.equal(null);
   });
@@ -155,5 +161,118 @@ describe('Matter bridge light adapter', () => {
     expect(white.toGladys(warm, color, { binary, color, temperature })).to.equal(null);
     const unknown = { colorControl: { colorMode: COLOR_MODE.COLOR_TEMPERATURE, colorTemperatureMireds: null } };
     expect(white.toGladys(unknown, color, { binary, color })).to.equal(null);
+  });
+
+  describe('colour mode of a light with a colour and a colour temperature', () => {
+    // A zigbee2mqtt bulb, whose temperature is in mireds. With color_sync (on by default),
+    // zigbee2mqtt reports the white of the temperature as the colour of a bulb in white mode, and the
+    // temperature closest to the colour of a bulb in colour mode; its states come in key order, the
+    // colour first, and every message carries both.
+    const z2mTemperature = feature('bulb-temperature', 'light', 'temperature', { min: 150, max: 500 });
+    const RED = 0xff0000;
+    const WHITE_250 = 0xffecbd;
+    const WHITE_370 = 0xffce77;
+    let clock;
+    let roles;
+    let state;
+
+    const build = (values) => {
+      roles = { binary, temperature: z2mTemperature, color };
+      state = light.build(matter, roles, createContext(values)).state;
+    };
+    const push = (role, value) => {
+      const patch = light.toMatter(role, value, roles, state);
+      state.colorControl = { ...state.colorControl, ...patch.colorControl };
+      return patch;
+    };
+    const mode = () => state.colorControl.colorMode;
+
+    beforeEach(() => {
+      clock = sinon.useFakeTimers();
+    });
+
+    afterEach(() => {
+      clock.restore();
+    });
+
+    it('should build the light in the mode its colour tells', () => {
+      build({ 'light-color': WHITE_370, 'bulb-temperature': 370 });
+      expect(state.colorControl).to.include({ colorMode: COLOR_MODE.COLOR_TEMPERATURE, enhancedColorMode: 2 });
+      build({ 'light-color': RED, 'bulb-temperature': 153 });
+      expect(mode()).to.equal(COLOR_MODE.HUE_SATURATION);
+      build({ 'bulb-temperature': 370 });
+      expect(mode()).to.equal(COLOR_MODE.COLOR_TEMPERATURE);
+      build({});
+      expect(mode()).to.equal(COLOR_MODE.HUE_SATURATION);
+    });
+
+    it('should switch to hue and saturation on a colour, whatever the temperature derived from it', () => {
+      build({ 'light-color': WHITE_370, 'bulb-temperature': 370 });
+      push('color', RED);
+      push('temperature', 153);
+      expect(mode()).to.equal(COLOR_MODE.HUE_SATURATION);
+      expect(state.colorControl.colorTemperatureMireds).to.equal(153);
+    });
+
+    it('should switch to the colour temperature on a white, given as a colour and a temperature', () => {
+      build({ 'light-color': RED, 'bulb-temperature': 153 });
+      push('color', WHITE_250);
+      push('temperature', 250);
+      expect(mode()).to.equal(COLOR_MODE.COLOR_TEMPERATURE);
+    });
+
+    it('should decide the same when the temperature comes first', () => {
+      build({ 'light-color': WHITE_370, 'bulb-temperature': 370 });
+      push('temperature', 153);
+      push('color', RED);
+      expect(mode()).to.equal(COLOR_MODE.HUE_SATURATION);
+      clock.tick(COLOR_SYNC_WINDOW_MS);
+      push('temperature', 250);
+      push('color', WHITE_250);
+      expect(mode()).to.equal(COLOR_MODE.COLOR_TEMPERATURE);
+    });
+
+    it('should keep the mode on a message that changes neither value', () => {
+      build({ 'light-color': RED, 'bulb-temperature': 153 });
+      expect(push('color', RED).colorControl).to.not.have.property('colorMode');
+      expect(push('temperature', 153).colorControl).to.not.have.property('colorMode');
+      build({ 'light-color': WHITE_370, 'bulb-temperature': 370 });
+      expect(push('color', WHITE_370).colorControl).to.not.have.property('colorMode');
+      expect(mode()).to.equal(COLOR_MODE.COLOR_TEMPERATURE);
+    });
+
+    it('should switch to the colour temperature on a temperature that comes on its own', () => {
+      build({ 'light-color': WHITE_370, 'bulb-temperature': 370 });
+      push('color', RED);
+      clock.tick(COLOR_SYNC_WINDOW_MS);
+      push('temperature', 300);
+      expect(mode()).to.equal(COLOR_MODE.COLOR_TEMPERATURE);
+    });
+
+    it('should keep the colour a Matter app picked when the temperature derived from it comes back', () => {
+      build({ 'light-color': WHITE_370, 'bulb-temperature': 370 });
+      // matter.js sets the mode of the colour picked, and the bridge sends it to Gladys.
+      state.colorControl = { ...state.colorControl, colorMode: COLOR_MODE.HUE_SATURATION, currentHue: 170 };
+      listener('color', 'currentHue').toGladys(state, color, roles);
+      push('temperature', 160);
+      expect(mode()).to.equal(COLOR_MODE.HUE_SATURATION);
+      clock.tick(COLOR_SYNC_WINDOW_MS);
+      state.colorControl = { ...state.colorControl, colorMode: COLOR_MODE.XY, currentX: 45940, currentY: 19595 };
+      listener('color', 'currentX').toGladys(state, color, roles);
+      push('temperature', 155);
+      expect(mode()).to.equal(COLOR_MODE.XY);
+    });
+
+    it('should keep the mode of a light with a single colour feature', () => {
+      const colorLight = { binary, color };
+      expect(light.toMatter('color', 0xffffff, colorLight, {}).colorControl).to.include({
+        colorMode: COLOR_MODE.HUE_SATURATION,
+      });
+      const whiteLight = { binary, temperature: z2mTemperature };
+      const whiteState = { colorControl: { colorTemperatureMireds: 370 } };
+      expect(light.toMatter('temperature', 370, whiteLight, whiteState).colorControl).to.include({
+        colorMode: COLOR_MODE.COLOR_TEMPERATURE,
+      });
+    });
   });
 });

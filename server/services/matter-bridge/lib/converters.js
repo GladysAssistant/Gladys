@@ -10,7 +10,7 @@ const {
   miredToKelvin,
 } = require('../../../utils/colors');
 const { fahrenheitToCelsius } = require('../../../utils/units');
-const { AIR_QUALITY, BAT_CHARGE_LEVEL } = require('./constants');
+const { AIR_QUALITY, BAT_CHARGE_LEVEL, WHITE_MAX_DUV } = require('./constants');
 
 // Matter ranges, from the cluster specifications.
 const LEVEL_MIN = 1;
@@ -253,6 +253,113 @@ function miredsToColor(mireds) {
   return rgbToInt(kelvinToRGB(kelvin).map((channel) => clamp(channel, 0, 255)));
 }
 
+// Linear RGB to CIE XYZ: the inverse of the matrix xyToInt (server/utils/colors.js) applies, so that a
+// Gladys colour goes back to the chromaticity it was made from.
+const RGB_TO_XYZ = [
+  [0.664512, 0.154324, 0.162028],
+  [0.283882, 0.668434, 0.047686],
+  [0.000088, 0.07231, 0.986039],
+];
+
+/**
+ * @description Undo the sRGB gamma correction xyToInt applies to a channel.
+ * @param {number} channel - Channel of a Gladys colour, 0 to 255.
+ * @returns {number} Linear channel, 0 to 1.
+ * @example
+ * linearChannel(255); // 1
+ */
+function linearChannel(channel) {
+  const value = channel / 255;
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+}
+
+/**
+ * @description Convert CIE 1931 xy coordinates to CIE 1960 uv, where distances to the whites are
+ * measured.
+ * @param {object} xy - The CIE 1931 coordinates, x and y.
+ * @returns {object} The CIE 1960 coordinates, u and v.
+ * @example
+ * xyToUv({ x: 0.3127, y: 0.329 });
+ */
+function xyToUv(xy) {
+  const denominator = -2 * xy.x + 12 * xy.y + 3;
+  return { u: (4 * xy.x) / denominator, v: (6 * xy.y) / denominator };
+}
+
+/**
+ * @description The white of a colour temperature, on the Planckian locus, in CIE 1931 xy: the cubic
+ * spline approximation of Kim et al., valid from 1667 K to 25000 K.
+ * @param {number} kelvin - Colour temperature, in kelvin.
+ * @returns {object} The CIE 1931 coordinates of that white, x and y.
+ * @example
+ * planckianXy(2700);
+ */
+function planckianXy(kelvin) {
+  const t = 1000 / kelvin;
+  const x =
+    kelvin <= 4000
+      ? -0.2661239 * t ** 3 - 0.2343589 * t ** 2 + 0.8776956 * t + 0.17991
+      : -3.0258469 * t ** 3 + 2.1070379 * t ** 2 + 0.2226347 * t + 0.24039;
+  let y;
+  if (kelvin <= 2222) {
+    y = -1.1063814 * x ** 3 - 1.3481102 * x ** 2 + 2.18555832 * x - 0.20219683;
+  } else if (kelvin <= 4000) {
+    y = -0.9549476 * x ** 3 - 1.37418593 * x ** 2 + 2.09137015 * x - 0.16748867;
+  } else {
+    y = 3.081758 * x ** 3 - 5.8733867 * x ** 2 + 3.75112997 * x - 0.37001483;
+  }
+  return { x, y };
+}
+
+// The whites from 40 to 600 mireds (25000 K to 1667 K, the range of the approximation), in CIE 1960 uv.
+const PLANCKIAN_LOCUS = [];
+for (let mireds = 40; mireds <= 600; mireds += 5) {
+  PLANCKIAN_LOCUS.push(xyToUv(planckianXy(1e6 / mireds)));
+}
+
+/**
+ * @description Distance from a point to a segment, in CIE 1960 uv.
+ * @param {object} point - The point, u and v.
+ * @param {object} start - First end of the segment.
+ * @param {object} end - Second end of the segment.
+ * @returns {number} The distance.
+ * @example
+ * distanceToSegment({ u: 0.2, v: 0.3 }, PLANCKIAN_LOCUS[0], PLANCKIAN_LOCUS[1]);
+ */
+function distanceToSegment(point, start, end) {
+  const du = end.u - start.u;
+  const dv = end.v - start.v;
+  const along = clamp(((point.u - start.u) * du + (point.v - start.v) * dv) / (du * du + dv * dv), 0, 1);
+  return Math.hypot(point.u - (start.u + along * du), point.v - (start.v + along * dv));
+}
+
+/**
+ * @description Tell if a Gladys colour is a white: close enough to the Planckian locus to be the
+ * colour a light reports for a colour temperature (see WHITE_MAX_DUV).
+ * @param {number} color - RGB integer.
+ * @returns {boolean} True for a white.
+ * @example
+ * isNearWhite(0xffcd74); // true, the colour zigbee2mqtt reports for 375 mireds
+ */
+function isNearWhite(color) {
+  if (!isNumber(color)) {
+    return false;
+  }
+  const [red, green, blue] = intToRgb(color).map(linearChannel);
+  const [X, Y, Z] = RGB_TO_XYZ.map(([r, g, b]) => r * red + g * green + b * blue);
+  const sum = X + Y + Z;
+  // Black has no chromaticity.
+  if (sum === 0) {
+    return false;
+  }
+  const point = xyToUv({ x: X / sum, y: Y / sum });
+  let distance = Infinity;
+  for (let i = 1; i < PLANCKIAN_LOCUS.length; i += 1) {
+    distance = Math.min(distance, distanceToSegment(point, PLANCKIAN_LOCUS[i - 1], PLANCKIAN_LOCUS[i]));
+  }
+  return distance <= WHITE_MAX_DUV;
+}
+
 /**
  * @description Convert Matter CIE xy coordinates to a Gladys colour.
  * @param {number} x - Matter currentX, 0 to 65536.
@@ -432,6 +539,7 @@ module.exports = {
   hueSaturationToColor,
   xyToColor,
   miredsToColor,
+  isNearWhite,
   toLiftPercent100ths,
   fromLiftPercent100ths,
   toCelsius100ths,

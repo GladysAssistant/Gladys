@@ -1,5 +1,4 @@
 const logger = require('../../../utils/logger');
-const { EVENTS, ACTIONS, ACTIONS_STATUS } = require('../../../utils/constants');
 const { isNumber } = require('./converters');
 const { COMMAND_DEBOUNCE_MS } = require('./constants');
 
@@ -43,24 +42,52 @@ function Bindings(gladys, debounceMs = COMMAND_DEBOUNCE_MS) {
 }
 
 /**
- * @description Ask Gladys to set a feature of a device, as any other integration would.
+ * @description Ask Gladys to set a feature of a device. A command Gladys fails to apply (device
+ * unreachable, integration stopped) puts the Matter state back to the one Gladys holds: the
+ * controller already wrote its value on the endpoint, and no state of the device would correct it.
  * @param {object} device - Gladys device.
  * @param {object} feature - Gladys feature to set.
  * @param {number} value - Value to set.
+ * @returns {Promise} Resolves once the value is set, or the Matter state put back. Never rejects.
  * @example
- * bindings.command(device, feature, 1);
+ * await bindings.command(device, feature, 1);
  */
-Bindings.prototype.command = function command(device, feature, value) {
+Bindings.prototype.command = async function command(device, feature, value) {
   if (!isNumber(value)) {
     return;
   }
-  this.gladys.event.emit(EVENTS.ACTION.TRIGGERED, {
-    type: ACTIONS.DEVICE.SET_VALUE,
-    status: ACTIONS_STATUS.PENDING,
-    value,
-    device: device.selector,
-    device_feature: feature.selector,
-  });
+  // The feature and its device as Gladys holds them now, as a scene action reads them: their params
+  // may have changed since the device was put on the bridge.
+  const current = this.gladys.stateManager.get('deviceFeature', feature.selector);
+  const currentDevice = current ? this.gladys.stateManager.get('deviceById', current.device_id) : null;
+  try {
+    await this.gladys.device.setValue(currentDevice || device, current || feature, value);
+  } catch (e) {
+    logger.warn(`Matter bridge: unable to set ${feature.selector} to ${value}: ${e.message}`);
+    // An error raised once the device was driven only means its new state could not be recorded:
+    // the device has the value.
+    if (!e.deviceDriven) {
+      await this.revert(feature);
+    }
+  }
+};
+
+/**
+ * @description Put the Matter state of a feature back to the value Gladys holds, after a command
+ * Gladys could not apply. A movement started for it is ended at once: it will not happen.
+ * @param {object} feature - Gladys feature.
+ * @returns {Promise} Resolves once the endpoints are updated.
+ * @example
+ * await bindings.revert(feature);
+ */
+Bindings.prototype.revert = async function revert(feature) {
+  const current = this.gladys.stateManager.get('deviceFeature', feature.selector);
+  if (current && isNumber(current.last_value)) {
+    await this.push({ device_feature: feature.selector, last_value: current.last_value });
+  }
+  if (this.settles.has(feature.selector)) {
+    this.settleLater(feature.selector, 0);
+  }
 };
 
 /**
@@ -156,10 +183,11 @@ Bindings.prototype.cancel = function cancel(feature) {
  * its adapter sets, the adapter computes a last change from the endpoint state, such as the end of
  * a movement no position came for. Each state pushed meanwhile starts the delay again.
  * @param {string} selector - Feature selector.
+ * @param {number} [delayMs] - Delay to wait, instead of the one the adapter sets: 0 to settle at once.
  * @example
  * bindings.settleLater('shutter-position');
  */
-Bindings.prototype.settleLater = function settleLater(selector) {
+Bindings.prototype.settleLater = function settleLater(selector, delayMs) {
   const binding = (this.byFeature.get(selector) || []).find(
     ({ adapter, role }) => adapter.settle && adapter.settle.role === role,
   );
@@ -170,12 +198,15 @@ Bindings.prototype.settleLater = function settleLater(selector) {
   this.cancelSettle(selector);
   this.settles.set(
     selector,
-    setTimeout(() => {
-      this.settles.delete(selector);
-      const run = () => this.settleNow(adapter, endpoint, selector);
-      // eslint-disable-next-line promise/prefer-await-to-then
-      this.pushes = this.pushes.then(run, run);
-    }, adapter.settle.delayMs),
+    setTimeout(
+      () => {
+        this.settles.delete(selector);
+        const run = () => this.settleNow(adapter, endpoint, selector);
+        // eslint-disable-next-line promise/prefer-await-to-then
+        this.pushes = this.pushes.then(run, run);
+      },
+      delayMs === undefined ? adapter.settle.delayMs : delayMs,
+    ),
   );
 };
 
@@ -262,8 +293,13 @@ Bindings.prototype.pushNow = async function pushNow(event) {
   if (!bindings || !isNumber(event.last_value)) {
     return;
   }
+  // A Matter command waiting for the end of a series of changes computes its value from the
+  // endpoint state when it is sent: a Gladys state written meanwhile, such as the echo of the
+  // previous command, would replace the value the user asked for. It is left out: the echo of the
+  // pending command brings the state back, and a command Gladys fails to apply reverts it.
+  const pending = this.timers.has(event.device_feature);
   // eslint-disable-next-line no-restricted-syntax
-  for (const { adapter, roles, role, endpoint } of bindings) {
+  for (const { adapter, roles, role, endpoint } of pending ? [] : bindings) {
     // Reading endpoint.state can throw too, on an endpoint being reset or closed: the whole push of
     // an endpoint is guarded, so the next endpoints and the next pushes still run.
     try {

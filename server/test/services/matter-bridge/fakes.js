@@ -68,6 +68,9 @@ let nextNumber = 2;
 // endpoint created under the id of a closed one takes its number back; a deleted endpoint leaves
 // nothing behind.
 let closedNumbers = new Map();
+// Like the storage of matter.js: the bridged devices it keeps a store for under the aggregator, by
+// endpoint id. A device closed, on its own or with the node, stays there until it is deleted or erased.
+let storedDevices = new Set();
 
 /**
  * @description Fake matter.js Endpoint: keeps its state, exposes $Changed observables for each
@@ -127,10 +130,12 @@ FakeEndpoint.prototype.add = async function add(child) {
 
 FakeEndpoint.prototype.close = async function close() {
   [this, ...this.children].forEach(({ id, number }) => closedNumbers.set(id, number));
+  storedDevices.add(this.id);
   this.closed = true;
 };
 
 FakeEndpoint.prototype.delete = async function deleteEndpoint() {
+  storedDevices.delete(this.id);
   this.deleted = true;
 };
 
@@ -143,6 +148,7 @@ FakeEndpoint.prototype.delete = async function deleteEndpoint() {
 function createMatter() {
   // A new set of modules starts from an empty storage.
   closedNumbers = new Map();
+  storedDevices = new Set();
   const vars = new Map();
   // Like the DeviceCommissioner of matter.js: the commissioning window the node opened.
   class DeviceCommissioner {}
@@ -155,12 +161,33 @@ function createMatter() {
   const nodeStore = {
     erased: [],
     endpointStores: {
+      // Like matter.js, a device it keeps no store for is left alone.
       eraseStoreForEndpoint: async (endpoint) => {
+        if (!storedDevices.has(endpoint.id)) {
+          return;
+        }
+        storedDevices.delete(endpoint.id);
         nodeStore.erased.push({ id: endpoint.id, owner: endpoint.owner && endpoint.owner.id });
         Array.from(closedNumbers.keys())
           .filter((id) => id === endpoint.id || id.startsWith(`${endpoint.id}-`))
           .forEach((id) => closedNumbers.delete(id));
       },
+      // The store of the aggregator, with the stores of the devices on it or closed, and those of
+      // their children below them.
+      storeForEndpoint: (endpoint) => ({
+        path: endpoint.id,
+        visit: (fn) => {
+          const ids = new Set([
+            ...storedDevices,
+            ...endpoint.children.filter(({ deleted, closed }) => !deleted && !closed).map(({ id }) => id),
+          ]);
+          fn({ path: endpoint.id });
+          ids.forEach((id) => {
+            fn({ path: `${endpoint.id}.${id}` });
+            fn({ path: `${endpoint.id}.${id}.${id}-part-1` });
+          });
+        },
+      }),
     },
   };
   const services = new Map([
@@ -193,7 +220,11 @@ function createMatter() {
     start: async () => {
       server.started = true;
     },
+    // Closing the node closes the devices on it: their stores stay.
     close: async () => {
+      server.added.forEach((aggregator) =>
+        (aggregator.children || []).filter(({ deleted }) => !deleted).forEach(({ id }) => storedDevices.add(id)),
+      );
       server.closed = true;
     },
   };

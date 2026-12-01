@@ -10,16 +10,69 @@ const {
   hueSaturationToColor,
   xyToColor,
   miredsToColor,
+  isNearWhite,
   MIREDS_MIN,
   MIREDS_MAX,
 } = require('../converters');
-const { COLOR_MODE } = require('../constants');
+const { COLOR_MODE, COLOR_SYNC_WINDOW_MS } = require('../constants');
 const { isFeature, isWritable, zipRoles } = require('./helpers');
 
 const { LIGHT } = DEVICE_FEATURE_TYPES;
 
 // Optional in the ColorControl cluster, but mandatory for the colour light device types.
 const REMAINING_TIME = { attributes: { remainingTime: true } };
+
+const HUE_SATURATION_MODE = {
+  colorMode: COLOR_MODE.HUE_SATURATION,
+  enhancedColorMode: COLOR_MODE.HUE_SATURATION,
+};
+const COLOR_TEMPERATURE_MODE = {
+  colorMode: COLOR_MODE.COLOR_TEMPERATURE,
+  enhancedColorMode: COLOR_MODE.COLOR_TEMPERATURE,
+};
+
+// When each light with a colour and a colour temperature last took a colour that is not a white, by
+// the roles of the light (one object per light on the bridge, dropped with it).
+const colorSetAt = new WeakMap();
+
+/**
+ * @description Remember that a light just took a colour that is not a white: a colour temperature
+ * reported right after is the one its integration derived from that colour.
+ * @param {object} roles - Features of the light, by role.
+ * @example
+ * markColorSet(roles);
+ */
+function markColorSet(roles) {
+  colorSetAt.set(roles, Date.now());
+}
+
+/**
+ * @description Tell if a light took a colour that is not a white within COLOR_SYNC_WINDOW_MS.
+ * @param {object} roles - Features of the light, by role.
+ * @returns {boolean} True when a colour temperature reported now is derived from that colour.
+ * @example
+ * colorJustSet(roles);
+ */
+function colorJustSet(roles) {
+  const at = colorSetAt.get(roles);
+  return at !== undefined && Date.now() - at < COLOR_SYNC_WINDOW_MS;
+}
+
+/**
+ * @description Colour mode of a light with a colour and a colour temperature, when it is built. Its
+ * colour is a white in white mode (see isNearWhite).
+ * @param {number|null} color - Last colour of the light.
+ * @param {number|null} temperature - Last colour temperature of the light.
+ * @returns {number} One of COLOR_MODE.
+ * @example
+ * initialColorMode(0xff0000, 300); // COLOR_MODE.HUE_SATURATION
+ */
+function initialColorMode(color, temperature) {
+  if (isNumber(color)) {
+    return isNearWhite(color) ? COLOR_MODE.COLOR_TEMPERATURE : COLOR_MODE.HUE_SATURATION;
+  }
+  return isNumber(temperature) ? COLOR_MODE.COLOR_TEMPERATURE : COLOR_MODE.HUE_SATURATION;
+}
 
 /**
  * @description Pick the writable Gladys light features of a role. Matter apps set every attribute
@@ -79,20 +132,24 @@ function colorState(roles, read) {
   // Matter apps only offer the whites the light can make. A colour light without colour
   // temperature feature makes its whites with its colour, over the usual range.
   const [lowest, highest] = roles.temperature ? miredsRange(roles.temperature) : [MIREDS_MIN, MIREDS_MAX];
+  const temperature = roles.temperature ? read(roles.temperature) : null;
+  const color = roles.color ? read(roles.color) : null;
+  let colorMode = roles.color ? COLOR_MODE.HUE_SATURATION : COLOR_MODE.COLOR_TEMPERATURE;
+  if (roles.color && roles.temperature) {
+    colorMode = initialColorMode(color, temperature);
+  }
   const state = {
     colorTempPhysicalMinMireds: lowest,
     colorTempPhysicalMaxMireds: highest,
     coupleColorTempToLevelMinMireds: lowest,
     startUpColorTemperatureMireds: null,
     remainingTime: 0,
-    colorMode: roles.color ? COLOR_MODE.HUE_SATURATION : COLOR_MODE.COLOR_TEMPERATURE,
-    enhancedColorMode: roles.color ? COLOR_MODE.HUE_SATURATION : COLOR_MODE.COLOR_TEMPERATURE,
+    colorMode,
+    enhancedColorMode: colorMode,
   };
-  const temperature = roles.temperature ? read(roles.temperature) : null;
   if (isNumber(temperature)) {
     state.colorTemperatureMireds = toMireds(temperature, roles.temperature);
   }
-  const color = roles.color ? read(roles.color) : null;
   if (isNumber(color)) {
     Object.assign(state, colorToHueSaturation(color));
   }
@@ -120,28 +177,42 @@ const light = {
     }
     return { type: lightType(matter, roles), state };
   },
-  toMatter(role, value, roles) {
+  // A light with a colour and a colour temperature reports both, one derived from the other, and in
+  // an order that depends on its integration (zigbee2mqtt: the colour first, at every message): the
+  // colour mode is never decided by the last feature pushed. It only changes with a value that
+  // changed, to the colour temperature for a white or a temperature, to hue and saturation for any
+  // other colour, but a temperature that follows such a colour is the one derived from it.
+  toMatter(role, value, roles, state) {
+    const current = (state && state.colorControl) || {};
     switch (role) {
       case 'binary':
         return { onOff: { onOff: value === 1 } };
       case 'brightness':
         return { levelControl: { currentLevel: toLevel(value, roles.brightness) } };
-      case 'temperature':
-        return {
-          colorControl: {
-            colorTemperatureMireds: toMireds(value, roles.temperature),
-            colorMode: COLOR_MODE.COLOR_TEMPERATURE,
-            enhancedColorMode: COLOR_MODE.COLOR_TEMPERATURE,
-          },
-        };
-      default:
-        return {
-          colorControl: {
-            ...colorToHueSaturation(value),
-            colorMode: COLOR_MODE.HUE_SATURATION,
-            enhancedColorMode: COLOR_MODE.HUE_SATURATION,
-          },
-        };
+      case 'temperature': {
+        const colorTemperatureMireds = toMireds(value, roles.temperature);
+        const changed = current.colorTemperatureMireds !== colorTemperatureMireds;
+        const switchMode = !roles.color || (changed && !colorJustSet(roles));
+        return { colorControl: { colorTemperatureMireds, ...(switchMode ? COLOR_TEMPERATURE_MODE : {}) } };
+      }
+      default: {
+        const hueSaturation = colorToHueSaturation(value);
+        if (!roles.temperature) {
+          return { colorControl: { ...hueSaturation, ...HUE_SATURATION_MODE } };
+        }
+        const changed =
+          current.currentHue !== hueSaturation.currentHue ||
+          current.currentSaturation !== hueSaturation.currentSaturation;
+        const white = isNearWhite(value);
+        if (!white) {
+          markColorSet(roles);
+        }
+        let mode = {};
+        if (changed) {
+          mode = white ? COLOR_TEMPERATURE_MODE : HUE_SATURATION_MODE;
+        }
+        return { colorControl: { ...hueSaturation, ...mode } };
+      }
     }
   },
   listeners: [
@@ -186,10 +257,14 @@ const light = {
           currentY,
           colorTemperatureMireds,
         } = state.colorControl;
+        // A colour a Matter app picked: the colour temperature its integration reports with it is
+        // derived from it.
         if (colorMode === COLOR_MODE.HUE_SATURATION) {
+          markColorSet(roles);
           return hueSaturationToColor(currentHue, currentSaturation);
         }
         if (colorMode === COLOR_MODE.XY) {
+          markColorSet(roles);
           return xyToColor(currentX, currentY);
         }
         if (colorMode === COLOR_MODE.COLOR_TEMPERATURE && !roles.temperature) {

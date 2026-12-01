@@ -3,7 +3,9 @@ const { expect } = require('chai');
 const { VARIABLES, EXPOSURE_MODES, MOVEMENT_STATUS } = require('../../../../services/matter-bridge/lib/constants');
 
 describe('Matter bridge constants', () => {
-  // The names of the variables are stored in the database: changing one loses the setting.
+  // The names of the variables are stored in the database: changing one loses the setting. The core
+  // also rewrites EXPOSED_DEVICES by name when a device is migrated (DEVICE_LIST_VARIABLE_NAMES in
+  // lib/device/device.migrate.js).
   it('should keep the names the settings are stored under', () => {
     expect(VARIABLES).to.deep.equal({
       ENABLED: 'MATTER_BRIDGE_ENABLED',
