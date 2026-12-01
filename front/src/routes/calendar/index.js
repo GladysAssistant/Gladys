@@ -15,10 +15,12 @@ import dashboardStyle from '../dashboard/style.css';
 import NoCalendarConnected from './NoCalendarConnected';
 import CalendarLegend from './CalendarLegend';
 import EventDetails from './EventDetails';
-import { CalendarEvent, MonthEvent } from './CalendarEvent';
+import { CalendarEvent, MonthEvent, focusable } from './CalendarEvent';
 import {
   getCalendarColor,
   getCalendarOwnerName,
+  getLastDay,
+  hasSeveralOwners,
   isCurrentEvent,
   isMultiDayEvent,
   isPastEvent
@@ -182,7 +184,11 @@ class CalendarPage extends Component {
 
   getCalendar = calendarId => (this.props.calendars || []).find(calendar => calendar.id === calendarId);
 
+  // " · Me" or " · <first name>", when several members share calendars
   renderOwner = calendar => {
+    if (!this.severalOwners) {
+      return null;
+    }
     const ownerName = getCalendarOwnerName(calendar, this.props.user, this.props.calendarUsers);
     if (ownerName === null) {
       return (
@@ -200,12 +206,12 @@ class CalendarPage extends Component {
    * whose it is (unless the columns already say it), where it takes place,
    * and that it is in progress. In the all-day row it stays on one line.
    */
-  renderDayEvent = ({ event, title }) => {
+  renderDayEvent = ({ event, title, continuesPrior }) => {
     const calendar = this.getCalendar(event.calendarId);
     const inColumns = Boolean(this.dayResources);
     if (event.allDay || isMultiDayEvent(event)) {
       return (
-        <span data-event-id={event.id}>
+        <span data-event-id={event.id} tabIndex={focusable(continuesPrior)}>
           {title}
           {calendar && !inColumns && <span class={style.dayEventInline}> · {calendar.name}</span>}
         </span>
@@ -213,12 +219,15 @@ class CalendarPage extends Component {
     }
     return (
       <span class={style.dayEvent} data-event-id={event.id}>
-        {isCurrentEvent(event, this.state.now) && (
-          <span class={style.dayEventBadge}>
-            <Text id="calendar.dayView.inProgress" />
-          </span>
-        )}
-        <span class={style.dayEventTitle}>{title}</span>
+        {/* the title first: a short event in progress keeps it in view */}
+        <span class={style.dayEventHead}>
+          <span class={style.dayEventTitle}>{title}</span>
+          {isCurrentEvent(event, this.state.now) && (
+            <span class={style.dayEventBadge}>
+              <Text id="calendar.dayView.inProgress" />
+            </span>
+          )}
+        </span>
         {calendar && !inColumns && (
           <span class={style.dayEventMeta}>
             {calendar.name}
@@ -260,7 +269,8 @@ class CalendarPage extends Component {
     const dayEnd = dayjs(dayStart)
       .add(1, 'day')
       .toDate();
-    const dayEvents = events.filter(event => event.start < dayEnd && event.end > dayStart);
+    // the events that cover that day, a point-in-time one included
+    const dayEvents = events.filter(event => event.start < dayEnd && !getLastDay(event).isBefore(dayStart));
     // an event of a calendar absent from the list would have no column
     if (dayEvents.some(event => !calendars.some(calendar => calendar.id === event.calendarId))) {
       return undefined;
@@ -479,7 +489,9 @@ class CalendarPage extends Component {
       eventCounts[event.calendarId] = (eventCounts[event.calendarId] || 0) + 1;
     });
     const detailsEvent = details && allEvents.find(event => String(event.id) === details.eventId);
-    // read by renderDayEvent, which react-big-calendar renders with this render
+    // read by renderDayEvent and renderOwner, which react-big-calendar renders
+    // with this render
+    this.severalOwners = hasSeveralOwners(calendars, props.user);
     this.dayResources = this.getDayResources(calendars, events);
     const detailsCalendar = detailsEvent && calendars.find(calendar => calendar.id === detailsEvent.calendarId);
     return (

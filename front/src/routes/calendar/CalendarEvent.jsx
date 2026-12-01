@@ -6,7 +6,7 @@ import style from './style.css';
 // EventCell, the only one to pass `continuesPrior`) cannot take the keyboard
 // focus, unlike the events of the time grid: their content does, so the
 // keyboard reaches them and opens their card.
-const focusable = continuesPrior => (continuesPrior === undefined ? undefined : 0);
+export const focusable = continuesPrior => (continuesPrior === undefined ? undefined : 0);
 
 // The content of an event in the grid. The id marks it in the DOM: the page
 // finds which event the pointer or the focus is on to show its card.

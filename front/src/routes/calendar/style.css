@@ -892,6 +892,13 @@
   gap: 1px;
 }
 
+.dayEventHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.4rem;
+}
+
 .dayEventTitle {
   font-weight: 700;
 }
@@ -904,8 +911,6 @@
 }
 
 .dayEventBadge {
-  align-self: flex-start;
-  margin-bottom: 2px;
   padding: 0 0.45rem;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
@@ -913,6 +918,14 @@
   font-size: 0.68rem;
   font-weight: 700;
   line-height: 1.5;
+}
+
+/* react-big-calendar paints the gutter of the columns white (it stays put
+   when the columns scroll sideways): the theme's surface instead, which the
+   dark mode inverts with the rest */
+:global(.glass-theme .rbc-time-view-resources .rbc-time-gutter),
+:global(.glass-theme .rbc-time-view-resources .rbc-time-header-gutter) {
+  background-color: var(--gl-surface-strong);
 }
 
 .resourceHeader {

@@ -27,6 +27,7 @@ describe('Calendar - legend and event card', () => {
     cy.clearLocalStorage('calendar_hidden_calendars');
     cy.clearLocalStorage('calendar_last_view');
     cy.clearLocalStorage('calendar_legend_collapsed');
+    cy.clearLocalStorage('calendar_day_columns');
     cy.then(() => {
       const me = JSON.parse(window.localStorage.getItem('user'));
       const now = Date.now();
