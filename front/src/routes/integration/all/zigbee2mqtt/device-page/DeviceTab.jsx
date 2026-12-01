@@ -124,7 +124,14 @@ const DeviceTab = ({ children, ...props }) => (
           <div class="row">
             {props.zigbee2mqttDevices &&
               props.zigbee2mqttDevices.map((device, index) => (
-                <Zigbee2mqttBox {...props} key={device.id || device.external_id} device={device} deviceIndex={index} />
+                <Zigbee2mqttBox
+                  {...props}
+                  key={device.id || device.external_id}
+                  device={device}
+                  deviceIndex={index}
+                  health={props.zigbee2mqttDeviceHealth && props.zigbee2mqttDeviceHealth[device.external_id]}
+                  language={props.user && props.user.language}
+                />
               ))}
             {props.zigbee2mqttDevices && props.zigbee2mqttDevices.length === 0 && <EmptyState />}
           </div>

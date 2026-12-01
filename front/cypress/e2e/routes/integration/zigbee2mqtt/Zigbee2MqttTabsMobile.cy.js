@@ -295,6 +295,41 @@ describe('Zigbee2MQTT tabs on a phone', () => {
           .should('have.css', 'background-color', DANGER);
       });
 
+      it('should say the same on the cards of a wider screen', () => {
+        cy.viewport(...DESKTOP);
+        cy.visit(DEVICES_URL);
+        cy.wait('@getDevices');
+        const card = name => cy.contains('.col-md-6 .card', name);
+        card('Washing machine old')
+          .find('.card-header [data-cy=z2m-device-health]')
+          .should('have.class', 'tag-danger')
+          .and('contain', i18n('integration.zigbee2mqtt.device.health.missingPill'));
+        card('Washing machine old')
+          .find('.alert-danger[data-cy=z2m-device-health-notice]')
+          .should('contain', i18n('integration.zigbee2mqtt.device.health.missingNotice'));
+        card('Cellar sensor')
+          .find('.card-header [data-cy=z2m-device-health]')
+          .should('have.class', 'tag-danger')
+          .and('contain', i18n('integration.zigbee2mqtt.device.health.lastSeenPill'))
+          // before the battery
+          .next()
+          .should('contain', '60%');
+        card('Cellar sensor')
+          .find('.alert-danger[data-cy=z2m-device-health-notice]')
+          .should('contain', i18n('integration.zigbee2mqtt.device.health.silentNotice'));
+        card('Living room remote')
+          .find('.card-header [data-cy=z2m-device-health]')
+          .should('have.class', 'tag-warning');
+        card('Living room remote')
+          .find('.alert-warning[data-cy=z2m-device-health-notice]')
+          .should('contain', i18n('integration.zigbee2mqtt.device.health.silentRemoteNotice'));
+        ['Desk lamp', 'New plug'].forEach(name => {
+          card(name)
+            .find('[data-cy=z2m-device-health], [data-cy=z2m-device-health-notice]')
+            .should('not.exist');
+        });
+      });
+
       it('should not tell a device gone while Gladys does not have the list of Zigbee2MQTT', () => {
         cy.intercept({ method: 'GET', url: api('/service/zigbee2mqtt/discovered*') }, []).as('getNoDiscovered');
         cy.visit(DEVICES_URL);
