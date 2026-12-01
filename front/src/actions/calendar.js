@@ -46,11 +46,17 @@ function createActions(store) {
           // point-in-time events): new Date(null) would render in 1970
           const end = new Date(event.end || event.start);
           return {
+            id: event.id,
             title: event.name,
             start: event.full_day ? toLocalMidnight(start) : start,
             end: event.full_day ? toLocalMidnight(end) : end,
             allDay: event.full_day,
-            color: (calendar && calendar.color) || null
+            color: (calendar && calendar.color) || null,
+            // the legend hides events by calendar, the event card says where
+            // the event comes from and where it takes place
+            calendarId: event.calendar_id,
+            location: event.location || null,
+            description: event.description || null
           };
         });
         store.setState({
@@ -62,6 +68,17 @@ function createActions(store) {
         store.setState({
           DeviceGetStatus: CalendarGetEventsStatus.Error
         });
+      }
+    },
+    // the members of the household: the legend groups the calendars by their
+    // owner, a calendar shared by another member is labelled with their name
+    async getCalendarUsers(state) {
+      try {
+        const users = await state.httpClient.get('/api/v1/user');
+        store.setState({ calendarUsers: users || [] });
+      } catch (e) {
+        // without the list the legend still works, without the names
+        store.setState({ calendarUsers: [] });
       }
     },
     // the installed external integrations of type "calendar": when the user

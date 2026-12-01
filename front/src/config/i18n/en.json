@@ -130,6 +130,29 @@
       "askAdmin": "Calendars come into Gladys through integrations of the \"calendar\" type. Ask an administrator of this Gladys instance to install one, then enable it for your account.",
       "browseCatalog": "Browse calendar integrations",
       "sharedCalendars": "Another member of the household can also share one of their calendars: it will then show up here."
+    },
+    "legend": {
+      "label": "Calendars",
+      "me": "Me",
+      "unknownOwner": "Other member",
+      "shared": "shared",
+      "private": "private",
+      "only": "Only",
+      "onlyTitle": "Show only this calendar",
+      "showAll": "Show all",
+      "hint": "Click a calendar to hide it.",
+      "hiddenCount": {
+        "one": "1 calendar hidden",
+        "other": "{{count}} calendars hidden"
+      }
+    },
+    "eventDetails": {
+      "dayCount": {
+        "one": "1 day",
+        "other": "{{count}} days"
+      },
+      "inProgress": "In progress · ends {{relative}}",
+      "ended": "Ended"
     }
   },
   "device": {

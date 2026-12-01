@@ -1,4 +1,4 @@
-import { Component } from 'preact';
+import { Component, cloneElement } from 'preact';
 import { connect } from 'unistore/preact';
 import cx from 'classnames';
 import dayjs from 'dayjs';
@@ -12,6 +12,10 @@ import 'react-big-calendar/lib/css/react-big-calendar.css';
 import style from './style.css';
 import dashboardStyle from '../dashboard/style.css';
 import NoCalendarConnected from './NoCalendarConnected';
+import CalendarLegend from './CalendarLegend';
+import EventDetails from './EventDetails';
+import { CalendarEvent, MonthEvent } from './CalendarEvent';
+import { getCalendarSource, getCalendarOwnerName, isCurrentEvent, isPastEvent } from './utils';
 
 const localizer = dayjsLocalizer(dayjs);
 
@@ -28,7 +32,141 @@ const localizer = dayjsLocalizer(dayjs);
 const getTotalMin = localizer.getTotalMin;
 localizer.getTotalMin = (start, end) => getTotalMin(start, end) + localizer.getDstOffset(start, end);
 
+// the calendars the user hid from the legend, remembered in this browser like
+// the last view
+const HIDDEN_CALENDARS_KEY = 'calendar_hidden_calendars';
+const TIME_GRID_VIEWS = ['week', 'work_week', 'day'];
+const MINUTE = 60 * 1000;
+
+// where a time falls in the grid of a day, in %: the grid keeps a 24 hour
+// scale on DST days too (see getTotalMin above). The gutter's own slot
+// metrics count from the first visible day, not from today.
+const getDayPosition = date => ((date.getHours() * 60 + date.getMinutes()) / (24 * 60)) * 100;
+
+/**
+ * The head of a day column of the week view: "01 mar." like before on large
+ * screens, the number above the day on phones, where seven columns leave the
+ * one-line label cut to "01 m".
+ */
+const WeekHeader = ({ date, localizer }) => (
+  <span role="columnheader" aria-sort="none">
+    <span class={style.weekHeaderNumber}>{localizer.format(date, 'DD')}</span>{' '}
+    <span class={style.weekHeaderDay}>{localizer.format(date, 'ddd')}</span>
+  </span>
+);
+
+const readHiddenCalendars = () => {
+  try {
+    const hiddenCalendars = JSON.parse(localStorage.getItem(HIDDEN_CALENDARS_KEY));
+    return Array.isArray(hiddenCalendars) ? hiddenCalendars : [];
+  } catch (e) {
+    return [];
+  }
+};
+
 class CalendarPage extends Component {
+  constructor(props) {
+    super(props);
+    this.state = {
+      hiddenCalendars: readHiddenCalendars(),
+      // past events fade and the current one is ringed: re-rendered every minute
+      now: new Date(),
+      view: localStorage.getItem('calendar_last_view') || 'week',
+      details: null
+    };
+    // stable references: react-big-calendar remounts what changes identity
+    this.components = {
+      event: CalendarEvent,
+      month: { event: MonthEvent },
+      week: { header: WeekHeader },
+      timeGutterWrapper: this.renderTimeGutter
+    };
+  }
+
+  setHiddenCalendars = hiddenCalendars => {
+    this.setState({ hiddenCalendars });
+    try {
+      localStorage.setItem(HIDDEN_CALENDARS_KEY, JSON.stringify(hiddenCalendars));
+    } catch (e) {
+      // private browsing: the choice lasts until the page is left
+    }
+  };
+
+  toggleCalendar = calendarId => {
+    const { hiddenCalendars } = this.state;
+    this.setHiddenCalendars(
+      hiddenCalendars.includes(calendarId)
+        ? hiddenCalendars.filter(oneId => oneId !== calendarId)
+        : [...hiddenCalendars, calendarId]
+    );
+  };
+
+  showOnlyCalendar = calendarId => {
+    this.setHiddenCalendars((this.props.calendars || []).map(calendar => calendar.id).filter(id => id !== calendarId));
+  };
+
+  showAllCalendars = () => {
+    this.setHiddenCalendars([]);
+  };
+
+  /**
+   * The time of "now" in the gutter of the week and day views, level with the
+   * red line of today's column: the line alone is lost under the events.
+   */
+  renderTimeGutter = ({ children }) => {
+    const { now, view } = this.state;
+    const range = this.currentRange;
+    if (!children || !TIME_GRID_VIEWS.includes(view) || !range || now < range.from || now >= range.to) {
+      return children;
+    }
+    return cloneElement(
+      children,
+      {},
+      children.props.children,
+      <span class={style.nowLabel} style={{ top: `${getDayPosition(now)}%` }} aria-hidden="true">
+        {dayjs(now).format('LT')}
+      </span>
+    );
+  };
+
+  // the card of the event under the pointer (a tap on touch screens)
+  onCalendarMouseOver = e => {
+    const eventElement = e.target && e.target.closest ? e.target.closest('.rbc-event') : null;
+    if (eventElement === this.hoveredEvent) {
+      return;
+    }
+    this.hoveredEvent = eventElement;
+    this.showDetails(eventElement, e.clientX, e.clientY);
+  };
+
+  // ...or of the event the keyboard focus is on, under it
+  onCalendarFocusIn = e => {
+    const eventElement = e.target && e.target.closest ? e.target.closest('.rbc-event') : null;
+    if (!eventElement) {
+      return;
+    }
+    const rect = eventElement.getBoundingClientRect();
+    this.hoveredEvent = eventElement;
+    this.showDetails(eventElement, rect.left, rect.bottom);
+  };
+
+  showDetails = (eventElement, x, y) => {
+    const marker = eventElement && eventElement.querySelector('[data-event-id]');
+    const eventId = marker && marker.getAttribute('data-event-id');
+    if (!eventId) {
+      this.hideDetails();
+      return;
+    }
+    this.setState({ details: { eventId, x, y } });
+  };
+
+  hideDetails = () => {
+    this.hoveredEvent = null;
+    if (this.state.details) {
+      this.setState({ details: null });
+    }
+  };
+
   onRangeChange = range => {
     let from, to;
     if (Array.isArray(range)) {
@@ -48,6 +186,7 @@ class CalendarPage extends Component {
     }
     // remembered so a calendar.updated push can refetch the displayed range
     this.currentRange = { from, to };
+    this.hideDetails();
     this.props.getEventsInRange(from, to);
   };
 
@@ -57,16 +196,27 @@ class CalendarPage extends Component {
     }
   };
 
-  eventPropGetter = event =>
-    event.color && {
-      style: {
-        backgroundColor: event.color,
-        color: isBright(event.color) ? 'black' : 'white'
-      }
+  eventPropGetter = event => {
+    const { now } = this.state;
+    const eventProps = {
+      className: cx({
+        [style.pastEvent]: isPastEvent(event, now),
+        [style.currentEvent]: isCurrentEvent(event, now)
+      })
     };
+    if (event.color) {
+      eventProps.style = {
+        backgroundColor: event.color,
+        color: isBright(event.color) ? 'black' : 'white',
+        '--event-color': event.color
+      };
+    }
+    return eventProps;
+  };
 
   onViewChange = newView => {
     localStorage.setItem('calendar_last_view', newView);
+    this.setState({ view: newView });
   };
 
   componentWillMount() {
@@ -110,11 +260,24 @@ class CalendarPage extends Component {
     this.currentRange = { from, to };
     this.props.getEventsInRange(from, to);
     this.props.getCalendarIntegrations();
+    this.props.getCalendarUsers();
   }
 
   componentDidMount() {
     if (this.props.session && this.props.session.dispatcher) {
       this.props.session.dispatcher.addListener(WEBSOCKET_MESSAGE_TYPES.CALENDAR.UPDATED, this.onCalendarUpdated);
+    }
+    this.nowInterval = setInterval(() => this.setState({ now: new Date() }), MINUTE);
+    // the card follows the pointer: a scroll leaves it behind
+    window.addEventListener('scroll', this.hideDetails, true);
+  }
+
+  // the formats of the page and the first day of the week come from the
+  // global locale of dayjs: follow a language that arrives after mount
+  componentDidUpdate(prevProps) {
+    const language = this.props.user && this.props.user.language;
+    if (language && language !== (prevProps.user && prevProps.user.language)) {
+      dayjs.locale(language);
     }
   }
 
@@ -122,12 +285,24 @@ class CalendarPage extends Component {
     if (this.props.session && this.props.session.dispatcher) {
       this.props.session.dispatcher.removeListener(WEBSOCKET_MESSAGE_TYPES.CALENDAR.UPDATED, this.onCalendarUpdated);
     }
+    clearInterval(this.nowInterval);
+    window.removeEventListener('scroll', this.hideDetails, true);
   }
 
-  render(props, {}) {
+  render(props, { hiddenCalendars, now, details }) {
     // waits for the calendar integrations too, so the notice does not swap
     // its advice once they arrive
     const noCalendarConnected = props.calendars && props.calendars.length === 0 && props.calendarIntegrations;
+    const calendars = props.calendars || [];
+    const allEvents = props.eventsFormated || [];
+    // an event of a calendar absent from the list cannot be hidden: it stays
+    const events = allEvents.filter(event => !hiddenCalendars.includes(event.calendarId));
+    const eventCounts = {};
+    allEvents.forEach(event => {
+      eventCounts[event.calendarId] = (eventCounts[event.calendarId] || 0) + 1;
+    });
+    const detailsEvent = details && allEvents.find(event => String(event.id) === details.eventId);
+    const detailsCalendar = detailsEvent && calendars.find(calendar => calendar.id === detailsEvent.calendarId);
     return (
       <div class="page">
         {/* Same Horizon glass scene as the dashboard — the calendar lives in
@@ -138,32 +313,72 @@ class CalendarPage extends Component {
               <div class="row">
                 <div class="col-md-12">
                   <div class="card">
-                    <div class="card-body">
+                    <div class={cx('card-body', style.calendarCardBody)}>
                       {/* inside the card so it renders as the theme's quiet tinted notice */}
                       {noCalendarConnected && (
                         <NoCalendarConnected user={props.user} calendarIntegrations={props.calendarIntegrations} />
                       )}
-                      <Calendar
-                        className={style.horizonCalendar}
-                        localizer={localizer}
-                        events={props.eventsFormated || []}
-                        popup
-                        onRangeChange={this.onRangeChange}
-                        defaultView={localStorage.getItem('calendar_last_view') || 'week'}
-                        onView={this.onViewChange}
-                        culture={props.user.language}
-                        messages={this.props.intl.dictionary.calendar}
-                        scrollToTime={dayjs()
-                          .subtract(2, 'hour')
-                          .toDate()}
-                        eventPropGetter={this.eventPropGetter}
-                      />
+                      <div class={style.calendarLayout}>
+                        {calendars.length > 0 && (
+                          <CalendarLegend
+                            dictionary={this.props.intl.dictionary.calendar.legend}
+                            calendars={calendars}
+                            user={props.user}
+                            users={props.calendarUsers}
+                            integrations={props.calendarIntegrations}
+                            hiddenCalendars={hiddenCalendars}
+                            eventCounts={eventCounts}
+                            onToggle={this.toggleCalendar}
+                            onShowOnly={this.showOnlyCalendar}
+                            onShowAll={this.showAllCalendars}
+                          />
+                        )}
+                        <div
+                          class={style.calendarMain}
+                          onMouseOver={this.onCalendarMouseOver}
+                          onMouseLeave={this.hideDetails}
+                          onFocusIn={this.onCalendarFocusIn}
+                          onFocusOut={this.hideDetails}
+                        >
+                          <Calendar
+                            className={style.horizonCalendar}
+                            localizer={localizer}
+                            events={events}
+                            popup
+                            onRangeChange={this.onRangeChange}
+                            defaultView={localStorage.getItem('calendar_last_view') || 'week'}
+                            onView={this.onViewChange}
+                            culture={props.user.language}
+                            messages={this.props.intl.dictionary.calendar}
+                            scrollToTime={dayjs()
+                              .subtract(2, 'hour')
+                              .toDate()}
+                            eventPropGetter={this.eventPropGetter}
+                            components={this.components}
+                            // the event card replaces the browser tooltip, which
+                            // only repeated the title written in the event
+                            tooltipAccessor={null}
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
+          {/* in the themed scene for its tokens, outside the glass card: its
+              backdrop filter would capture the fixed position */}
+          {detailsEvent && (
+            <EventDetails
+              event={detailsEvent}
+              calendar={detailsCalendar}
+              ownerName={getCalendarOwnerName(detailsCalendar, props.user, props.calendarUsers)}
+              source={getCalendarSource(detailsCalendar, props.calendarIntegrations)}
+              now={now}
+              position={details}
+            />
+          )}
         </div>
       </div>
     );
@@ -171,7 +386,7 @@ class CalendarPage extends Component {
 }
 
 export default connect(
-  'eventsFormated,calendars,calendarIntegrations,user,session',
+  'eventsFormated,calendars,calendarIntegrations,calendarUsers,user,session',
   actions,
   dayjs
 )(withIntlAsProp(CalendarPage));

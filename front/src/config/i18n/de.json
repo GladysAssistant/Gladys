@@ -130,6 +130,29 @@
       "askAdmin": "Kalender gelangen über Integrationen vom Typ „Kalender“ in Gladys. Bitte einen Administrator dieser Gladys-Instanz, eine zu installieren, und aktiviere sie dann für dein Konto.",
       "browseCatalog": "Kalender-Integrationen ansehen",
       "sharedCalendars": "Ein anderes Mitglied des Haushalts kann auch einen seiner Kalender freigeben: Er erscheint dann hier."
+    },
+    "legend": {
+      "label": "Kalender",
+      "me": "Ich",
+      "unknownOwner": "Anderes Mitglied",
+      "shared": "geteilt",
+      "private": "privat",
+      "only": "Nur",
+      "onlyTitle": "Nur diesen Kalender anzeigen",
+      "showAll": "Alle anzeigen",
+      "hint": "Klicken Sie auf einen Kalender, um ihn auszublenden.",
+      "hiddenCount": {
+        "one": "1 Kalender ausgeblendet",
+        "other": "{{count}} Kalender ausgeblendet"
+      }
+    },
+    "eventDetails": {
+      "dayCount": {
+        "one": "1 Tag",
+        "other": "{{count}} Tage"
+      },
+      "inProgress": "Läuft · endet {{relative}}",
+      "ended": "Beendet"
     }
   },
   "device": {
