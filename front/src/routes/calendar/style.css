@@ -589,6 +589,18 @@
   cursor: pointer;
 }
 
+/* the switch of the day view's columns: a chip at the end of the row */
+.legendSwitch {
+  flex: none;
+  margin: 0;
+  padding: 0 0.75rem;
+  min-height: 2.5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
 /* room for the toolbar on one line beside it: a column of calendars, grouped
    by owner, with their source and number of events */
 @container (min-width: 66rem) {
@@ -674,6 +686,15 @@
 
   .legendFooter {
     padding: 0 0.5rem;
+  }
+
+  .legendSwitch {
+    margin: 0 0.5rem;
+    padding: 0.6rem 0 0;
+    border-top: 1px solid var(--gl-row-border);
+    border-radius: 0;
+    background: none;
+    white-space: normal;
   }
 }
 
@@ -771,6 +792,17 @@
     word-wrap: normal;
     overflow-wrap: normal;
   }
+
+  /* the columns of the day view: two calendars side by side without
+     scrolling sideways (react-big-calendar gives each one 140px) */
+  :global(.glass-theme .rbc-time-view-resources .rbc-day-slot) {
+    min-width: 7.5rem;
+  }
+
+  :global(.glass-theme .rbc-time-view-resources .rbc-header),
+  :global(.glass-theme .rbc-time-view-resources .rbc-day-bg) {
+    width: 7.5rem;
+  }
 }
 
 /* ---------- Event card ---------- */
@@ -850,4 +882,58 @@
 .eventDetailsStatusLive {
   background: #e5484d;
   color: #fff;
+}
+
+/* ---------- Day view: where each event comes from ---------- */
+
+.dayEvent {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.dayEventTitle {
+  font-weight: 700;
+}
+
+.dayEventMeta,
+.dayEventInline {
+  font-weight: 500;
+  font-size: 0.72rem;
+  opacity: 0.9;
+}
+
+.dayEventBadge {
+  align-self: flex-start;
+  margin-bottom: 2px;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--gl-ink);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.resourceHeader {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--gl-ink);
+  font-size: 0.8rem;
+}
+
+.resourceDot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--calendar-color);
+}
+
+.resourceOwner {
+  color: var(--gl-muted);
+  font-weight: 600;
 }

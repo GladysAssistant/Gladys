@@ -146,7 +146,8 @@
       "hiddenCount": {
         "one": "1 calendar hidden",
         "other": "{{count}} calendars hidden"
-      }
+      },
+      "dayColumns": "One column per calendar"
     },
     "eventDetails": {
       "dayCount": {
@@ -155,6 +156,9 @@
       },
       "inProgress": "In progress · ends {{relative}}",
       "ended": "Ended"
+    },
+    "dayView": {
+      "inProgress": "In progress"
     }
   },
   "device": {

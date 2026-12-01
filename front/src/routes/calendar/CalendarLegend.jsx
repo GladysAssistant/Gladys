@@ -139,7 +139,19 @@ class CalendarLegend extends Component {
   }
 
   render(
-    { dictionary, calendars, user, users, integrations, hiddenCalendars, eventCounts, onIsolate, onShowAll },
+    {
+      dictionary,
+      calendars,
+      user,
+      users,
+      integrations,
+      hiddenCalendars,
+      eventCounts,
+      onIsolate,
+      onShowAll,
+      dayColumns,
+      onDayColumnsChange
+    },
     { collapsed }
   ) {
     const groups = [];
@@ -280,6 +292,21 @@ class CalendarLegend extends Component {
             </span>
           )}
         </div>
+        {/* the day view only: one column per calendar */}
+        {dayColumns !== null && (
+          <label class={cx('custom-switch', style.legendSwitch)} data-cy="calendar-legend-day-columns">
+            <input
+              type="checkbox"
+              class="custom-switch-input"
+              checked={dayColumns}
+              onChange={e => onDayColumnsChange(e.target.checked)}
+            />
+            <span class="custom-switch-indicator" />
+            <span class="custom-switch-description">
+              <Text id="calendar.legend.dayColumns" />
+            </span>
+          </label>
+        )}
       </nav>
     );
   }
