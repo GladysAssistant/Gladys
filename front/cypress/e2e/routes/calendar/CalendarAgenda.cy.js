@@ -83,6 +83,26 @@ describe('Calendar - agenda view', () => {
       .should('not.contain', 'School holidays');
   });
 
+  it('opens on the agenda on a phone without a remembered view, on the week elsewhere', () => {
+    // the agenda chosen in beforeEach is remembered: forget it
+    cy.clearLocalStorage('calendar_last_view');
+    cy.viewport(375, 812);
+    cy.visit('/dashboard/calendar');
+    cy.get(AGENDA).should('exist');
+
+    // a view chosen on the phone is remembered, as everywhere
+    cy.contains('.rbc-toolbar button', Cypress.env('i18n').calendar.week).click();
+    cy.reload();
+    cy.get('.rbc-time-view').should('exist');
+    cy.get(AGENDA).should('not.exist');
+
+    cy.clearLocalStorage('calendar_last_view');
+    cy.viewport(1280, 800);
+    cy.visit('/dashboard/calendar');
+    cy.get('.rbc-time-view').should('exist');
+    cy.get(AGENDA).should('not.exist');
+  });
+
   it('moves by the length of the agenda', () => {
     cy.contains('.rbc-toolbar button', Cypress.env('i18n').calendar.next).click();
     cy.get('[data-cy=calendar-agenda-event]').should('not.exist');

@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import actions from '../../actions/calendar';
 import { isBright } from '../../utils/color';
 import withIntlAsProp from '../../utils/withIntlAsProp';
+import { isMobileViewport } from '../../utils/mobileViewport';
 import { WEBSOCKET_MESSAGE_TYPES } from '../../../../server/utils/constants';
 import { Calendar, dayjsLocalizer } from 'react-big-calendar';
 
@@ -89,6 +90,12 @@ const getVisibleRect = element => {
   return visible;
 };
 
+// The view the page opens on: the last one used in this browser, else the
+// agenda on a phone (the phone rule of the mobile pages: the seven columns of
+// a week leave a few letters of each event there), the week elsewhere.
+// Decided once, at opening: turning the phone does not switch views.
+const getInitialView = () => localStorage.getItem('calendar_last_view') || (isMobileViewport() ? 'agenda' : 'week');
+
 const readHiddenCalendars = () => {
   try {
     const hiddenCalendars = JSON.parse(localStorage.getItem(HIDDEN_CALENDARS_KEY));
@@ -110,11 +117,12 @@ class CalendarPage extends Component {
     // also kept here, up to date at once: the clicks of a double-click come
     // before the render of the first one
     this.hiddenCalendars = readHiddenCalendars();
+    this.initialView = getInitialView();
     this.state = {
       hiddenCalendars: this.hiddenCalendars,
       // past events fade and the current one is ringed: re-rendered every minute
       now: new Date(),
-      view: localStorage.getItem('calendar_last_view') || 'week',
+      view: this.initialView,
       details: null
     };
     // stable references: react-big-calendar remounts what changes identity
@@ -336,7 +344,7 @@ class CalendarPage extends Component {
       .add(1, 'day')
       .toDate();
 
-    switch (localStorage.getItem('calendar_last_view')) {
+    switch (this.initialView) {
       case 'month':
         from = dayjs()
           .startOf('month')
@@ -456,7 +464,7 @@ class CalendarPage extends Component {
                             events={events}
                             popup
                             onRangeChange={this.onRangeChange}
-                            defaultView={localStorage.getItem('calendar_last_view') || 'week'}
+                            defaultView={this.initialView}
                             onView={this.onViewChange}
                             culture={props.user.language}
                             messages={this.props.intl.dictionary.calendar}
