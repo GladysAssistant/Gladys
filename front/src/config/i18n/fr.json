@@ -2859,7 +2859,14 @@
       },
       "device": {
         "title": "Appareils Zigbee",
-        "editButton": "Éditer"
+        "editButton": "Éditer",
+        "health": {
+          "missingPill": "Plus dans Zigbee2MQTT",
+          "lastSeenPill": "Dernier signal",
+          "missingNotice": "Zigbee2MQTT ne connaît plus cet appareil : il a quitté le réseau Zigbee. S'il ne sert plus, supprimez-le ; sinon, appairez-le de nouveau.",
+          "silentNotice": "Gladys n'a rien reçu de cet appareil depuis plus longtemps que le « Délai avant expiration d'un état » (Paramètres > Système). Vérifiez qu'il est alimenté (pile, secteur) et à portée du réseau Zigbee.",
+          "silentRemoteNotice": "Gladys n'a rien reçu de cet appareil depuis plus longtemps que le « Délai avant expiration d'un état » (Paramètres > Système). Une télécommande ou un bouton n'envoie rien tant qu'on ne s'en sert pas : ce silence peut être normal. Appuyez sur l'un de ses boutons pour vérifier qu'il répond."
+        }
       },
       "discover": {
         "title": "Découverte du réseau Zigbee",

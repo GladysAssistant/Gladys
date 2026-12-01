@@ -2726,7 +2726,14 @@
       },
       "device": {
         "title": "Meine Geräte",
-        "editButton": "Bearbeiten"
+        "editButton": "Bearbeiten",
+        "health": {
+          "missingPill": "Nicht mehr in Zigbee2MQTT",
+          "lastSeenPill": "Zuletzt gemeldet",
+          "missingNotice": "Zigbee2MQTT kennt dieses Gerät nicht mehr: Es hat das Zigbee-Netzwerk verlassen. Wenn Sie es nicht mehr verwenden, löschen Sie es; andernfalls koppeln Sie es erneut.",
+          "silentNotice": "Gladys hat von diesem Gerät länger nichts empfangen als die „Zeit bis zum Ablauf eines Zustands“ (Einstellungen > System). Prüfen Sie, ob es mit Strom versorgt wird (Batterie, Netz) und sich in Reichweite des Zigbee-Netzwerks befindet.",
+          "silentRemoteNotice": "Gladys hat von diesem Gerät länger nichts empfangen als die „Zeit bis zum Ablauf eines Zustands“ (Einstellungen > System). Eine Fernbedienung oder ein Taster sendet nichts, solange er nicht benutzt wird: Diese Stille kann normal sein. Drücken Sie eine seiner Tasten, um zu prüfen, ob er antwortet."
+        }
       },
       "discover": {
         "title": "Geräte in der Nähe",

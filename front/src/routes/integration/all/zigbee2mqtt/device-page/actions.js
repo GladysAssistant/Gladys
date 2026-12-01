@@ -6,6 +6,7 @@ import createActionsIntegration from '../../../../../actions/integration';
 import createActionsHouse from '../../../../../actions/house';
 import getZ2mUrl, { shouldShowZ2mUrlWarning } from '../utils/getZ2mUrl';
 import { stripDeviceStatesForSave } from '../../../../../utils/device';
+import { getDeviceHealth, getZ2mExternalIds } from '../utils/deviceHealth';
 
 function createActions(store) {
   const integrationActions = createActionsIntegration(store);
@@ -48,8 +49,13 @@ function createActions(store) {
         discoveredDevices.forEach(d => {
           discoveredMap[d.external_id] = d;
         });
+        // Kept beside the devices, not in them: a save replaces a device with what the server answers
+        // (docs/specs/mobile-pages/integration-devices.md, E)
+        const z2mExternalIds = getZ2mExternalIds(discoveredDevices);
+        const deviceHealth = {};
 
         zigbee2mqttsReceived.forEach(device => {
+          deviceHealth[device.external_id] = getDeviceHealth(device, z2mExternalIds);
           const model = device.params && device.params.find(p => p.name === 'model');
           if (model) {
             device.model = model.value;
@@ -62,15 +68,19 @@ function createActions(store) {
         });
 
         let zigbee2mqttDevices;
+        let zigbee2mqttDeviceHealth;
         if (skip === 0) {
           zigbee2mqttDevices = zigbee2mqttsReceived;
+          zigbee2mqttDeviceHealth = deviceHealth;
         } else {
           zigbee2mqttDevices = update(state.zigbee2mqttDevices, {
             $push: zigbee2mqttsReceived
           });
+          zigbee2mqttDeviceHealth = { ...state.zigbee2mqttDeviceHealth, ...deviceHealth };
         }
         store.setState({
           zigbee2mqttDevices,
+          zigbee2mqttDeviceHealth,
           getZigbee2mqttStatus: RequestStatus.Success
         });
       } catch (e) {

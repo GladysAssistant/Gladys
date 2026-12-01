@@ -116,7 +116,8 @@ describe('Zigbee2MQTT tabs on a phone', () => {
       cy.intercept({ method: 'GET', url: api('/service/zigbee2mqtt/device*') }, [plug, sensor]).as('getDevices');
       // the devices page reads the IEEE address of a device from the discovered ones
       cy.intercept({ method: 'GET', url: api('/service/zigbee2mqtt/discovered*') }, [
-        { external_id: plug.external_id, ieee_address: IEEE }
+        { external_id: plug.external_id, ieee_address: IEEE },
+        { external_id: sensor.external_id, ieee_address: '0xa4c1380000005e45' }
       ]);
     });
 
@@ -160,6 +161,152 @@ describe('Zigbee2MQTT tabs on a phone', () => {
       // the interface address is known: no notice about it
       cy.wait('@getSetup');
       cy.get('[data-cy=z2m-url-warning]').should('not.exist');
+    });
+
+    describe('Health', () => {
+      const DANGER = 'rgb(253, 234, 234)';
+      const WARNING = 'rgb(253, 236, 220)';
+      const hoursAgo = hours => new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+      const heard = (hours, tooOld) => ({ last_value_changed: hoursAgo(hours), last_value_is_too_old: tooOld });
+      const device = (name, features) => ({
+        id: `cy-z2m-${name}`,
+        name,
+        selector: `zigbee2mqtt-cy-${name.toLowerCase().replace(/ /g, '-')}`,
+        external_id: `zigbee2mqtt:${name}`,
+        room_id: null,
+        created_at: '2026-01-01T00:00:00.000Z',
+        features: features(`zigbee2mqtt:${name}`),
+        params: []
+      });
+      // one feature heard lately is enough
+      const lamp = device('Desk lamp', id => [
+        feature(id, 'Light', 'light', 'binary', { read_only: false, max: 1, ...heard(1, false) }),
+        feature(id, 'Power', 'switch', 'power', heard(100, true)),
+        feature(id, 'Energy', 'switch', 'energy')
+      ]);
+      // no longer in Zigbee2MQTT, and silent too: being gone wins
+      const washer = device('Washing machine old', id => [
+        feature(id, 'Plug', 'switch', 'binary', { read_only: false, max: 1, ...heard(500, true) })
+      ]);
+      const cellar = device('Cellar sensor', id => [
+        feature(id, 'Temperature', 'temperature-sensor', 'decimal', { unit: 'celsius', ...heard(72, true) }),
+        feature(id, 'Battery', 'battery', 'integer', { unit: 'percent', last_value: 60, ...heard(80, true) })
+      ]);
+      const remote = device('Living room remote', id => [
+        feature(id, 'Action', 'button', 'click', heard(72, true)),
+        feature(id, 'Battery', 'battery', 'integer', { unit: 'percent', last_value: 90, ...heard(72, true) })
+      ]);
+      // never heard of: nothing is known
+      const newcomer = device('New plug', id => [feature(id, 'Plug', 'switch', 'binary', { read_only: false })]);
+
+      const row = name => cy.contains('[data-cy=z2m-device-row]', name);
+      const tile = name =>
+        row(name)
+          .children()
+          .first();
+
+      beforeEach(() => {
+        cy.intercept({ method: 'GET', url: api('/service/zigbee2mqtt/device*') }, [
+          lamp,
+          washer,
+          cellar,
+          remote,
+          newcomer
+        ]).as('getDevices');
+        cy.intercept(
+          { method: 'GET', url: api('/service/zigbee2mqtt/discovered*') },
+          [lamp, cellar, remote, newcomer].map(d => ({ external_id: d.external_id }))
+        ).as('getDiscovered');
+      });
+
+      it('should tell a device gone from Zigbee2MQTT, a silent one, and a silent remote', () => {
+        cy.visit(DEVICES_URL);
+        cy.wait('@getDevices');
+        cy.get('[data-cy=z2m-device-row]').should('have.length', 5);
+
+        row('Washing machine old')
+          .find('[data-cy=z2m-device-health]')
+          .should('have.length', 1)
+          .and('contain', i18n('integration.zigbee2mqtt.device.health.missingPill'))
+          .and('have.css', 'background-color', DANGER);
+        tile('Washing machine old').should('have.css', 'background-color', DANGER);
+
+        row('Cellar sensor')
+          .find('[data-cy=z2m-device-health]')
+          .should('contain', i18n('integration.zigbee2mqtt.device.health.lastSeenPill'))
+          .and('contain', '3')
+          .and('have.css', 'background-color', DANGER);
+        tile('Cellar sensor').should('have.css', 'background-color', DANGER);
+        // the battery still follows, after the health
+        row('Cellar sensor')
+          .find('[data-cy=z2m-device-health] + [data-cy=integration-device-battery]')
+          .should('contain', '60%');
+
+        row('Living room remote')
+          .find('[data-cy=z2m-device-health]')
+          .should('contain', i18n('integration.zigbee2mqtt.device.health.lastSeenPill'))
+          .and('have.css', 'background-color', WARNING);
+        tile('Living room remote').should('have.css', 'background-color', WARNING);
+
+        ['Desk lamp', 'New plug'].forEach(name => {
+          row(name)
+            .find('[data-cy=z2m-device-health]')
+            .should('not.exist');
+          tile(name).should('not.have.css', 'background-color', DANGER);
+        });
+      });
+
+      it('should say in the sheet what to do', () => {
+        cy.visit(DEVICES_URL);
+        cy.wait('@getDevices');
+        const notice = (name, key, color) => {
+          row(name).click();
+          cy.get('[data-cy=integration-device-sheet] [data-cy=z2m-device-health-notice]')
+            .should('contain', i18n(`integration.zigbee2mqtt.device.health.${key}`))
+            .and('have.css', 'background-color')
+            .and('not.equal', 'rgba(0, 0, 0, 0)');
+          cy.get('[data-cy=integration-device-sheet] [data-cy=z2m-device-health]').should(
+            'have.css',
+            'background-color',
+            color
+          );
+          cy.get('[data-cy=integration-device-sheet] [data-cy=sheet-close]').click();
+          cy.get('[data-cy=integration-device-sheet]').should('not.exist');
+        };
+        notice('Washing machine old', 'missingNotice', DANGER);
+        notice('Cellar sensor', 'silentNotice', DANGER);
+        notice('Living room remote', 'silentRemoteNotice', WARNING);
+        row('Desk lamp').click();
+        cy.get('[data-cy=integration-device-sheet]').should('be.visible');
+        cy.get('[data-cy=z2m-device-health-notice]').should('not.exist');
+      });
+
+      it('should keep the health of a device once it is saved', () => {
+        stubSave();
+        cy.visit(DEVICES_URL);
+        cy.wait('@getDevices');
+        row('Cellar sensor').click();
+        cy.get('[data-cy=integration-device-name]').type(' 2');
+        cy.get('[data-cy=integration-device-save]').click();
+        cy.wait('@saveDevice');
+        cy.get('[data-cy=integration-device-sheet]').should('not.exist');
+        row('Cellar sensor 2')
+          .find('[data-cy=z2m-device-health]')
+          .should('have.css', 'background-color', DANGER);
+      });
+
+      it('should not tell a device gone while Gladys does not have the list of Zigbee2MQTT', () => {
+        cy.intercept({ method: 'GET', url: api('/service/zigbee2mqtt/discovered*') }, []).as('getNoDiscovered');
+        cy.visit(DEVICES_URL);
+        cy.wait('@getDevices');
+        cy.wait('@getNoDiscovered');
+        // silent, but not gone
+        row('Washing machine old')
+          .find('[data-cy=z2m-device-health]')
+          .should('contain', i18n('integration.zigbee2mqtt.device.health.lastSeenPill'))
+          .and('not.contain', i18n('integration.zigbee2mqtt.device.health.missingPill'));
+        cy.get('[data-cy=z2m-device-health]').should('have.length', 3);
+      });
     });
 
     it('should hold in a sheet what the card of a device holds', () => {

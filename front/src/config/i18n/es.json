@@ -2482,7 +2482,14 @@
       },
       "device": {
         "title": "Dispositivos Zigbee2MQTT",
-        "editButton": "Editar"
+        "editButton": "Editar",
+        "health": {
+          "missingPill": "Ya no está en Zigbee2MQTT",
+          "lastSeenPill": "Última señal",
+          "missingNotice": "Zigbee2MQTT ya no conoce este dispositivo: ha salido de la red Zigbee. Si ya no lo usas, elimínalo; si no, emparéjalo de nuevo.",
+          "silentNotice": "Gladys no ha recibido nada de este dispositivo desde hace más que el «Tiempo de caducidad de un estado» (Configuración > Sistema). Comprueba que tiene alimentación (pila, red eléctrica) y que está al alcance de la red Zigbee.",
+          "silentRemoteNotice": "Gladys no ha recibido nada de este dispositivo desde hace más que el «Tiempo de caducidad de un estado» (Configuración > Sistema). Un mando o un botón no envía nada mientras nadie lo usa: este silencio puede ser normal. Pulsa uno de sus botones para comprobar que responde."
+        }
       },
       "discover": {
         "title": "Descubrimiento de Zigbee2MQTT",

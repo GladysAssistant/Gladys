@@ -320,6 +320,19 @@ The integration has one page and no "Discovery": a camera is created by hand, in
   sheets, it blocks nothing on the tab.
 - **Devices.** The battery of a device is a pill. The sheet shows the IEEE address in its
   details and, when the address of the interface is known, "Open in Zigbee2MQTT" (a new tab).
+  A device that is gone or silent says so on its row — the tile of its icon and a pill before the
+  battery — and, in its sheet, a notice of the same tone says what to do
+  (`zigbee2mqtt/utils/deviceHealth.js`):
+  - **no longer in Zigbee2MQTT** (it left the Zigbee network): red, "No longer in Zigbee2MQTT".
+    Told only when Gladys has the list of Zigbee2MQTT, the one the IEEE addresses come from: an
+    empty list (Zigbee2MQTT did not answer yet) tells nothing;
+  - **silent**: every feature that ever received a value is older than the "Time to expiry of a
+    state" of the system settings (`last_value_is_too_old` of the device list, 48 h by default):
+    red, "Last heard" and how long ago;
+  - **a silent remote**: the same from a device that reports its buttons as an action (a feature
+    `button` / `click`), which sends nothing until it is used — its silence may be normal: orange,
+    and the notice asks to press one of its buttons.
+  A device that never received anything stays neutral. Being gone wins over being silent.
   "Edit" leads to the device page (`device-edit.md`). An empty list leads to the Discover tab,
   unless Zigbee2MQTT is not installed.
 - **Discover.** **"Pair a device" is the button of the page** — the button of the desktop
