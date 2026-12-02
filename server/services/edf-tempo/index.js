@@ -30,7 +30,8 @@ module.exports = function EdfTempoService(gladys, serviceId) {
   /**
    * @description Publish the Tempo colours into the `tempo` tariff calendar (internal
    * provider of the energy contracts, docs/specs/energy-contracts.md 9.2): declares the
-   * calendar, then upserts every day returned by Gladys Plus since the last known day.
+   * calendar, then upserts every day returned by Gladys Plus since the last known day, and
+   * tomorrow's colour once it is known.
    * @returns {Promise<object|null>} The publication result, null when nothing to publish.
    * @example
    * await publishTempoCalendar();
@@ -48,6 +49,22 @@ module.exports = function EdfTempoService(gladys, serviceId) {
     const entries = (days || [])
       .filter((day) => TEMPO_CALENDAR.values.includes(day.day_type))
       .map((day) => ({ date: day.created_at, value: day.day_type }));
+    // the history stops at today: tomorrow's colour comes from the today / tomorrow answer
+    let tomorrow;
+    try {
+      ({ tomorrow } = await gladys.gateway.getEdfTempo());
+    } catch (e) {
+      logger.warn(`EDF Tempo: unable to get tomorrow's colour (${e.message})`);
+    }
+    if (TEMPO_CALENDAR.values.includes(tomorrow)) {
+      entries.push({
+        date: dayjs()
+          .tz('Europe/Paris')
+          .add(1, 'day')
+          .format('YYYY-MM-DD'),
+        value: tomorrow,
+      });
+    }
     if (entries.length === 0) {
       logger.info('EDF Tempo: no colour to publish');
       return null;
