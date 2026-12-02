@@ -679,6 +679,9 @@
   color: var(--gl-ink);
   font-size: 0.875rem;
   line-height: 1.4;
+  /* a calendar named by an email address, a word without spaces: cut
+     rather than out of the card */
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 

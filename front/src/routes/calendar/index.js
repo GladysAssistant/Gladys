@@ -15,7 +15,7 @@ import NoCalendarConnected from './NoCalendarConnected';
 import CalendarLegend from './CalendarLegend';
 import EventDetails from './EventDetails';
 import { CalendarEvent, MonthEvent } from './CalendarEvent';
-import { getCalendarSource, getCalendarOwnerName, isCurrentEvent, isPastEvent } from './utils';
+import { getCalendarIntegrationName, getCalendarOwnerName, isCurrentEvent, isPastEvent } from './utils';
 
 const localizer = dayjsLocalizer(dayjs);
 
@@ -423,7 +423,7 @@ class CalendarPage extends Component {
               event={detailsEvent}
               calendar={detailsCalendar}
               ownerName={getCalendarOwnerName(detailsCalendar, props.user, props.calendarUsers)}
-              source={getCalendarSource(detailsCalendar, props.calendarIntegrations)}
+              source={getCalendarIntegrationName(detailsCalendar, props.calendarIntegrations)}
               now={now}
               position={details}
             />

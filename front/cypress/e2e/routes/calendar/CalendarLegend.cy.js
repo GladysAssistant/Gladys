@@ -9,6 +9,12 @@ const HALF_AN_HOUR = 30 * 60 * 1000;
 
 const legendCalendar = name => cy.contains('[data-cy=calendar-legend-calendar]', name);
 
+// an hour of today, whatever the time of the run
+const todayAt = hour => {
+  const today = new Date();
+  return new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour).toISOString();
+};
+
 describe('Calendar - legend and event card', () => {
   beforeEach(() => {
     cy.login();
@@ -121,15 +127,14 @@ describe('Calendar - legend and event card', () => {
     cy.contains('.rbc-event', 'Dentist').trigger('mouseover');
     cy.get('[data-cy=calendar-event-details]')
       .should('contain', 'Dentist')
-      .and('contain', 'Family')
-      .and('contain', 'CalDAV')
-      .and('contain', 'Main street')
-      .i18n('calendar.legend.me');
+      .and('contain', 'Main street');
+    // the user's own calendar: no name, and no "CalDAV"
+    cy.get('[data-cy=calendar-event-details-calendar]').should('have.text', 'Family');
 
+    // another member's calendar: their first name
     cy.contains('.rbc-event', 'Board meeting').trigger('mouseover');
-    cy.get('[data-cy=calendar-event-details]')
-      .should('contain', 'Board meeting')
-      .and('contain', 'Pepper');
+    cy.get('[data-cy=calendar-event-details]').should('contain', 'Board meeting');
+    cy.get('[data-cy=calendar-event-details-calendar]').should('have.text', 'Personal · Pepper');
 
     // off the events, the card goes
     cy.get('.rbc-toolbar-label').trigger('mouseover');
@@ -141,17 +146,45 @@ describe('Calendar - legend and event card', () => {
     cy.get('[data-cy=calendar-event-details]').should('contain', 'Main street');
   });
 
+  it('shows the location and the description of an invitation as text to read', () => {
+    // as Google and Teams write them: a meeting link, HTML, a separator line
+    cy.intercept('GET', '**/api/v1/calendar/event*', [
+      {
+        id: 'a1b2c3d4-0000-4000-8000-000000000024',
+        name: 'Weekly sync',
+        calendar_id: FAMILY_ID,
+        start: todayAt(9),
+        end: todayAt(10),
+        full_day: false,
+        location: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_NjQ2ZTFhYjMtZDk4Ny00YzBi%40thread.v2/0',
+        description:
+          '<b>Agenda</b><br>1. Mock-ups<br>Join: <a href="https://meet.google.com/abc-defg-hij">https://meet.google.com/abc-defg-hij</a>.<br>-::~:~::~:~:~:~:~:~:~::-<br>Q&amp;A'
+      }
+    ]).as('getInvitation');
+    cy.visit('/dashboard/calendar', {
+      onBeforeLoad: win => win.localStorage.setItem('calendar_last_view', 'week')
+    });
+    cy.wait('@getInvitation');
+    cy.contains('.rbc-event', 'Weekly sync').trigger('mouseover');
+    cy.get('[data-cy=calendar-event-details]')
+      .should('contain', 'teams.microsoft.com')
+      .and('contain', 'Agenda')
+      .and('contain', 'Join: meet.google.com.')
+      .and('contain', 'Q&A')
+      .and('not.contain', '<b>')
+      .and('not.contain', 'https://')
+      .and('not.contain', '::~');
+  });
+
   it('keeps the card on a phone screen, centered, for an event running under the bottom', () => {
-    // a long event of today, whatever the time of the run
-    const today = new Date();
-    const at = hour => new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour).toISOString();
+    // a long event of today
     cy.intercept('GET', '**/api/v1/calendar/event*', [
       {
         id: 'a1b2c3d4-0000-4000-8000-000000000023',
         name: 'Workshop',
         calendar_id: FAMILY_ID,
-        start: at(9),
-        end: at(15),
+        start: todayAt(9),
+        end: todayAt(15),
         full_day: false
       }
     ]).as('getLongEvent');

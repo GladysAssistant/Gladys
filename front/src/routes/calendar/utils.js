@@ -7,9 +7,25 @@ export const DEFAULT_CALENDAR_COLOR = '#3d6df0';
 export const getCalendarColor = calendar => (calendar && calendar.color) || DEFAULT_CALENDAR_COLOR;
 
 /**
- * Where a calendar comes from, as the legend and the event card name it:
- * the protocol of a CalDAV or webcal calendar, the name of the external
- * integration that publishes it. Null when nothing says.
+ * The name of the external integration that publishes a calendar (at most 30
+ * characters, the catalog title), null for a CalDAV or webcal calendar.
+ */
+export const getCalendarIntegrationName = (calendar, integrations) => {
+  if (!calendar) {
+    return null;
+  }
+  const integration = (integrations || []).find(oneIntegration => oneIntegration.id === calendar.service_id);
+  if (!integration || calendar.type === CALENDAR_TYPES.CALDAV || calendar.type === CALENDAR_TYPES.WEBCAL) {
+    return null;
+  }
+  return (integration.manifest && integration.manifest.name) || integration.name || null;
+};
+
+/**
+ * Where a calendar comes from, as the legend names it: the protocol of a
+ * CalDAV or webcal calendar, the name of the external integration that
+ * publishes it. Null when nothing says. The event card names the integration
+ * only: "CalDAV" tells most people nothing.
  */
 export const getCalendarSource = (calendar, integrations) => {
   if (!calendar) {
@@ -21,17 +37,14 @@ export const getCalendarSource = (calendar, integrations) => {
   if (calendar.type === CALENDAR_TYPES.WEBCAL) {
     return 'Webcal';
   }
-  const integration = (integrations || []).find(oneIntegration => oneIntegration.id === calendar.service_id);
-  if (integration) {
-    return (integration.manifest && integration.manifest.name) || integration.name || null;
-  }
-  return null;
+  return getCalendarIntegrationName(calendar, integrations);
 };
 
 /**
- * The owner of a calendar: null when it is the current user's (the views say
- * "Me"), else the member's first name, or undefined when the household list
- * does not know them (yet).
+ * The owner of a calendar: null when it is the current user's (the legend
+ * groups them under "Me", the events name no one: no name means mine), else
+ * the member's first name, or undefined when the household list does not know
+ * them (yet).
  */
 export const getCalendarOwnerName = (calendar, user, users) => {
   if (!calendar || !user || !calendar.user_id || calendar.user_id === user.id) {

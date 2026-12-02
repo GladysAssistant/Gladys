@@ -116,20 +116,16 @@ class EventDetails extends Component {
           <When event={event} />
         </div>
         {calendar && (
-          <div class={style.eventDetailsRow}>
+          <div class={style.eventDetailsRow} data-cy="calendar-event-details-calendar">
             <span
               class={style.eventDetailsDot}
               style={{ '--calendar-color': getCalendarColor(calendar) }}
               aria-hidden="true"
             />
+            {/* no name on the user's own calendars: a first name says whose
+                other calendars are */}
             <span>
               {calendar.name}
-              {ownerName === null && (
-                <span>
-                  {' · '}
-                  <Text id="calendar.legend.me" />
-                </span>
-              )}
               {ownerName && ` · ${ownerName}`}
               {source && <span class={style.eventDetailsMuted}> ({source})</span>}
             </span>
