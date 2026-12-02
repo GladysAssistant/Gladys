@@ -20,20 +20,10 @@ const DEFAULT_LENGTH = 30;
 
 const sortEvents = (a, b) => b.allDay - a.allDay || a.start - b.start;
 
-// whose the calendar is, when calendars of several members show
+// whose the calendar is, as in the event card: another member's first name,
+// nothing on the user's own
 const Owner = ({ calendar, context }) => {
-  if (!context.severalOwners) {
-    return null;
-  }
   const ownerName = getCalendarOwnerName(calendar, context.user, context.users);
-  if (ownerName === null) {
-    return (
-      <span>
-        {' · '}
-        <Text id="calendar.legend.me" />
-      </span>
-    );
-  }
   return ownerName ? <span> · {ownerName}</span> : null;
 };
 
@@ -81,7 +71,7 @@ const AgendaEvent = ({ event, day, context }) => {
       <span class={style.agendaBar} aria-hidden="true" />
       <div class={style.agendaBody}>
         <div class={style.agendaTitle}>{event.title}</div>
-        <div class={style.agendaMeta}>
+        <div class={style.agendaMeta} data-cy="calendar-agenda-meta">
           {calendar && calendar.name}
           {calendar && <Owner calendar={calendar} context={context} />}
           {multiDay && (
@@ -100,9 +90,21 @@ const AgendaEvent = ({ event, day, context }) => {
               )}
             </span>
           )}
-          {event.location && ` · ${event.location}`}
+          {event.location && (
+            <span>
+              {' · '}
+              {/* one line at most: the event card has it all */}
+              <span class={style.agendaLocation} data-cy="calendar-agenda-location">
+                {event.location}
+              </span>
+            </span>
+          )}
         </div>
-        {event.description && <div class={style.agendaDescription}>{event.description}</div>}
+        {event.description && (
+          <div class={style.agendaDescription} data-cy="calendar-agenda-description">
+            {event.description}
+          </div>
+        )}
       </div>
       <div class={style.agendaStatus}>{status}</div>
     </div>

@@ -479,8 +479,7 @@ class CalendarPage extends Component {
                               calendars,
                               users: props.calendarUsers,
                               user: props.user,
-                              now,
-                              severalOwners: this.severalOwners
+                              now
                             }}
                             // the event card replaces the browser tooltip, which
                             // only repeated the title written in the event

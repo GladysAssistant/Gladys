@@ -2,6 +2,9 @@
 // calendars and their events are stubbed, everything else is the real app.
 const FAMILY_ID = 'a1b2c3d4-0000-4000-8000-000000000031';
 const HOLIDAYS_ID = 'a1b2c3d4-0000-4000-8000-000000000032';
+const PEPPER_CALENDAR_ID = 'a1b2c3d4-0000-4000-8000-000000000033';
+const PEPPER_USER_ID = 'a1b2c3d4-0000-4000-8000-000000000099';
+const HOUR = 60 * 60 * 1000;
 const HALF_AN_HOUR = 30 * 60 * 1000;
 const AGENDA = '[data-cy=calendar-agenda]';
 
@@ -107,5 +110,70 @@ describe('Calendar - agenda view', () => {
     cy.contains('.rbc-toolbar button', Cypress.env('i18n').calendar.next).click();
     cy.get('[data-cy=calendar-agenda-event]').should('not.exist');
     cy.get('.rbc-calendar').i18n('calendar.noEventsInRange');
+  });
+
+  it('keeps a row short: the owner of another member only, one line of location and of description', () => {
+    cy.then(() => {
+      const me = JSON.parse(window.localStorage.getItem('user'));
+      cy.intercept('GET', '**/api/v1/calendar', [
+        { id: FAMILY_ID, name: 'Family', selector: 'family', color: '#5f6ac4', user_id: me.id, shared: true },
+        {
+          id: PEPPER_CALENDAR_ID,
+          name: 'Personal',
+          selector: 'personal',
+          color: '#d6336c',
+          user_id: PEPPER_USER_ID,
+          shared: true
+        }
+      ]).as('getTwoOwners');
+      cy.intercept('GET', '**/api/v1/calendar/event*', [
+        {
+          id: 'a1b2c3d4-0000-4000-8000-000000000044',
+          name: 'Board meeting',
+          calendar_id: PEPPER_CALENDAR_ID,
+          start: new Date(midnightIn(1).getTime() + 10 * HOUR).toISOString(),
+          end: new Date(midnightIn(1).getTime() + 11 * HOUR).toISOString(),
+          full_day: false,
+          location: '200 Park Avenue, Stark Tower, 93rd floor, conference room B, New York, NY 10166, United States',
+          description: 'Quarterly results\nBudget 2027\nHiring plan\nAnything else'
+        },
+        {
+          id: 'a1b2c3d4-0000-4000-8000-000000000045',
+          name: 'Piano lesson',
+          calendar_id: FAMILY_ID,
+          start: new Date(midnightIn(1).getTime() + 17 * HOUR).toISOString(),
+          end: new Date(midnightIn(1).getTime() + 18 * HOUR).toISOString(),
+          full_day: false
+        }
+      ]).as('getLongEvents');
+      cy.intercept({ method: 'GET', pathname: '/api/v1/user' }, [
+        { id: me.id, firstname: me.firstname, selector: me.selector },
+        { id: PEPPER_USER_ID, firstname: 'Pepper', selector: 'pepper' }
+      ]);
+    });
+    cy.viewport(375, 812);
+    cy.visit('/dashboard/calendar', {
+      onBeforeLoad: win => win.localStorage.setItem('calendar_last_view', 'agenda')
+    });
+    cy.wait(['@getTwoOwners', '@getLongEvents']);
+
+    // no name on the user's own calendar, the first name on another member's
+    cy.contains('[data-cy=calendar-agenda-event]', 'Piano lesson')
+      .find('[data-cy=calendar-agenda-meta]')
+      .should('have.text', 'Family');
+    cy.contains('[data-cy=calendar-agenda-event]', 'Board meeting')
+      .find('[data-cy=calendar-agenda-meta]')
+      .should('contain', 'Personal · Pepper');
+
+    // a long location and a description of four lines take one line each
+    ['location', 'description'].forEach(part => {
+      cy.contains('[data-cy=calendar-agenda-event]', 'Board meeting')
+        .find(`[data-cy=calendar-agenda-${part}]`)
+        .then($element => {
+          const element = $element[0];
+          const lineHeight = parseFloat(element.ownerDocument.defaultView.getComputedStyle(element).lineHeight);
+          expect(element.getBoundingClientRect().height).to.be.below(lineHeight * 1.5);
+        });
+    });
   });
 });
