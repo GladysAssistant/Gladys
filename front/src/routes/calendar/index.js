@@ -20,7 +20,6 @@ import {
   getCalendarColor,
   getCalendarOwnerName,
   getLastDay,
-  hasSeveralOwners,
   isCurrentEvent,
   isMultiDayEvent,
   isPastEvent
@@ -185,19 +184,10 @@ class CalendarPage extends Component {
   getCalendar = calendarId => (this.props.calendars || []).find(calendar => calendar.id === calendarId);
 
   // " · Me" or " · <first name>", when several members share calendars
+  // no name on the user's own calendars, as in the event card: a first name
+  // says whose other calendars are
   renderOwner = calendar => {
-    if (!this.severalOwners) {
-      return null;
-    }
     const ownerName = getCalendarOwnerName(calendar, this.props.user, this.props.calendarUsers);
-    if (ownerName === null) {
-      return (
-        <span>
-          {' · '}
-          <Text id="calendar.legend.me" />
-        </span>
-      );
-    }
     return ownerName ? ` · ${ownerName}` : null;
   };
 
@@ -229,7 +219,7 @@ class CalendarPage extends Component {
           )}
         </span>
         {calendar && !inColumns && (
-          <span class={style.dayEventMeta}>
+          <span class={style.dayEventMeta} data-cy="calendar-day-event-calendar">
             {calendar.name}
             {this.renderOwner(calendar)}
           </span>
@@ -489,9 +479,7 @@ class CalendarPage extends Component {
       eventCounts[event.calendarId] = (eventCounts[event.calendarId] || 0) + 1;
     });
     const detailsEvent = details && allEvents.find(event => String(event.id) === details.eventId);
-    // read by renderDayEvent and renderOwner, which react-big-calendar renders
-    // with this render
-    this.severalOwners = hasSeveralOwners(calendars, props.user);
+    // read by renderDayEvent, which react-big-calendar renders with this render
     this.dayResources = this.getDayResources(calendars, events);
     const detailsCalendar = detailsEvent && calendars.find(calendar => calendar.id === detailsEvent.calendarId);
     return (

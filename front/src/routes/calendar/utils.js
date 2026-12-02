@@ -53,15 +53,6 @@ export const getLastDay = event => {
   return (end.isBefore(start) ? start : end).startOf('day');
 };
 
-/**
- * Whether the calendars belong to several members: only then do the views
- * name whose each calendar is (the legend groups them, the events and the
- * columns of the day view say the owner). In a one-person household "Me" on
- * every event says nothing.
- */
-export const hasSeveralOwners = (calendars, user) =>
-  new Set(calendars.map(calendar => (user && calendar.user_id === user.id ? 'me' : calendar.user_id))).size > 1;
-
 export const isMultiDayEvent = event => getLastDay(event).isAfter(dayjs(event.start).startOf('day'));
 
 // full-day events are never "in progress": the day itself says it

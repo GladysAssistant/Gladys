@@ -255,18 +255,22 @@ describe('Calendar - legend and event card', () => {
   it('says in the day view where each event comes from, or gives each calendar a column', () => {
     cy.contains('.rbc-toolbar button', Cypress.env('i18n').calendar.day).click();
     cy.contains('.rbc-event', 'Dentist')
-      .should('contain', 'Family')
-      .and('contain', 'Main street')
-      .i18n('calendar.legend.me')
+      .should('contain', 'Main street')
       .i18n('calendar.dayView.inProgress');
-    cy.contains('.rbc-event', 'Board meeting').should('contain', 'Pepper');
+    // no name on the user's own calendar, the first name on another member's
+    cy.contains('.rbc-event', 'Dentist')
+      .find('[data-cy=calendar-day-event-calendar]')
+      .should('have.text', 'Family');
+    cy.contains('.rbc-event', 'Board meeting')
+      .find('[data-cy=calendar-day-event-calendar]')
+      .should('have.text', 'Personal · Pepper');
     cy.get('.rbc-row-resource').should('not.exist');
 
     cy.get('[data-cy=calendar-legend-day-columns]').click();
     cy.get('.rbc-row-resource')
       .should('have.length', 2)
       .and('contain', 'Family')
-      .and('contain', 'Personal');
+      .and('contain', 'Personal · Pepper');
     // the column says the calendar: the event no longer repeats it
     cy.contains('.rbc-event', 'Dentist').should('not.contain', 'Family');
 
