@@ -9,6 +9,21 @@ import style from './style.css';
 dayjs.extend(relativeTime);
 
 const VIEWPORT_MARGIN = 8;
+const EVENT_GAP = 8;
+// below this width the card takes most of the screen: it is centered
+const PHONE_WIDTH = 576;
+
+const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+
+// The part of the page on screen: the visual viewport when the browser knows
+// it (zoom, toolbars of a phone), in the coordinates of the fixed card
+const getVisibleArea = () => {
+  const viewport = window.visualViewport;
+  if (viewport) {
+    return { left: viewport.offsetLeft, top: viewport.offsetTop, width: viewport.width, height: viewport.height };
+  }
+  return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+};
 
 const When = ({ event }) => {
   const start = dayjs(event.start);
@@ -47,7 +62,9 @@ const When = ({ event }) => {
 /**
  * The card of an event, shown while the pointer is on it (or on a tap): when,
  * from which calendar and whose, where, what, and whether it is happening.
- * It follows the pointer and stays inside the window.
+ * It follows the mouse; on a phone, or for the keyboard focus, it goes under
+ * the visible part of the event, else above it, else in the middle of the
+ * screen. It always stays on screen, and is centered on a phone.
  */
 class EventDetails extends Component {
   place = () => {
@@ -55,16 +72,31 @@ class EventDetails extends Component {
     if (!card) {
       return;
     }
-    const { x, y } = this.props.position;
+    const { pointer, anchor } = this.props.position;
+    const area = getVisibleArea();
+    const areaBottom = area.top + area.height;
     const width = card.offsetWidth;
     const height = card.offsetHeight;
-    const left = Math.min(Math.max(VIEWPORT_MARGIN, x + 12), window.innerWidth - width - VIEWPORT_MARGIN);
-    let top = y + 18;
-    if (top + height > window.innerHeight - VIEWPORT_MARGIN) {
-      top = Math.max(VIEWPORT_MARGIN, y - height - 12);
+    const minTop = area.top + VIEWPORT_MARGIN;
+    const maxTop = areaBottom - height - VIEWPORT_MARGIN;
+    const phone = area.width < PHONE_WIDTH;
+    const followPointer = pointer && !phone;
+
+    const left = phone ? area.left + (area.width - width) / 2 : (followPointer ? pointer.x : anchor.left) + 12;
+    // the event may run under the bottom (or the top) of the screen: only its
+    // part on screen counts
+    const below = followPointer ? pointer.y + 18 : clamp(anchor.bottom, area.top, areaBottom) + EVENT_GAP;
+    const above = (followPointer ? pointer.y - 12 : clamp(anchor.top, area.top, areaBottom) - EVENT_GAP) - height;
+    let top;
+    if (below <= maxTop) {
+      top = below;
+    } else if (above >= minTop) {
+      top = above;
+    } else {
+      top = area.top + (area.height - height) / 2;
     }
-    card.style.left = `${left}px`;
-    card.style.top = `${top}px`;
+    card.style.left = `${clamp(left, area.left + VIEWPORT_MARGIN, area.left + area.width - width - VIEWPORT_MARGIN)}px`;
+    card.style.top = `${clamp(top, minTop, maxTop)}px`;
   };
 
   componentDidMount() {

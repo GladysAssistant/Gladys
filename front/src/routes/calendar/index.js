@@ -60,6 +60,33 @@ const WeekHeader = ({ date, localizer }) => (
   </span>
 );
 
+/**
+ * The part of an event the user sees: its box cut by the containers that
+ * clip it (the hours of the week and day views scroll, so do the columns of
+ * the calendars on a phone). The card is placed next to that part, never next
+ * to a part hidden below the screen.
+ */
+const getVisibleRect = element => {
+  const rect = element.getBoundingClientRect();
+  const visible = { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right };
+  for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+    const { overflowX, overflowY } = window.getComputedStyle(parent);
+    if (overflowX === 'visible' && overflowY === 'visible') {
+      continue;
+    }
+    const box = parent.getBoundingClientRect();
+    if (overflowY !== 'visible') {
+      visible.top = Math.max(visible.top, box.top);
+      visible.bottom = Math.min(visible.bottom, box.bottom);
+    }
+    if (overflowX !== 'visible') {
+      visible.left = Math.max(visible.left, box.left);
+      visible.right = Math.min(visible.right, box.right);
+    }
+  }
+  return visible;
+};
+
 const readHiddenCalendars = () => {
   try {
     const hiddenCalendars = JSON.parse(localStorage.getItem(HIDDEN_CALENDARS_KEY));
@@ -141,24 +168,27 @@ class CalendarPage extends Component {
       return;
     }
     this.hoveredEvent = eventElement;
-    this.showDetails(eventElement, e.clientX, e.clientY);
+    this.showDetails(eventElement, { x: e.clientX, y: e.clientY });
   };
 
-  // ...or of the event the keyboard focus is on, under it
+  // ...or of the event the keyboard focus is on, next to it
   onCalendarFocusIn = e => {
     const eventElement = e.target && e.target.closest ? e.target.closest(EVENT_SELECTOR) : null;
     if (!eventElement) {
       return;
     }
-    const rect = eventElement.getBoundingClientRect();
-    this.hoveredEvent = eventElement;
-    this.showDetails(eventElement, rect.left, rect.bottom);
+    // a click or a tap also focuses the event it just showed: the card stays
+    // where it is
+    if (eventElement !== this.hoveredEvent || !this.state.details) {
+      this.hoveredEvent = eventElement;
+      this.showDetails(eventElement, null);
+    }
     // a screen reader reads the card with the focused event
     e.target.setAttribute('aria-describedby', EVENT_DETAILS_ID);
     this.describedElement = e.target;
   };
 
-  showDetails = (eventElement, x, y) => {
+  showDetails = (eventElement, pointer) => {
     const marker =
       eventElement &&
       (eventElement.matches('[data-event-id]') ? eventElement : eventElement.querySelector('[data-event-id]'));
@@ -167,7 +197,7 @@ class CalendarPage extends Component {
       this.hideDetails();
       return;
     }
-    this.setState({ details: { eventId, x, y } });
+    this.setState({ details: { eventId, pointer, anchor: getVisibleRect(eventElement) } });
   };
 
   hideDetails = () => {

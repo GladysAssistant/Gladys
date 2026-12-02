@@ -19,6 +19,13 @@ describe('Calendar - legend and event card', () => {
     cy.then(() => {
       const me = JSON.parse(window.localStorage.getItem('user'));
       const now = Date.now();
+      // in progress, around now but within today: near midnight an event
+      // running into the next day would show in the all-day row
+      const today = new Date(now);
+      const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+      const endOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime() - 1000;
+      const start = new Date(Math.max(now - HALF_AN_HOUR, startOfToday)).toISOString();
+      const end = new Date(Math.min(now + HALF_AN_HOUR, endOfToday)).toISOString();
       cy.intercept('GET', '**/api/v1/calendar', [
         {
           id: FAMILY_ID,
@@ -45,8 +52,8 @@ describe('Calendar - legend and event card', () => {
           id: 'a1b2c3d4-0000-4000-8000-000000000021',
           name: 'Dentist',
           calendar_id: FAMILY_ID,
-          start: new Date(now - HALF_AN_HOUR).toISOString(),
-          end: new Date(now + HALF_AN_HOUR).toISOString(),
+          start,
+          end,
           full_day: false,
           location: 'Main street'
         },
@@ -54,8 +61,8 @@ describe('Calendar - legend and event card', () => {
           id: 'a1b2c3d4-0000-4000-8000-000000000022',
           name: 'Board meeting',
           calendar_id: PEPPER_CALENDAR_ID,
-          start: new Date(now - HALF_AN_HOUR).toISOString(),
-          end: new Date(now + HALF_AN_HOUR).toISOString(),
+          start,
+          end,
           full_day: false
         }
       ]).as('getEvents');
@@ -132,5 +139,56 @@ describe('Calendar - legend and event card', () => {
     cy.contains('.rbc-toolbar button', Cypress.env('i18n').calendar.agenda).click();
     cy.contains('.rbc-agenda-event-cell', 'Dentist').trigger('mouseover');
     cy.get('[data-cy=calendar-event-details]').should('contain', 'Main street');
+  });
+
+  it('keeps the card on a phone screen, centered, for an event running under the bottom', () => {
+    // a long event of today, whatever the time of the run
+    const today = new Date();
+    const at = hour => new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour).toISOString();
+    cy.intercept('GET', '**/api/v1/calendar/event*', [
+      {
+        id: 'a1b2c3d4-0000-4000-8000-000000000023',
+        name: 'Workshop',
+        calendar_id: FAMILY_ID,
+        start: at(9),
+        end: at(15),
+        full_day: false
+      }
+    ]).as('getLongEvent');
+    cy.viewport(375, 560);
+    cy.visit('/dashboard/calendar', {
+      onBeforeLoad: win => win.localStorage.setItem('calendar_last_view', 'week')
+    });
+    cy.wait('@getLongEvent');
+    // the hours scroll until the event shows only its top above the bottom
+    // of the screen (or of the hours)
+    cy.contains('.rbc-time-content .rbc-event', 'Workshop').then($event => {
+      const event = $event[0];
+      const content = event.closest('.rbc-time-content');
+      const bottom = Math.min(content.getBoundingClientRect().bottom, event.ownerDocument.defaultView.innerHeight);
+      const scroll = Math.round(event.getBoundingClientRect().top - (bottom - 20));
+      // a scroll closes the card: the tap comes once this one is over
+      return new Cypress.Promise(resolve => {
+        if (scroll === 0) {
+          resolve();
+          return;
+        }
+        content.addEventListener('scroll', () => resolve(), { once: true });
+        content.scrollTop += scroll;
+      });
+    });
+    // a tap: the pointer, then the focus, which does not scroll
+    cy.contains('.rbc-event', 'Workshop').trigger('mouseover', 'top', { scrollBehavior: false, force: true });
+    cy.contains('.rbc-event', 'Workshop').then($event => $event[0].focus({ preventScroll: true }));
+    cy.get('[data-cy=calendar-event-details]')
+      .should('contain', 'Workshop')
+      .then($card => {
+        const card = $card[0].getBoundingClientRect();
+        cy.window().then(win => {
+          expect(card.top).to.be.at.least(0);
+          expect(card.bottom).to.be.at.most(win.innerHeight);
+          expect(Math.abs(card.left - (win.innerWidth - card.right))).to.be.below(2);
+        });
+      });
   });
 });
