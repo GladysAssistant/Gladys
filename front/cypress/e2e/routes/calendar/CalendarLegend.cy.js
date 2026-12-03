@@ -27,7 +27,6 @@ describe('Calendar - legend and event card', () => {
     cy.clearLocalStorage('calendar_hidden_calendars');
     cy.clearLocalStorage('calendar_last_view');
     cy.clearLocalStorage('calendar_legend_collapsed');
-    cy.clearLocalStorage('calendar_day_columns');
     cy.then(() => {
       const me = JSON.parse(window.localStorage.getItem('user'));
       const now = Date.now();
@@ -252,7 +251,7 @@ describe('Calendar - legend and event card', () => {
     cy.get('[data-cy=calendar-event-details]').should('contain', 'Main street');
   });
 
-  it('says in the day view where each event takes place and whose it is, or gives each calendar a column', () => {
+  it('says in the day view where each event takes place and whose it is', () => {
     cy.contains('.rbc-toolbar button', Cypress.env('i18n').calendar.day).click();
     cy.contains('.rbc-event', 'Dentist')
       .should('contain', 'Main street')
@@ -267,23 +266,7 @@ describe('Calendar - legend and event card', () => {
     cy.contains('.rbc-event', 'Board meeting')
       .find('[data-cy=calendar-day-event-owner]')
       .should('contain', 'Pepper');
-    cy.get('.rbc-row-resource').should('not.exist');
-
-    cy.get('[data-cy=calendar-legend-day-columns]').click();
-    cy.get('.rbc-row-resource')
-      .should('have.length', 2)
-      .and('contain', 'Family')
-      .and('contain', 'Personal · Pepper');
-    // the column says whose calendar it is: the event no longer repeats it
-    cy.contains('.rbc-event', 'Board meeting')
-      .find('[data-cy=calendar-day-event-owner]')
-      .should('not.exist');
-
-    // remembered, and only offered in the day view
-    cy.reload();
-    cy.get('.rbc-row-resource').should('have.length', 2);
-    cy.contains('.rbc-toolbar button', Cypress.env('i18n').calendar.week).click();
-    cy.get('[data-cy=calendar-legend-day-columns]').should('not.exist');
+    // no column per calendar: the legend beside the view names the colors
     cy.get('.rbc-row-resource').should('not.exist');
   });
 

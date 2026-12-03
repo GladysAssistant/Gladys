@@ -146,8 +146,7 @@
       "hiddenCount": {
         "one": "1 Kalender ausgeblendet",
         "other": "{{count}} Kalender ausgeblendet"
-      },
-      "dayColumns": "Eine Spalte pro Kalender"
+      }
     },
     "eventDetails": {
       "dayCount": {

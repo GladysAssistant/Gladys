@@ -16,14 +16,7 @@ import NoCalendarConnected from './NoCalendarConnected';
 import CalendarLegend from './CalendarLegend';
 import EventDetails from './EventDetails';
 import { CalendarEvent, MonthEvent, focusable } from './CalendarEvent';
-import {
-  getCalendarColor,
-  getCalendarOwnerName,
-  getLastDay,
-  isCurrentEvent,
-  isMultiDayEvent,
-  isPastEvent
-} from './utils';
+import { getCalendarOwnerName, isCurrentEvent, isMultiDayEvent, isPastEvent } from './utils';
 
 const localizer = dayjsLocalizer(dayjs);
 
@@ -43,8 +36,6 @@ localizer.getTotalMin = (start, end) => getTotalMin(start, end) + localizer.getD
 // the calendars the user hid from the legend, remembered in this browser like
 // the last view
 const HIDDEN_CALENDARS_KEY = 'calendar_hidden_calendars';
-// the day view in one column per calendar, remembered the same way
-const DAY_COLUMNS_KEY = 'calendar_day_columns';
 const TIME_GRID_VIEWS = ['week', 'work_week', 'day'];
 const MINUTE = 60 * 1000;
 // what shows an event in the views: the pills of the grids and the cells of
@@ -123,9 +114,6 @@ class CalendarPage extends Component {
       // past events fade and the current one is ringed: re-rendered every minute
       now: new Date(),
       view: localStorage.getItem('calendar_last_view') || 'week',
-      // the date the views show, for the columns of the day view
-      date: new Date(),
-      dayColumns: localStorage.getItem(DAY_COLUMNS_KEY) === 'true',
       details: null
     };
     // stable references: react-big-calendar remounts what changes identity
@@ -134,7 +122,6 @@ class CalendarPage extends Component {
       month: { event: MonthEvent },
       week: { header: WeekHeader },
       day: { event: this.renderDayEvent },
-      resourceHeader: this.renderResourceHeader,
       timeGutterWrapper: this.renderTimeGutter
     };
   }
@@ -168,37 +155,17 @@ class CalendarPage extends Component {
     this.setHiddenCalendars([]);
   };
 
-  setDayColumns = dayColumns => {
-    this.setState({ dayColumns });
-    try {
-      localStorage.setItem(DAY_COLUMNS_KEY, String(dayColumns));
-    } catch (e) {
-      // private browsing: the choice lasts until the page is left
-    }
-  };
-
-  onNavigate = date => {
-    this.setState({ date });
-  };
-
   getCalendar = calendarId => (this.props.calendars || []).find(calendar => calendar.id === calendarId);
-
-  // no name on the user's own calendars, as in the event card: a first name
-  // says whose other calendars are
-  renderOwner = calendar => {
-    const ownerName = getCalendarOwnerName(calendar, this.props.user, this.props.calendarUsers);
-    return ownerName ? ` · ${ownerName}` : null;
-  };
 
   /**
    * An event of the day view: its title, that it is in progress, where it
-   * takes place, and whose it is when it is another member's (unless the
-   * columns already say it). Its color says its calendar, which the legend
-   * names. In the all-day row it stays on one line.
+   * takes place, and whose it is when it is another member's (no name on the
+   * user's own, as in the event card). Its color says its calendar, which the
+   * legend names. In the all-day row it stays on one line.
    */
   renderDayEvent = ({ event, title, continuesPrior }) => {
     const calendar = this.getCalendar(event.calendarId);
-    const ownerName = !this.dayResources && getCalendarOwnerName(calendar, this.props.user, this.props.calendarUsers);
+    const ownerName = getCalendarOwnerName(calendar, this.props.user, this.props.calendarUsers);
     if (event.allDay || isMultiDayEvent(event)) {
       return (
         <span data-event-id={event.id} tabIndex={focusable(continuesPrior)}>
@@ -230,42 +197,6 @@ class CalendarPage extends Component {
         )}
       </span>
     );
-  };
-
-  // the head of a column of the day view: the calendar, with its color and owner
-  renderResourceHeader = ({ label, resource }) => (
-    <span class={style.resourceHeader}>
-      <span class={style.resourceDot} style={{ '--calendar-color': getCalendarColor(resource) }} aria-hidden="true" />
-      <span>
-        {label}
-        <span class={style.resourceOwner}>{this.renderOwner(resource)}</span>
-      </span>
-    </span>
-  );
-
-  /**
-   * The columns of the day view: the visible calendars with something that
-   * day. Under two, a column per calendar says nothing more than one column.
-   */
-  getDayResources = (calendars, events) => {
-    const { view, dayColumns, date } = this.state;
-    if (view !== 'day' || !dayColumns) {
-      return undefined;
-    }
-    const dayStart = dayjs(date)
-      .startOf('day')
-      .toDate();
-    const dayEnd = dayjs(dayStart)
-      .add(1, 'day')
-      .toDate();
-    // the events that cover that day, a point-in-time one included
-    const dayEvents = events.filter(event => event.start < dayEnd && !getLastDay(event).isBefore(dayStart));
-    // an event of a calendar absent from the list would have no column
-    if (dayEvents.some(event => !calendars.some(calendar => calendar.id === event.calendarId))) {
-      return undefined;
-    }
-    const resources = calendars.filter(calendar => dayEvents.some(event => event.calendarId === calendar.id));
-    return resources.length > 1 ? resources : undefined;
   };
 
   /**
@@ -478,8 +409,6 @@ class CalendarPage extends Component {
       eventCounts[event.calendarId] = (eventCounts[event.calendarId] || 0) + 1;
     });
     const detailsEvent = details && allEvents.find(event => String(event.id) === details.eventId);
-    // read by renderDayEvent, which react-big-calendar renders with this render
-    this.dayResources = this.getDayResources(calendars, events);
     const detailsCalendar = detailsEvent && calendars.find(calendar => calendar.id === detailsEvent.calendarId);
     return (
       <div class="page">
@@ -509,8 +438,6 @@ class CalendarPage extends Component {
                             onToggle={this.toggleCalendar}
                             onIsolate={this.isolateCalendar}
                             onShowAll={this.showAllCalendars}
-                            dayColumns={this.state.view === 'day' ? this.state.dayColumns : null}
-                            onDayColumnsChange={this.setDayColumns}
                           />
                         )}
                         <div
@@ -528,11 +455,6 @@ class CalendarPage extends Component {
                             onRangeChange={this.onRangeChange}
                             defaultView={localStorage.getItem('calendar_last_view') || 'week'}
                             onView={this.onViewChange}
-                            onNavigate={this.onNavigate}
-                            resources={this.dayResources}
-                            resourceAccessor="calendarId"
-                            resourceIdAccessor="id"
-                            resourceTitleAccessor="name"
                             culture={props.user.language}
                             messages={this.props.intl.dictionary.calendar}
                             scrollToTime={dayjs()

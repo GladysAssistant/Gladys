@@ -146,8 +146,7 @@
       "hiddenCount": {
         "one": "1 calendar hidden",
         "other": "{{count}} calendars hidden"
-      },
-      "dayColumns": "One column per calendar"
+      }
     },
     "eventDetails": {
       "dayCount": {

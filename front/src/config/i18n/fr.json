@@ -146,8 +146,7 @@
       "hiddenCount": {
         "one": "1 calendrier masqué",
         "other": "{{count}} calendriers masqués"
-      },
-      "dayColumns": "Une colonne par calendrier"
+      }
     },
     "eventDetails": {
       "dayCount": {
