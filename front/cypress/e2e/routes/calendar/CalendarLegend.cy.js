@@ -325,9 +325,20 @@ describe('Calendar - legend and event card', () => {
       .then($card => {
         const card = $card[0].getBoundingClientRect();
         cy.window().then(win => {
-          expect(card.top).to.be.at.least(0);
-          expect(card.bottom).to.be.at.most(win.innerHeight);
-          expect(Math.abs(card.left - (win.innerWidth - card.right))).to.be.below(2);
+          // the area the card is placed in, the visual viewport: without the
+          // scrollbar of the page, which takes 15px on Linux (none on macOS
+          // or a phone)
+          const area = win.visualViewport || {
+            offsetLeft: 0,
+            offsetTop: 0,
+            width: win.innerWidth,
+            height: win.innerHeight
+          };
+          const left = card.left - area.offsetLeft;
+          const right = area.offsetLeft + area.width - card.right;
+          expect(card.top).to.be.at.least(area.offsetTop);
+          expect(card.bottom).to.be.at.most(area.offsetTop + area.height);
+          expect(Math.abs(left - right)).to.be.below(2);
         });
       });
   });
