@@ -183,7 +183,6 @@ class CalendarPage extends Component {
 
   getCalendar = calendarId => (this.props.calendars || []).find(calendar => calendar.id === calendarId);
 
-  // " · Me" or " · <first name>", when several members share calendars
   // no name on the user's own calendars, as in the event card: a first name
   // says whose other calendars are
   renderOwner = calendar => {
@@ -192,18 +191,19 @@ class CalendarPage extends Component {
   };
 
   /**
-   * An event of the day view says where it comes from: its calendar and
-   * whose it is (unless the columns already say it), where it takes place,
-   * and that it is in progress. In the all-day row it stays on one line.
+   * An event of the day view: its title, that it is in progress, where it
+   * takes place, and whose it is when it is another member's (unless the
+   * columns already say it). Its color says its calendar, which the legend
+   * names. In the all-day row it stays on one line.
    */
   renderDayEvent = ({ event, title, continuesPrior }) => {
     const calendar = this.getCalendar(event.calendarId);
-    const inColumns = Boolean(this.dayResources);
+    const ownerName = !this.dayResources && getCalendarOwnerName(calendar, this.props.user, this.props.calendarUsers);
     if (event.allDay || isMultiDayEvent(event)) {
       return (
         <span data-event-id={event.id} tabIndex={focusable(continuesPrior)}>
           {title}
-          {calendar && !inColumns && <span class={style.dayEventInline}> · {calendar.name}</span>}
+          {ownerName && <span class={style.dayEventInline}> · {ownerName}</span>}
         </span>
       );
     }
@@ -218,10 +218,9 @@ class CalendarPage extends Component {
             </span>
           )}
         </span>
-        {calendar && !inColumns && (
-          <span class={style.dayEventMeta} data-cy="calendar-day-event-calendar">
-            {calendar.name}
-            {this.renderOwner(calendar)}
+        {ownerName && (
+          <span class={style.dayEventMeta} data-cy="calendar-day-event-owner">
+            <i class="fe fe-user" aria-hidden="true" /> {ownerName}
           </span>
         )}
         {event.location && (

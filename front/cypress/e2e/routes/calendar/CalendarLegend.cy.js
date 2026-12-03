@@ -252,18 +252,21 @@ describe('Calendar - legend and event card', () => {
     cy.get('[data-cy=calendar-event-details]').should('contain', 'Main street');
   });
 
-  it('says in the day view where each event comes from, or gives each calendar a column', () => {
+  it('says in the day view where each event takes place and whose it is, or gives each calendar a column', () => {
     cy.contains('.rbc-toolbar button', Cypress.env('i18n').calendar.day).click();
     cy.contains('.rbc-event', 'Dentist')
       .should('contain', 'Main street')
       .i18n('calendar.dayView.inProgress');
-    // no name on the user's own calendar, the first name on another member's
+    // the color says the calendar: no name of it, nor of the user on their
+    // own; the first name of another member on theirs
+    cy.contains('.rbc-event', 'Dentist').should('not.contain', 'Family');
     cy.contains('.rbc-event', 'Dentist')
-      .find('[data-cy=calendar-day-event-calendar]')
-      .should('have.text', 'Family');
+      .find('[data-cy=calendar-day-event-owner]')
+      .should('not.exist');
+    cy.contains('.rbc-event', 'Board meeting').should('not.contain', 'Personal');
     cy.contains('.rbc-event', 'Board meeting')
-      .find('[data-cy=calendar-day-event-calendar]')
-      .should('have.text', 'Personal · Pepper');
+      .find('[data-cy=calendar-day-event-owner]')
+      .should('contain', 'Pepper');
     cy.get('.rbc-row-resource').should('not.exist');
 
     cy.get('[data-cy=calendar-legend-day-columns]').click();
@@ -271,8 +274,10 @@ describe('Calendar - legend and event card', () => {
       .should('have.length', 2)
       .and('contain', 'Family')
       .and('contain', 'Personal · Pepper');
-    // the column says the calendar: the event no longer repeats it
-    cy.contains('.rbc-event', 'Dentist').should('not.contain', 'Family');
+    // the column says whose calendar it is: the event no longer repeats it
+    cy.contains('.rbc-event', 'Board meeting')
+      .find('[data-cy=calendar-day-event-owner]')
+      .should('not.exist');
 
     // remembered, and only offered in the day view
     cy.reload();
