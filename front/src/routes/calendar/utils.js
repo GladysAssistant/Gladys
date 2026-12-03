@@ -6,10 +6,14 @@ export const DEFAULT_CALENDAR_COLOR = '#3d6df0';
 
 export const getCalendarColor = calendar => (calendar && calendar.color) || DEFAULT_CALENDAR_COLOR;
 
+// the name of a protocol, not of a service: "CalDAV" tells most people nothing
+const PROTOCOL_NAME = /^\s*(caldav|webcal)\s*$/i;
+
 /**
  * The name of the external integration that publishes a calendar (at most 30
  * characters, the catalog title), as the legend writes it under the calendar;
- * null for a CalDAV or webcal calendar: "CalDAV" tells most people nothing.
+ * null for a CalDAV or webcal calendar, and for an integration that is named
+ * after one of these protocols: "CalDAV" tells most people nothing.
  */
 export const getCalendarIntegrationName = (calendar, integrations) => {
   if (!calendar) {
@@ -19,7 +23,8 @@ export const getCalendarIntegrationName = (calendar, integrations) => {
   if (!integration || calendar.type === CALENDAR_TYPES.CALDAV || calendar.type === CALENDAR_TYPES.WEBCAL) {
     return null;
   }
-  return (integration.manifest && integration.manifest.name) || integration.name || null;
+  const name = (integration.manifest && integration.manifest.name) || integration.name || null;
+  return name && PROTOCOL_NAME.test(name) ? null : name;
 };
 
 /**

@@ -6,6 +6,8 @@ const PEPPER_CALENDAR_ID = 'a1b2c3d4-0000-4000-8000-000000000012';
 const PEPPER_USER_ID = 'a1b2c3d4-0000-4000-8000-000000000099';
 const BINS_ID = 'a1b2c3d4-0000-4000-8000-000000000013';
 const WASTE_INTEGRATION_ID = 'a1b2c3d4-0000-4000-8000-000000000031';
+const HOLIDAYS_ID = 'a1b2c3d4-0000-4000-8000-000000000014';
+const CALDAV_INTEGRATION_ID = 'a1b2c3d4-0000-4000-8000-000000000032';
 const LEGEND = '[data-cy=calendar-legend]';
 const HALF_AN_HOUR = 30 * 60 * 1000;
 
@@ -63,6 +65,16 @@ describe('Calendar - legend and event card', () => {
           shared: false,
           type: 'EXTERNAL',
           service_id: WASTE_INTEGRATION_ID
+        },
+        {
+          id: HOLIDAYS_ID,
+          name: 'Holidays',
+          selector: 'holidays',
+          color: '#64a6e0',
+          user_id: me.id,
+          shared: false,
+          type: 'EXTERNAL',
+          service_id: CALDAV_INTEGRATION_ID
         }
       ]).as('getCalendars');
       // both around now, so the week view shows them whatever the day
@@ -90,7 +102,13 @@ describe('Calendar - legend and event card', () => {
         { id: PEPPER_USER_ID, firstname: 'Pepper', selector: 'pepper' }
       ]).as('getUsers');
       cy.intercept('GET', '**/api/v1/external_integration', [
-        { id: WASTE_INTEGRATION_ID, name: 'waste-collection', manifest: { name: 'Waste Collection', type: 'calendar' } }
+        {
+          id: WASTE_INTEGRATION_ID,
+          name: 'waste-collection',
+          manifest: { name: 'Waste Collection', type: 'calendar' }
+        },
+        // an integration named after the protocol: no more telling than "CalDAV"
+        { id: CALDAV_INTEGRATION_ID, name: 'caldav', manifest: { name: 'CalDAV', type: 'calendar' } }
       ]);
     });
     cy.visit('/dashboard/calendar');
@@ -106,8 +124,10 @@ describe('Calendar - legend and event card', () => {
       .i18n('calendar.legend.me')
       .should('contain', 'Pepper');
     cy.contains('.rbc-event', 'Board meeting').should('exist');
-    // where a calendar comes from: the external integration only, not "CalDAV"
+    // where a calendar comes from: the external integration only, not
+    // "CalDAV", even as the name of an integration
     legendCalendar('Bins').should('contain', 'Waste Collection');
+    legendCalendar('Holidays').should('exist');
     cy.get(LEGEND).should('not.contain', 'CalDAV');
     // the user's own calendar shared with the household: an icon
     legendCalendar('Family')
@@ -143,12 +163,12 @@ describe('Calendar - legend and event card', () => {
       .dblclick();
     cy.get('[data-cy=calendar-legend-hidden-count]').should(
       'have.text',
-      Cypress.env('i18n').calendar.legend.hiddenCount.other.replace('{{count}}', 2)
+      Cypress.env('i18n').calendar.legend.hiddenCount.other.replace('{{count}}', 3)
     );
     cy.tick(300);
     cy.get('[data-cy=calendar-legend-hidden-count]').should(
       'have.text',
-      Cypress.env('i18n').calendar.legend.hiddenCount.other.replace('{{count}}', 2)
+      Cypress.env('i18n').calendar.legend.hiddenCount.other.replace('{{count}}', 3)
     );
     cy.clock().then(clock => clock.restore());
     cy.contains('.rbc-event', 'Board meeting').should('not.exist');
