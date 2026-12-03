@@ -24,6 +24,7 @@ describe('Calendar - legend and event card', () => {
     // start from none, in the default view
     cy.clearLocalStorage('calendar_hidden_calendars');
     cy.clearLocalStorage('calendar_last_view');
+    cy.clearLocalStorage('calendar_legend_collapsed');
     cy.then(() => {
       const me = JSON.parse(window.localStorage.getItem('user'));
       const now = Date.now();
@@ -134,9 +135,22 @@ describe('Calendar - legend and event card', () => {
   });
 
   it('keeps one calendar alone on a double-click or a long press, then shows all of them again', () => {
+    // one action for the double-click: its first click hides nothing on the
+    // way (the page's timers only: its clock keeps the time of the events)
+    cy.clock(Date.now(), ['setTimeout', 'clearTimeout']);
     legendCalendar('Family')
       .find('[data-cy=calendar-legend-toggle]')
       .dblclick();
+    cy.get('[data-cy=calendar-legend-hidden-count]').should(
+      'have.text',
+      Cypress.env('i18n').calendar.legend.hiddenCount.other.replace('{{count}}', 2)
+    );
+    cy.tick(300);
+    cy.get('[data-cy=calendar-legend-hidden-count]').should(
+      'have.text',
+      Cypress.env('i18n').calendar.legend.hiddenCount.other.replace('{{count}}', 2)
+    );
+    cy.clock().then(clock => clock.restore());
     cy.contains('.rbc-event', 'Board meeting').should('not.exist');
     cy.contains('.rbc-event', 'Dentist').should('exist');
     legendCalendar('Family')
@@ -171,6 +185,27 @@ describe('Calendar - legend and event card', () => {
       .should('have.text', Cypress.env('i18n').calendar.legend.showAll)
       .click({ force: true });
     cy.contains('.rbc-event', 'Dentist').should('exist');
+  });
+
+  it('folds the legend down to its colors, which still hide a calendar, and remembers it', () => {
+    cy.get('[data-cy=calendar-legend-collapse]')
+      .should('have.attr', 'aria-expanded', 'true')
+      .click();
+    cy.get('[data-cy=calendar-legend-collapse]').should('have.attr', 'aria-expanded', 'false');
+    cy.get(LEGEND)
+      .contains('span', 'Personal')
+      .should('not.be.visible');
+    cy.get(LEGEND)
+      .find('[data-cy=calendar-legend-toggle][title=Personal]')
+      .click();
+    cy.contains('.rbc-event', 'Board meeting').should('not.exist');
+
+    cy.reload();
+    cy.get('[data-cy=calendar-legend-collapse]').should('have.attr', 'aria-expanded', 'false');
+    cy.get('[data-cy=calendar-legend-collapse]').click();
+    cy.get(LEGEND)
+      .contains('span', 'Personal')
+      .should('be.visible');
   });
 
   it('shows the card of the event under the pointer', () => {
@@ -243,6 +278,8 @@ describe('Calendar - legend and event card', () => {
       onBeforeLoad: win => win.localStorage.setItem('calendar_last_view', 'week')
     });
     cy.wait('@getLongEvent');
+    // the row of chips says its gestures too, under it
+    cy.get('[data-cy=calendar-legend-footer]').should('be.visible');
     // the hours scroll until the event shows only its top above the bottom
     // of the screen (or of the hours)
     cy.contains('.rbc-time-content .rbc-event', 'Workshop').then($event => {

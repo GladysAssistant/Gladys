@@ -320,6 +320,48 @@
 }
 
 .legend {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+/* the button that folds the legend down to its colors */
+.legendHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.legendTitle {
+  display: none;
+  color: var(--gl-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.legendCollapse {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--gl-muted);
+  cursor: pointer;
+}
+
+.legendCollapse:hover {
+  color: var(--gl-accent);
+}
+
+.legendList {
   display: flex;
   gap: 0.5rem;
   padding-bottom: 2px;
@@ -329,7 +371,7 @@
 
 /* the row scrolls by touch or trackpad: no scrollbar under the chips (older
    Chromium ignores scrollbar-width) */
-.legend::-webkit-scrollbar {
+.legendList::-webkit-scrollbar {
   display: none;
 }
 
@@ -339,8 +381,7 @@
 
 .legendOwner,
 .legendSource,
-.legendCount,
-.legendHint {
+.legendCount {
   display: none;
 }
 
@@ -484,19 +525,21 @@
 
 .legendToggle:focus,
 .legendOnly:focus,
-.legendShowAll:focus {
+.legendShowAll:focus,
+.legendCollapse:focus {
   outline: none;
 }
 
 .legendToggle:focus-visible,
 .legendOnly:focus-visible,
-.legendShowAll:focus-visible {
+.legendShowAll:focus-visible,
+.legendCollapse:focus-visible {
   outline: 2px solid var(--gl-accent);
   outline-offset: 2px;
 }
 
 .legendFooter {
-  flex: none;
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -504,6 +547,36 @@
   padding: 0 0.25rem;
   color: var(--gl-muted);
   font-size: 0.75rem;
+}
+
+/* the hint names the gestures of the pointer at hand */
+.legendHintTouch {
+  display: none;
+}
+
+@media (hover: none) {
+  .legendHintPointer {
+    display: none;
+  }
+
+  .legendHintTouch {
+    display: inline;
+  }
+}
+
+/* folded down: the colors only, which still hide and show the calendars;
+   the name is the button's title */
+.legendCollapsed .legendTitle,
+.legendCollapsed .legendOwner,
+.legendCollapsed .legendText,
+.legendCollapsed .legendCount,
+.legendCollapsed .legendFooter {
+  display: none;
+}
+
+.legendCollapsed .legendToggle {
+  justify-content: center;
+  padding: 0.3rem 0.65rem;
 }
 
 .legendShowAll {
@@ -526,12 +599,41 @@
   }
 
   .legend {
+    display: flex;
     flex: 0 0 12rem;
     flex-direction: column;
+    align-items: stretch;
     gap: 0.75rem;
+  }
+
+  /* in the band of the toolbar: the calendars start level with the grid */
+  .legendHead {
+    min-height: 2.65rem;
+    padding-left: 0.5rem;
+  }
+
+  .legendTitle {
+    display: block;
+  }
+
+  .legendList {
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-bottom: 0;
     overflow: visible;
-    /* level with the grid, under the toolbar */
-    padding-top: 3.4rem;
+  }
+
+  .legendCollapsed {
+    flex-basis: 2.75rem;
+  }
+
+  .legendCollapsed .legendHead {
+    justify-content: center;
+    padding-left: 0;
+  }
+
+  .legendCollapsed .legendToggle {
+    padding: 0.35rem 0;
   }
 
   .legendGroup {
@@ -542,24 +644,8 @@
     display: flex;
   }
 
-  .legendSource,
-  .legendHint {
+  .legendSource {
     display: block;
-  }
-
-  /* the hint names the gestures of the pointer at hand */
-  .legendHintTouch {
-    display: none;
-  }
-
-  @media (hover: none) {
-    .legendHintPointer {
-      display: none;
-    }
-
-    .legendHintTouch {
-      display: block;
-    }
   }
 
   .legendCount {

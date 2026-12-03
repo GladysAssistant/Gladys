@@ -139,6 +139,8 @@
       "only": "Solo",
       "onlyTitle": "Mostrar solo este calendario",
       "showAll": "Mostrar todos",
+      "collapse": "Contraer la leyenda",
+      "expand": "Mostrar la leyenda",
       "hint": "Haga clic en un calendario para ocultarlo, doble clic para mostrar solo ese.",
       "hintTouch": "Toque un calendario para ocultarlo, mantenga pulsado para mostrar solo ese.",
       "hiddenCount": {

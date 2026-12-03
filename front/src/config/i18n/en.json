@@ -139,6 +139,8 @@
       "only": "Only",
       "onlyTitle": "Show only this calendar",
       "showAll": "Show all",
+      "collapse": "Collapse the legend",
+      "expand": "Expand the legend",
       "hint": "Click a calendar to hide it, double-click to keep it alone.",
       "hintTouch": "Tap a calendar to hide it, long-press to keep it alone.",
       "hiddenCount": {

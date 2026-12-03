@@ -139,6 +139,8 @@
       "only": "Seul",
       "onlyTitle": "N'afficher que ce calendrier",
       "showAll": "Tout afficher",
+      "collapse": "Réduire la légende",
+      "expand": "Afficher la légende",
       "hint": "Cliquez sur un calendrier pour le masquer, double-cliquez pour ne garder que lui.",
       "hintTouch": "Touchez un calendrier pour le masquer, appui long pour ne garder que lui.",
       "hiddenCount": {

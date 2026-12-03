@@ -139,6 +139,8 @@
       "only": "Nur",
       "onlyTitle": "Nur diesen Kalender anzeigen",
       "showAll": "Alle anzeigen",
+      "collapse": "Legende einklappen",
+      "expand": "Legende ausklappen",
       "hint": "Klicken Sie auf einen Kalender, um ihn auszublenden, doppelklicken Sie, um nur ihn anzuzeigen.",
       "hintTouch": "Tippen Sie auf einen Kalender, um ihn auszublenden, lange drücken, um nur ihn anzuzeigen.",
       "hiddenCount": {
