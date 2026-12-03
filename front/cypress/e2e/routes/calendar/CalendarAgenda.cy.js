@@ -69,6 +69,11 @@ describe('Calendar - agenda view', () => {
       .its('request.url')
       .then(url => expect(new Date(new URL(url).searchParams.get('from')).getTime()).to.eq(midnightIn(0).getTime()));
     cy.get(AGENDA).i18n('calendar.today');
+    // the date once, in big: the month under the day, not the date again
+    cy.get('[data-cy=calendar-agenda-day-date]')
+      .first()
+      .should('not.be.empty')
+      .and('not.contain', String(new Date().getDate()));
     // its color says the calendar: not its name
     cy.contains('[data-cy=calendar-agenda-event]', 'Dentist')
       .should('not.contain', 'Family')

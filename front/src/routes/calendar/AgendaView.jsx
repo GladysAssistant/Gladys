@@ -180,6 +180,9 @@ const AgendaView = ({ date, events, length = DEFAULT_LENGTH, localizer, calendar
         const { day, starting, ongoing } = block;
         const isToday = day.isSame(today);
         const isTomorrow = day.isSame(today.add(1, 'day'));
+        // the big number is the date: under "today" and "tomorrow" the day of
+        // the week, under the others the month (and the year, past this one)
+        const month = day.format(day.year() === today.year() ? 'MMMM' : 'MMMM YYYY');
         return (
           <section class={cx(style.agendaDay, { [style.agendaDayToday]: isToday })} key={day.valueOf()}>
             <div class={style.agendaDayHeader}>
@@ -190,7 +193,7 @@ const AgendaView = ({ date, events, length = DEFAULT_LENGTH, localizer, calendar
                   {isTomorrow && <Text id="calendar.agendaView.tomorrow" />}
                   {!isToday && !isTomorrow && day.format('dddd')}
                 </b>
-                <span>{isToday || isTomorrow ? day.format('dddd D MMMM') : day.format('D MMMM')}</span>
+                <span data-cy="calendar-agenda-day-date">{isToday || isTomorrow ? day.format('dddd') : month}</span>
               </span>
             </div>
             <div class={style.agendaEvents}>
