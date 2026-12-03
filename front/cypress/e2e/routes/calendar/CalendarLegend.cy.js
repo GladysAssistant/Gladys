@@ -4,6 +4,8 @@
 const FAMILY_ID = 'a1b2c3d4-0000-4000-8000-000000000011';
 const PEPPER_CALENDAR_ID = 'a1b2c3d4-0000-4000-8000-000000000012';
 const PEPPER_USER_ID = 'a1b2c3d4-0000-4000-8000-000000000099';
+const BINS_ID = 'a1b2c3d4-0000-4000-8000-000000000013';
+const WASTE_INTEGRATION_ID = 'a1b2c3d4-0000-4000-8000-000000000031';
 const LEGEND = '[data-cy=calendar-legend]';
 const HALF_AN_HOUR = 30 * 60 * 1000;
 
@@ -50,6 +52,16 @@ describe('Calendar - legend and event card', () => {
           user_id: PEPPER_USER_ID,
           shared: true,
           type: 'CALDAV'
+        },
+        {
+          id: BINS_ID,
+          name: 'Bins',
+          selector: 'bins',
+          color: '#2f9e44',
+          user_id: me.id,
+          shared: false,
+          type: 'EXTERNAL',
+          service_id: WASTE_INTEGRATION_ID
         }
       ]).as('getCalendars');
       // both around now, so the week view shows them whatever the day
@@ -76,7 +88,9 @@ describe('Calendar - legend and event card', () => {
         { id: me.id, firstname: me.firstname, selector: me.selector },
         { id: PEPPER_USER_ID, firstname: 'Pepper', selector: 'pepper' }
       ]).as('getUsers');
-      cy.intercept('GET', '**/api/v1/external_integration', []);
+      cy.intercept('GET', '**/api/v1/external_integration', [
+        { id: WASTE_INTEGRATION_ID, name: 'waste-collection', manifest: { name: 'Waste Collection', type: 'calendar' } }
+      ]);
     });
     cy.visit('/dashboard/calendar');
     cy.wait(['@getCalendars', '@getEvents']);
@@ -91,6 +105,16 @@ describe('Calendar - legend and event card', () => {
       .i18n('calendar.legend.me')
       .should('contain', 'Pepper');
     cy.contains('.rbc-event', 'Board meeting').should('exist');
+    // where a calendar comes from: the external integration only, not "CalDAV"
+    legendCalendar('Bins').should('contain', 'Waste Collection');
+    cy.get(LEGEND).should('not.contain', 'CalDAV');
+    // the user's own calendar shared with the household: an icon
+    legendCalendar('Family')
+      .find('[data-cy=calendar-legend-shared]')
+      .should('have.attr', 'aria-label', Cypress.env('i18n').calendar.legend.shared);
+    legendCalendar('Bins')
+      .find('[data-cy=calendar-legend-shared]')
+      .should('not.exist');
 
     legendCalendar('Personal')
       .find('[data-cy=calendar-legend-toggle]')
@@ -109,18 +133,44 @@ describe('Calendar - legend and event card', () => {
     cy.get('[data-cy=calendar-legend-show-all]').should('not.exist');
   });
 
-  it('shows one calendar alone, then all of them again', () => {
+  it('keeps one calendar alone on a double-click or a long press, then shows all of them again', () => {
     legendCalendar('Family')
-      .find('[data-cy=calendar-legend-only]')
-      .click();
+      .find('[data-cy=calendar-legend-toggle]')
+      .dblclick();
     cy.contains('.rbc-event', 'Board meeting').should('not.exist');
     cy.contains('.rbc-event', 'Dentist').should('exist');
-
-    // the only calendar shown: the same button brings the others back
     legendCalendar('Family')
-      .find('[data-cy=calendar-legend-only]')
-      .click();
+      .find('[data-cy=calendar-legend-toggle]')
+      .should('have.attr', 'aria-pressed', 'true');
+
+    // the only calendar shown: the same gesture brings the others back
+    legendCalendar('Family')
+      .find('[data-cy=calendar-legend-toggle]')
+      .dblclick();
     cy.contains('.rbc-event', 'Board meeting').should('exist');
+    cy.contains('.rbc-event', 'Dentist').should('exist');
+
+    // a long press on a touch screen, and the click that ends it (the timers
+    // of the page only: its clock keeps the time of the events)
+    cy.clock(Date.now(), ['setTimeout', 'clearTimeout']);
+    legendCalendar('Personal')
+      .find('[data-cy=calendar-legend-toggle]')
+      .trigger('pointerdown', { pointerType: 'touch' });
+    cy.tick(600);
+    cy.clock().then(clock => clock.restore());
+    legendCalendar('Personal')
+      .find('[data-cy=calendar-legend-toggle]')
+      .trigger('pointerup', { pointerType: 'touch' })
+      .trigger('click', { detail: 1 });
+    cy.contains('.rbc-event', 'Dentist').should('not.exist');
+    cy.contains('.rbc-event', 'Board meeting').should('exist');
+
+    // the keyboard has a button for it, out of sight until focused
+    legendCalendar('Personal')
+      .find('[data-cy=calendar-legend-only]')
+      .should('have.text', Cypress.env('i18n').calendar.legend.showAll)
+      .click({ force: true });
+    cy.contains('.rbc-event', 'Dentist').should('exist');
   });
 
   it('shows the card of the event under the pointer', () => {

@@ -135,12 +135,12 @@
       "label": "Calendriers",
       "me": "Moi",
       "unknownOwner": "Autre membre",
-      "shared": "partagé",
-      "private": "privé",
+      "shared": "Partagé avec le foyer",
       "only": "Seul",
       "onlyTitle": "N'afficher que ce calendrier",
       "showAll": "Tout afficher",
-      "hint": "Cliquez sur un calendrier pour le masquer.",
+      "hint": "Cliquez sur un calendrier pour le masquer, double-cliquez pour ne garder que lui.",
+      "hintTouch": "Touchez un calendrier pour le masquer, appui long pour ne garder que lui.",
       "hiddenCount": {
         "one": "1 calendrier masqué",
         "other": "{{count}} calendriers masqués"

@@ -366,8 +366,10 @@
   text-transform: uppercase;
 }
 
-/* a chip is a split button: show/hide | only */
+/* a chip: a click shows or hides, a double-click or a long press keeps it
+   alone */
 .legendCalendar {
+  position: relative;
   flex: none;
   display: flex;
   align-items: center;
@@ -382,13 +384,17 @@
   align-items: center;
   gap: 0.6rem;
   min-height: 2.5rem;
-  padding: 0.3rem 0.6rem 0.3rem 0.7rem;
+  padding: 0.3rem 0.85rem 0.3rem 0.7rem;
   border: none;
-  border-radius: 999px 0 0 999px;
+  border-radius: 999px;
   background: none;
   color: var(--gl-ink);
   text-align: left;
   cursor: pointer;
+  /* a double-click or a long press selects no text, opens no menu */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .legendSwatch {
@@ -429,6 +435,15 @@
   text-decoration: line-through;
 }
 
+/* shared with the household (inline-block: not struck through) */
+.legendShared {
+  display: inline-block;
+  margin-left: 0.35rem;
+  color: var(--gl-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
 .legendSource {
   color: var(--gl-muted);
   font-size: 0.75rem;
@@ -442,23 +457,29 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* the keyboard's way to keep a calendar alone: out of sight until it takes
+   the focus, then over the end of the row */
 .legendOnly {
-  flex: none;
-  min-height: 2.5rem;
-  padding: 0 0.8rem 0 0.6rem;
+  position: absolute;
+  top: 50%;
+  right: 0.3rem;
+  transform: translateY(-50%);
+  padding: 0.3rem 0.7rem;
   border: none;
-  border-left: 1px solid var(--gl-row-border);
-  border-radius: 0 999px 999px 0;
-  background: none;
-  color: var(--gl-muted);
+  border-radius: 999px;
+  background: var(--gl-accent);
+  color: #fff;
   font-size: 0.75rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.legendOnly:hover,
-.legendCalendar:hover .legendOnly {
-  color: var(--gl-accent);
+.legendOnly:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .legendToggle:focus,
@@ -526,12 +547,23 @@
     display: block;
   }
 
-  .legendCount {
-    display: inline;
+  /* the hint names the gestures of the pointer at hand */
+  .legendHintTouch {
+    display: none;
   }
 
-  .legendSource:empty {
-    display: none;
+  @media (hover: none) {
+    .legendHintPointer {
+      display: none;
+    }
+
+    .legendHintTouch {
+      display: block;
+    }
+  }
+
+  .legendCount {
+    display: inline;
   }
 
   .legendCalendar {
@@ -552,13 +584,6 @@
   .legendName {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-
-  .legendOnly {
-    min-height: 2.75rem;
-    padding: 0 0.6rem;
-    border-left: none;
-    border-radius: 12px;
   }
 
   .legendFooter {

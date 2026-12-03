@@ -107,7 +107,7 @@ class EventDetails extends Component {
     this.place();
   }
 
-  render({ event, calendar, ownerName, source, now }) {
+  render({ event, calendar, ownerName, now }) {
     const current = isCurrentEvent(event, now);
     return (
       <div class={style.eventDetails} id="calendar-event-details" role="tooltip" data-cy="calendar-event-details">
@@ -123,11 +123,11 @@ class EventDetails extends Component {
               aria-hidden="true"
             />
             {/* no name on the user's own calendars: a first name says whose
-                other calendars are */}
+                other calendars are. Where the calendar comes from is in the
+                legend */}
             <span>
               {calendar.name}
               {ownerName && ` · ${ownerName}`}
-              {source && <span class={style.eventDetailsMuted}> ({source})</span>}
             </span>
           </div>
         )}

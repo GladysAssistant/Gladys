@@ -135,12 +135,12 @@
       "label": "Calendars",
       "me": "Me",
       "unknownOwner": "Other member",
-      "shared": "shared",
-      "private": "private",
+      "shared": "Shared with the household",
       "only": "Only",
       "onlyTitle": "Show only this calendar",
       "showAll": "Show all",
-      "hint": "Click a calendar to hide it.",
+      "hint": "Click a calendar to hide it, double-click to keep it alone.",
+      "hintTouch": "Tap a calendar to hide it, long-press to keep it alone.",
       "hiddenCount": {
         "one": "1 calendar hidden",
         "other": "{{count}} calendars hidden"

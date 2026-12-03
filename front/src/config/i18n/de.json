@@ -135,12 +135,12 @@
       "label": "Kalender",
       "me": "Ich",
       "unknownOwner": "Anderes Mitglied",
-      "shared": "geteilt",
-      "private": "privat",
+      "shared": "Mit dem Haushalt geteilt",
       "only": "Nur",
       "onlyTitle": "Nur diesen Kalender anzeigen",
       "showAll": "Alle anzeigen",
-      "hint": "Klicken Sie auf einen Kalender, um ihn auszublenden.",
+      "hint": "Klicken Sie auf einen Kalender, um ihn auszublenden, doppelklicken Sie, um nur ihn anzuzeigen.",
+      "hintTouch": "Tippen Sie auf einen Kalender, um ihn auszublenden, lange drücken, um nur ihn anzuzeigen.",
       "hiddenCount": {
         "one": "1 Kalender ausgeblendet",
         "other": "{{count}} Kalender ausgeblendet"

@@ -8,7 +8,8 @@ export const getCalendarColor = calendar => (calendar && calendar.color) || DEFA
 
 /**
  * The name of the external integration that publishes a calendar (at most 30
- * characters, the catalog title), null for a CalDAV or webcal calendar.
+ * characters, the catalog title), as the legend writes it under the calendar;
+ * null for a CalDAV or webcal calendar: "CalDAV" tells most people nothing.
  */
 export const getCalendarIntegrationName = (calendar, integrations) => {
   if (!calendar) {
@@ -19,25 +20,6 @@ export const getCalendarIntegrationName = (calendar, integrations) => {
     return null;
   }
   return (integration.manifest && integration.manifest.name) || integration.name || null;
-};
-
-/**
- * Where a calendar comes from, as the legend names it: the protocol of a
- * CalDAV or webcal calendar, the name of the external integration that
- * publishes it. Null when nothing says. The event card names the integration
- * only: "CalDAV" tells most people nothing.
- */
-export const getCalendarSource = (calendar, integrations) => {
-  if (!calendar) {
-    return null;
-  }
-  if (calendar.type === CALENDAR_TYPES.CALDAV) {
-    return 'CalDAV';
-  }
-  if (calendar.type === CALENDAR_TYPES.WEBCAL) {
-    return 'Webcal';
-  }
-  return getCalendarIntegrationName(calendar, integrations);
 };
 
 /**

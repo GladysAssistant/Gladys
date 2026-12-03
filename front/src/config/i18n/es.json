@@ -135,12 +135,12 @@
       "label": "Calendarios",
       "me": "Yo",
       "unknownOwner": "Otro miembro",
-      "shared": "compartido",
-      "private": "privado",
+      "shared": "Compartido con el hogar",
       "only": "Solo",
       "onlyTitle": "Mostrar solo este calendario",
       "showAll": "Mostrar todos",
-      "hint": "Haga clic en un calendario para ocultarlo.",
+      "hint": "Haga clic en un calendario para ocultarlo, doble clic para mostrar solo ese.",
+      "hintTouch": "Toque un calendario para ocultarlo, mantenga pulsado para mostrar solo ese.",
       "hiddenCount": {
         "one": "1 calendario oculto",
         "other": "{{count}} calendarios ocultos"

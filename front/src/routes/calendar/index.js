@@ -15,7 +15,7 @@ import NoCalendarConnected from './NoCalendarConnected';
 import CalendarLegend from './CalendarLegend';
 import EventDetails from './EventDetails';
 import { CalendarEvent, MonthEvent } from './CalendarEvent';
-import { getCalendarIntegrationName, getCalendarOwnerName, isCurrentEvent, isPastEvent } from './utils';
+import { getCalendarOwnerName, isCurrentEvent, isPastEvent } from './utils';
 
 const localizer = dayjsLocalizer(dayjs);
 
@@ -96,11 +96,20 @@ const readHiddenCalendars = () => {
   }
 };
 
+// the hidden calendars with this one shown again, or hidden
+const toggled = (hiddenCalendars, calendarId) =>
+  hiddenCalendars.includes(calendarId)
+    ? hiddenCalendars.filter(oneId => oneId !== calendarId)
+    : [...hiddenCalendars, calendarId];
+
 class CalendarPage extends Component {
   constructor(props) {
     super(props);
+    // also kept here, up to date at once: the clicks of a double-click come
+    // before the render of the first one
+    this.hiddenCalendars = readHiddenCalendars();
     this.state = {
-      hiddenCalendars: readHiddenCalendars(),
+      hiddenCalendars: this.hiddenCalendars,
       // past events fade and the current one is ringed: re-rendered every minute
       now: new Date(),
       view: localStorage.getItem('calendar_last_view') || 'week',
@@ -116,6 +125,7 @@ class CalendarPage extends Component {
   }
 
   setHiddenCalendars = hiddenCalendars => {
+    this.hiddenCalendars = hiddenCalendars;
     this.setState({ hiddenCalendars });
     try {
       localStorage.setItem(HIDDEN_CALENDARS_KEY, JSON.stringify(hiddenCalendars));
@@ -125,16 +135,18 @@ class CalendarPage extends Component {
   };
 
   toggleCalendar = calendarId => {
-    const { hiddenCalendars } = this.state;
-    this.setHiddenCalendars(
-      hiddenCalendars.includes(calendarId)
-        ? hiddenCalendars.filter(oneId => oneId !== calendarId)
-        : [...hiddenCalendars, calendarId]
-    );
+    this.setHiddenCalendars(toggled(this.hiddenCalendars, calendarId));
   };
 
-  showOnlyCalendar = calendarId => {
-    this.setHiddenCalendars((this.props.calendars || []).map(calendar => calendar.id).filter(id => id !== calendarId));
+  /**
+   * The calendar alone, or all of them again when it already is. A
+   * double-click first undoes the toggle of its first click.
+   */
+  isolateCalendar = (calendarId, undoToggle) => {
+    const hiddenCalendars = undoToggle ? toggled(this.hiddenCalendars, calendarId) : this.hiddenCalendars;
+    const others = (this.props.calendars || []).map(calendar => calendar.id).filter(id => id !== calendarId);
+    const alone = !hiddenCalendars.includes(calendarId) && others.every(id => hiddenCalendars.includes(id));
+    this.setHiddenCalendars(alone ? [] : others);
   };
 
   showAllCalendars = () => {
@@ -378,7 +390,7 @@ class CalendarPage extends Component {
                             hiddenCalendars={hiddenCalendars}
                             eventCounts={eventCounts}
                             onToggle={this.toggleCalendar}
-                            onShowOnly={this.showOnlyCalendar}
+                            onIsolate={this.isolateCalendar}
                             onShowAll={this.showAllCalendars}
                           />
                         )}
@@ -423,7 +435,6 @@ class CalendarPage extends Component {
               event={detailsEvent}
               calendar={detailsCalendar}
               ownerName={getCalendarOwnerName(detailsCalendar, props.user, props.calendarUsers)}
-              source={getCalendarIntegrationName(detailsCalendar, props.calendarIntegrations)}
               now={now}
               position={details}
             />
