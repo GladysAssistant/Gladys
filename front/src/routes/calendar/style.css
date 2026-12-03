@@ -1007,31 +1007,26 @@
   line-height: 1.25;
 }
 
-.agendaMeta,
-.agendaDescription {
+.agendaMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.85rem;
   color: var(--gl-muted);
   font-size: 0.8rem;
   line-height: 1.4;
 }
 
-/* one line each, the location and the description: the event card has
-   them all */
-.agendaDescription {
-  white-space: pre-line;
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
+.agendaMeta i {
+  margin-right: 0.3rem;
 }
 
+/* one line at most, the location: the event card has it all */
 .agendaLocation {
-  display: inline-block;
+  min-width: 0;
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  vertical-align: bottom;
 }
 
 .agendaStatus {

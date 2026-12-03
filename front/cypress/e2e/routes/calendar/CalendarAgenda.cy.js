@@ -65,8 +65,9 @@ describe('Calendar - agenda view', () => {
 
   it('lists the coming days with their events and how each one stands', () => {
     cy.get(AGENDA).i18n('calendar.today');
+    // its color says the calendar: not its name
     cy.contains('[data-cy=calendar-agenda-event]', 'Dentist')
-      .should('contain', 'Family')
+      .should('not.contain', 'Family')
       .and('contain', 'Main street')
       .i18n('calendar.dayView.inProgress');
 
@@ -112,7 +113,7 @@ describe('Calendar - agenda view', () => {
     cy.get('.rbc-calendar').i18n('calendar.noEventsInRange');
   });
 
-  it('keeps a row short: the owner of another member only, one line of location and of description', () => {
+  it('keeps a row short: the owner of another member only, one line of location, no description', () => {
     cy.then(() => {
       const me = JSON.parse(window.localStorage.getItem('user'));
       cy.intercept('GET', '**/api/v1/calendar', [
@@ -157,23 +158,25 @@ describe('Calendar - agenda view', () => {
     });
     cy.wait(['@getTwoOwners', '@getLongEvents']);
 
-    // no name on the user's own calendar, the first name on another member's
+    // no calendar name (its color says it), no name on the user's own
+    // calendar, the first name on another member's
     cy.contains('[data-cy=calendar-agenda-event]', 'Piano lesson')
+      .should('not.contain', 'Family')
       .find('[data-cy=calendar-agenda-meta]')
-      .should('have.text', 'Family');
+      .should('not.exist');
     cy.contains('[data-cy=calendar-agenda-event]', 'Board meeting')
-      .find('[data-cy=calendar-agenda-meta]')
-      .should('contain', 'Personal · Pepper');
+      .should('not.contain', 'Personal')
+      .find('[data-cy=calendar-agenda-owner]')
+      .should('have.text', 'Pepper');
 
-    // a long location and a description of four lines take one line each
-    ['location', 'description'].forEach(part => {
-      cy.contains('[data-cy=calendar-agenda-event]', 'Board meeting')
-        .find(`[data-cy=calendar-agenda-${part}]`)
-        .then($element => {
-          const element = $element[0];
-          const lineHeight = parseFloat(element.ownerDocument.defaultView.getComputedStyle(element).lineHeight);
-          expect(element.getBoundingClientRect().height).to.be.below(lineHeight * 1.5);
-        });
-    });
+    // the description is the card's, a long location takes one line
+    cy.contains('[data-cy=calendar-agenda-event]', 'Board meeting').should('not.contain', 'Quarterly results');
+    cy.contains('[data-cy=calendar-agenda-event]', 'Board meeting')
+      .find('[data-cy=calendar-agenda-location]')
+      .then($element => {
+        const element = $element[0];
+        const lineHeight = parseFloat(element.ownerDocument.defaultView.getComputedStyle(element).lineHeight);
+        expect(element.getBoundingClientRect().height).to.be.below(lineHeight * 1.5);
+      });
   });
 });

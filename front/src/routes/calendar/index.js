@@ -232,6 +232,11 @@ class CalendarPage extends Component {
 
   // the card of the event under the pointer (a tap on touch screens)
   onCalendarMouseOver = e => {
+    // a row of the agenda already writes what the card would repeat over it:
+    // there the card opens on a click (the focus)
+    if (this.state.view === 'agenda') {
+      return;
+    }
     const eventElement = e.target && e.target.closest ? e.target.closest(EVENT_SELECTOR) : null;
     if (eventElement === this.hoveredEvent) {
       return;

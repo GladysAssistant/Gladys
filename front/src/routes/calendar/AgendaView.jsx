@@ -20,13 +20,6 @@ const DEFAULT_LENGTH = 30;
 
 const sortEvents = (a, b) => b.allDay - a.allDay || a.start - b.start;
 
-// whose the calendar is, as in the event card: another member's first name,
-// nothing on the user's own
-const Owner = ({ calendar, context }) => {
-  const ownerName = getCalendarOwnerName(calendar, context.user, context.users);
-  return ownerName ? <span> · {ownerName}</span> : null;
-};
-
 const AgendaEvent = ({ event, day, context }) => {
   const { now } = context;
   const calendar = context.calendars.find(oneCalendar => oneCalendar.id === event.calendarId);
@@ -36,6 +29,9 @@ const AgendaEvent = ({ event, day, context }) => {
   const past = isPastEvent(event, now);
   const multiDay = isMultiDayEvent(event);
   const days = getLastDay(event).diff(start.startOf('day'), 'day') + 1;
+  // whose the calendar is, as in the event card: another member's first
+  // name, nothing on the user's own. Its color says the calendar
+  const ownerName = getCalendarOwnerName(calendar, context.user, context.users);
   let status = null;
   if (current) {
     status = (
@@ -71,38 +67,37 @@ const AgendaEvent = ({ event, day, context }) => {
       <span class={style.agendaBar} aria-hidden="true" />
       <div class={style.agendaBody}>
         <div class={style.agendaTitle}>{event.title}</div>
-        <div class={style.agendaMeta} data-cy="calendar-agenda-meta">
-          {calendar && calendar.name}
-          {calendar && <Owner calendar={calendar} context={context} />}
-          {multiDay && (
-            <span>
-              {' · '}
-              <Text
-                id="calendar.agendaView.until"
-                fields={{
-                  date: event.allDay ? getLastDay(event).format('ddd D MMM') : end.format('ddd D MMM LT')
-                }}
-              />
-              {event.allDay && (
-                <span>
-                  , <Text id="calendar.eventDetails.dayCount" plural={days} fields={{ count: days }} />
-                </span>
-              )}
-            </span>
-          )}
-          {event.location && (
-            <span>
-              {' · '}
-              {/* one line at most: the event card has it all */}
+        {/* whose, until when, where: no description, the event card has it */}
+        {(ownerName || multiDay || event.location) && (
+          <div class={style.agendaMeta} data-cy="calendar-agenda-meta">
+            {ownerName && (
+              <span data-cy="calendar-agenda-owner">
+                <i class="fe fe-user" aria-hidden="true" />
+                {ownerName}
+              </span>
+            )}
+            {multiDay && (
+              <span>
+                <Text
+                  id="calendar.agendaView.until"
+                  fields={{
+                    date: event.allDay ? getLastDay(event).format('ddd D MMM') : end.format('ddd D MMM LT')
+                  }}
+                />
+                {event.allDay && (
+                  <span>
+                    , <Text id="calendar.eventDetails.dayCount" plural={days} fields={{ count: days }} />
+                  </span>
+                )}
+              </span>
+            )}
+            {event.location && (
+              // one line at most: the event card has it all
               <span class={style.agendaLocation} data-cy="calendar-agenda-location">
+                <i class="fe fe-map-pin" aria-hidden="true" />
                 {event.location}
               </span>
-            </span>
-          )}
-        </div>
-        {event.description && (
-          <div class={style.agendaDescription} data-cy="calendar-agenda-description">
-            {event.description}
+            )}
           </div>
         )}
       </div>
@@ -114,7 +109,9 @@ const AgendaEvent = ({ event, day, context }) => {
 /**
  * The agenda of Gladys, in place of react-big-calendar's table: the coming
  * days one under the other (today, tomorrow, then the date), each event with
- * its times, its calendar and owner, where and what, and how it stands now.
+ * its times, the color of its calendar, where it takes place and whose it is
+ * when it is another member's, and how it stands now; the event card, on a
+ * click, has the rest.
  * An event over several days shows once, on its first day, then as a
  * reminder ("day 5/15") on the next ones; empty days fold into one line.
  * It keeps the range, navigation and title of the agenda it replaces.

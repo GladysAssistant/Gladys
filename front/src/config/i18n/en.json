@@ -162,7 +162,7 @@
     "agendaView": {
       "tomorrow": "Tomorrow",
       "allDay": "All day",
-      "until": "until {{date}}",
+      "until": "Until {{date}}",
       "dayOf": "day {{day}}/{{total}}",
       "endsIn": "ends {{relative}}",
       "nothingOnDay": "Nothing planned on {{date}}",

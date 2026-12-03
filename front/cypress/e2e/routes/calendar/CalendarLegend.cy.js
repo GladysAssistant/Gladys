@@ -245,9 +245,12 @@ describe('Calendar - legend and event card', () => {
     cy.get('.rbc-toolbar-label').trigger('mouseover');
     cy.get('[data-cy=calendar-event-details]').should('not.exist');
 
-    // the agenda too, where the browser tooltip is gone as well
+    // the agenda too, where the browser tooltip is gone as well: its rows
+    // already say what the card would repeat over them, it opens on a click
     cy.contains('.rbc-toolbar button', Cypress.env('i18n').calendar.agenda).click();
     cy.contains('[data-cy=calendar-agenda-event]', 'Dentist').trigger('mouseover');
+    cy.get('[data-cy=calendar-event-details]').should('not.exist');
+    cy.contains('[data-cy=calendar-agenda-event]', 'Dentist').click();
     cy.get('[data-cy=calendar-event-details]').should('contain', 'Main street');
   });
 
