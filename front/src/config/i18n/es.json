@@ -166,8 +166,7 @@
       "dayOf": "día {{day}}/{{total}}",
       "endsIn": "termina {{relative}}",
       "nothingOnDay": "Nada previsto el {{date}}",
-      "nothingFromTo": "Nada previsto del {{start}} al {{end}}",
-      "ongoing": "{{names}} en curso"
+      "nothingFromTo": "Nada previsto del {{start}} al {{end}}"
     }
   },
   "device": {

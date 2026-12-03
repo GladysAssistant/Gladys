@@ -233,7 +233,7 @@ class CalendarPage extends Component {
   // the card of the event under the pointer (a tap on touch screens)
   onCalendarMouseOver = e => {
     // a row of the agenda already writes what the card would repeat over it:
-    // there the card opens on a click (the focus)
+    // there the card opens on a click or a tap
     if (this.state.view === 'agenda') {
       return;
     }
@@ -243,6 +243,21 @@ class CalendarPage extends Component {
     }
     this.hoveredEvent = eventElement;
     this.showDetails(eventElement, { x: e.clientX, y: e.clientY });
+  };
+
+  // a click or a tap on a row of the agenda: its card, under it (a tap does
+  // not always focus the row, on iOS); elsewhere in the agenda, none
+  onCalendarClick = e => {
+    if (this.state.view !== 'agenda') {
+      return;
+    }
+    const eventElement = e.target && e.target.closest ? e.target.closest(EVENT_SELECTOR) : null;
+    if (!eventElement) {
+      this.hideDetails();
+    } else if (eventElement !== this.hoveredEvent || !this.state.details) {
+      this.hoveredEvent = eventElement;
+      this.showDetails(eventElement, null);
+    }
   };
 
   // ...or of the event the keyboard focus is on, next to it
@@ -293,7 +308,11 @@ class CalendarPage extends Component {
         .add(1, 'day')
         .toDate();
     } else {
-      from = dayjs(range.start).toDate();
+      // from the midnight of the first day: the agenda's range keeps the
+      // clock time of the date it starts from, and shows that whole day
+      from = dayjs(range.start)
+        .startOf('day')
+        .toDate();
       // `to` is exclusive: ask up to the midnight after the last visible day,
       // which the month (end of the week) and agenda (end of the day) views
       // still display
@@ -368,12 +387,22 @@ class CalendarPage extends Component {
           .add(1, 'day')
           .toDate();
         break;
-      case 'agenda':
-        from = dayjs().toDate();
-        to = dayjs()
-          .add(1, 'month')
+      case 'agenda': {
+        // the whole of today (its events already over included) and every day
+        // the agenda shows, as onRangeChange asks them
+        const range = AgendaView.range(
+          dayjs()
+            .startOf('day')
+            .toDate(),
+          { localizer }
+        );
+        from = range.start;
+        to = dayjs(range.end)
+          .add(1, 'day')
+          .startOf('day')
           .toDate();
         break;
+      }
     }
     this.currentRange = { from, to };
     this.props.getEventsInRange(from, to);
@@ -459,6 +488,7 @@ class CalendarPage extends Component {
                         <div
                           class={style.calendarMain}
                           onMouseOver={this.onCalendarMouseOver}
+                          onClick={this.onCalendarClick}
                           onMouseLeave={this.hideDetails}
                           onFocusIn={this.onCalendarFocusIn}
                           onFocusOut={this.hideDetails}

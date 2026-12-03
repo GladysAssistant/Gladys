@@ -113,7 +113,8 @@ const AgendaEvent = ({ event, day, context }) => {
  * when it is another member's, and how it stands now; the event card, on a
  * click, has the rest.
  * An event over several days shows once, on its first day, then as a
- * reminder ("day 5/15") on the next ones; empty days fold into one line.
+ * reminder ("day 5/15") on the next ones, which are not empty: only the days
+ * with no event at all fold into one line.
  * It keeps the range, navigation and title of the agenda it replaces.
  */
 const AgendaView = ({ date, events, length = DEFAULT_LENGTH, localizer, calendarContext }) => {
@@ -121,18 +122,13 @@ const AgendaView = ({ date, events, length = DEFAULT_LENGTH, localizer, calendar
   const last = dayjs(localizer.add(date, length, 'day')).startOf('day');
   const sorted = [...events].sort(sortEvents);
   const blocks = [];
-  // a run of empty days names the events running through all of it: a new
-  // run starts when that set changes
   let emptyDays = [];
-  let emptyOngoing = [];
   const closeEmptyDays = () => {
     if (emptyDays.length) {
-      blocks.push({ type: 'empty', days: emptyDays, ongoing: emptyOngoing.map(event => event.title) });
+      blocks.push({ type: 'empty', days: emptyDays });
       emptyDays = [];
-      emptyOngoing = [];
     }
   };
-  const sameEvents = (a, b) => a.length === b.length && a.every(event => b.includes(event));
   for (let day = first; !day.isAfter(last); day = day.add(1, 'day')) {
     const onDay = sorted.filter(
       event =>
@@ -143,12 +139,9 @@ const AgendaView = ({ date, events, length = DEFAULT_LENGTH, localizer, calendar
     // an event already running when the range starts shows on its first day
     const starting = onDay.filter(event => day.isSame(first) || dayjs(event.start).isSame(day, 'day'));
     const ongoing = onDay.filter(event => !starting.includes(event));
-    if (starting.length === 0) {
-      if (emptyDays.length && !sameEvents(ongoing, emptyOngoing)) {
-        closeEmptyDays();
-      }
+    // a day under an event of several days is not empty: it shows its reminder
+    if (onDay.length === 0) {
       emptyDays.push(day);
-      emptyOngoing = ongoing;
     } else {
       closeEmptyDays();
       blocks.push({ type: 'day', day, starting, ongoing });
@@ -170,7 +163,7 @@ const AgendaView = ({ date, events, length = DEFAULT_LENGTH, localizer, calendar
     <div class={style.agendaView} data-cy="calendar-agenda">
       {blocks.map(block => {
         if (block.type === 'empty') {
-          const { days, ongoing } = block;
+          const { days } = block;
           return (
             <div class={style.agendaNothing} key={days[0].valueOf()} data-cy="calendar-agenda-nothing">
               {days.length === 1 ? (
@@ -180,12 +173,6 @@ const AgendaView = ({ date, events, length = DEFAULT_LENGTH, localizer, calendar
                   id="calendar.agendaView.nothingFromTo"
                   fields={{ start: days[0].format('ddd D MMM'), end: days[days.length - 1].format('ddd D MMM') }}
                 />
-              )}
-              {ongoing.length > 0 && (
-                <span>
-                  {' · '}
-                  <Text id="calendar.agendaView.ongoing" fields={{ names: ongoing.join(', ') }} />
-                </span>
               )}
             </div>
           );
@@ -213,6 +200,7 @@ const AgendaView = ({ date, events, length = DEFAULT_LENGTH, localizer, calendar
                     <span
                       class={style.agendaOngoingEvent}
                       key={event.id || index}
+                      data-cy="calendar-agenda-ongoing"
                       style={{
                         '--calendar-color': getCalendarColor(
                           calendarContext.calendars.find(calendar => calendar.id === event.calendarId)

@@ -64,6 +64,10 @@ describe('Calendar - agenda view', () => {
   });
 
   it('lists the coming days with their events and how each one stands', () => {
+    // the whole of today, its events already over included
+    cy.wait('@getEvents')
+      .its('request.url')
+      .then(url => expect(new Date(new URL(url).searchParams.get('from')).getTime()).to.eq(midnightIn(0).getTime()));
     cy.get(AGENDA).i18n('calendar.today');
     // its color says the calendar: not its name
     cy.contains('[data-cy=calendar-agenda-event]', 'Dentist')
@@ -80,11 +84,18 @@ describe('Calendar - agenda view', () => {
       .parents('section')
       .should('contain', 'School holidays');
 
-    // its last day, empty, names it; the empty days after it do not
-    cy.contains('[data-cy=calendar-agenda-nothing]', 'School holidays').should('exist');
-    cy.get('[data-cy=calendar-agenda-nothing]')
+    // its last day, with nothing else, is not an empty day: it says which
+    // day of it this is
+    const dayOf = (day, total) =>
+      Cypress.env('i18n')
+        .calendar.agendaView.dayOf.replace('{{day}}', day)
+        .replace('{{total}}', total);
+    cy.get('[data-cy=calendar-agenda-ongoing]')
+      .should('have.length', 2)
       .last()
-      .should('not.contain', 'School holidays');
+      .should('contain', 'School holidays')
+      .and('contain', dayOf(3, 3));
+    cy.get('[data-cy=calendar-agenda-nothing]').should('not.contain', 'School holidays');
   });
 
   it('opens on the agenda on a phone without a remembered view, on the week elsewhere', () => {
