@@ -1225,7 +1225,7 @@
       "local": "Local",
       "external": "Comunidad",
       "native": "Nativa",
-      "deprecated": "Próximamente obsoleta",
+      "deprecated": "Obsoleta",
       "new": "Nueva",
       "installed": "Instalada"
     },
@@ -1721,10 +1721,7 @@
     "free-mobile": {
       "title": "Free Mobile",
       "description": "Envíe SMS desde Gladys utilizando Free Mobile.",
-      "deprecatedWarning": {
-        "title": "Integración próximamente obsoleta",
-        "description": "Esta integración incorporada se eliminará en una futura versión de Gladys. Se reemplaza por la integración de la comunidad <b>Free Mobile SMS</b>, que ofrece las mismas funciones y seguirá manteniéndose. Vaya al <a href=\"/dashboard/integration/notifications\">catálogo de integraciones</a> para instalarla, y luego introduzca sus credenciales de Free Mobile en la sección <b>Mi cuenta</b> de la pestaña <b>Configuración</b> de esa integración; cada usuario de Gladys completa las suyas. En sus escenas, la acción <b>Enviar SMS</b> sigue utilizando esta integración incorporada: sustitúyala por una acción <b>Enviar mensaje</b> dirigida al canal Free Mobile SMS y al usuario de Gladys cuya cuenta esté configurada."
-      },
+      "migrationSteps": "Tras instalarla, introduzca sus credenciales de Free Mobile en la sección <b>Mi cuenta</b> de la pestaña <b>Configuración</b> de la nueva integración; cada usuario de Gladys completa las suyas. En sus escenas, la acción <b>Enviar SMS</b> todavía utiliza esta integración incorporada: sustitúyala por una acción <b>Enviar mensaje</b> dirigida al canal Free Mobile SMS y al usuario de Gladys cuya cuenta esté configurada.",
       "documentation": "Documentación de Free Mobile",
       "introduction": "Este complemento le permite enviar SMS a su teléfono móvil Free a través del servicio de notificaciones proporcionado por Free. Introduzca a continuación su ID de cliente y la clave de identificación, que puede encontrar en el sitio web de <a href=\"https://mobile.free.fr\"> FreeMobile</a>.",
       "username": "ID de cliente de Free Mobile",
@@ -3599,8 +3596,8 @@
       "title": "Xiaomi Home",
       "description": "Controle dispositivos domésticos Xiaomi con el hub oficial",
       "deprecatedWarning": {
-        "title": "Integración obsoleta",
-        "description": "Esta integración depende del modo de desarrollador de las pasarelas Xiaomi/Aqara antiguas, que ya no está disponible en los modelos y versiones de aplicación recientes. Ya no se mantiene para hardware nuevo. Los productos Xiaomi compatibles se admitirán a través de <a href=\"/dashboard/integration/device/matter\">Matter</a>. Si ya tiene una pasarela configurada en modo de desarrollador, es posible que siga funcionando."
+        "title": "Integración obsoleta: migre sus dispositivos",
+        "description": "Esta integración incorporada está <b>obsoleta</b> y <b>se eliminará de Gladys a principios de 2027</b>. Depende del modo de desarrollador de las pasarelas Xiaomi/Aqara antiguas, que ya no existe en los modelos y versiones de aplicación recientes. No espere a que deje de funcionar: empareje sus sensores Xiaomi/Aqara directamente con <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, o utilice <a href=\"/dashboard/integration/device/matter\">Matter</a> para los productos compatibles, y luego haga clic en <b>Migrar</b> en cada uno de sus dispositivos para conservar su historial, sus escenas y sus paneles."
       },
       "deviceTab": "Dispositivos",
       "documentation": "Documentación de Xiaomi",
@@ -4373,7 +4370,13 @@
     "backToIntegrations": "Volver a las integraciones",
     "menuScrollLeft": "Desplazar el menú a la izquierda",
     "menuScrollRight": "Desplazar el menú a la derecha",
-    "deprecationWarning": "Esta integración incorporada quedará pronto <b>obsoleta</b> en favor de una integración externa de la comunidad equivalente. Ambas versiones coexistirán en el catálogo durante la transición; puede seguir utilizando esta por ahora.",
+    "deprecationWarning": {
+      "title": "Integración obsoleta: migre a la nueva integración",
+      "description": "Esta integración incorporada está <b>obsoleta</b>: ya no evoluciona y <b>se eliminará de Gladys a principios de 2027</b>. Se reemplaza por una integración externa mantenida por la comunidad, que cubre sus funciones y sigue mejorándose. No espere: instale la nueva integración ahora y deje de usar esta.",
+      "migrateDevices": "Una vez instalada la nueva integración y añadidos allí sus dispositivos, vuelva aquí y haga clic en <b>Migrar</b> en cada dispositivo de esta integración incorporada: su historial, sus escenas y sus paneles se transfieren al nuevo dispositivo.",
+      "installButton": "Instalar la nueva integración",
+      "documentationLink": "Leer la documentación de la nueva integración"
+    },
     "thermostat": {
       "title": "Termostato",
       "description": "Crea termostatos virtuales o programa los que ya tienes",
@@ -4710,8 +4713,8 @@
         "explanationText": "Para insertar una variable, escriba \"{{\". Una variable procede de una casilla situada antes de esta, como \"Establecer una variable\" u \"Obtener valor del dispositivo\", o del activador de la escena cuando este transmite información."
       },
       "smsSend": {
-        "deprecatedTitle": "Acción próximamente obsoleta",
-        "deprecatedDescription": "Esta acción utiliza la integración incorporada de Free Mobile, que se eliminará en una futura versión de Gladys. Instale la integración de la comunidad <b>Free Mobile SMS</b>, introduzca sus credenciales de Free Mobile en la sección <b>Mi cuenta</b> de la pestaña <b>Configuración</b> de esa integración, y luego sustituya esta acción por una acción <b>Enviar mensaje</b> dirigida al canal Free Mobile SMS y al usuario de Gladys cuya cuenta esté configurada.",
+        "deprecatedTitle": "Acción obsoleta",
+        "deprecatedDescription": "Esta acción utiliza la integración incorporada de Free Mobile, que se eliminará de Gladys a principios de 2027. Instale la integración de la comunidad <b>Free Mobile SMS</b>, introduzca sus credenciales de Free Mobile en la sección <b>Mi cuenta</b> de la pestaña <b>Configuración</b> de esa integración, y luego sustituya esta acción por una acción <b>Enviar mensaje</b> dirigida al canal Free Mobile SMS y al usuario de Gladys cuya cuenta esté configurada.",
         "textLabel": "Mensaje",
         "explanationText": "Para insertar una variable en el texto, pulse \"{{\". Una variable procede de una casilla situada antes de esta, como \"Establecer una variable\" u \"Obtener valor del dispositivo\", o del activador de la escena cuando este transmite información.",
         "messagePlaceholder": "Mi mensaje"
@@ -5511,7 +5514,7 @@
     },
     "searchActionsPlaceholder": "Buscar una acción…",
     "searchTriggersPlaceholder": "Buscar un activador…",
-    "deprecatedActionBadge": "Próximamente obsoleto",
+    "deprecatedActionBadge": "Obsoleto",
     "noResultsFound": "Sin resultados",
     "whenSectionTitle": "Cuando",
     "whenSectionSubtitle": "la escena se inicia en cuanto ocurre cualquiera de estos eventos",
