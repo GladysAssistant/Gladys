@@ -171,11 +171,19 @@ jobs:
           ## we followed the recommandatiom from CodeCov:
           ## https://community.codecov.com/t/upload-issues-unable-to-locate-build-via-github-actions-api/3954
           ## It's not that dangerous to do it, and it's the best tradeoff we could find
+  # The specs are split between the jobs of the matrix (front/cypress/split-specs.js), each with its
+  # own Gladys server on a fresh database: run one after the other, they took about 12 minutes. To
+  # split them further, add a number to the list.
   cypress-run:
-    name: Cypress run
+    name: Cypress run (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-22.04
     permissions:
       contents: read
+    strategy:
+      # every job runs to its end: one failing spec does not hide the failures of the other jobs
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: ⬇️ Checkout code
         uses: actions/checkout@v3
@@ -216,6 +224,8 @@ jobs:
           npm ci && npm run install-server:dev
       - name: ✅ Cypress run
         uses: cypress-io/github-action@c541a95ea92d9239347a2355f2e895cd4b3f8060 # v7.4.6
+        env:
+          SPEC_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         with:
           install: false
           start: npm run start:cypress
@@ -225,6 +235,22 @@ jobs:
           config-file: ./front/cypress/cypress.config.js
           project: ./front
           command: npm run cypress:run
+  # "Cypress run" is the status check required on master and by the merge queue: it stays a single
+  # check whatever the number of Cypress jobs, green only when all of them are. always(): a cancelled
+  # Cypress job must fail this check, a skipped one would count as passed.
+  cypress-result:
+    name: Cypress run
+    needs: cypress-run
+    if: always()
+    runs-on: ubuntu-22.04
+    permissions: {}
+    steps:
+      - name: 🧐 Check the Cypress jobs
+        env:
+          RESULT: ${{ needs.cypress-run.result }}
+        run: |
+          echo "Cypress jobs: $RESULT"
+          test "$RESULT" = "success"
   build-front:
     # Runs on merge queue builds (the front must build before merging) and on
     # non-draft pull requests. The event check must be explicit: on

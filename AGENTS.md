@@ -93,7 +93,7 @@ Every PR to `master` triggers the workflow `.github/workflows/docker-pr-build.ym
 |-----|--------------|----------------|
 | **Front test** | Always | `prettier-check`, `eslint`, `compare-translations` |
 | **Server test** | Always | `prettier-check`, `eslint`, `npm run coverage` + Codecov upload |
-| **Cypress run** | Always | E2E tests (signup, dashboard, integrations…) |
+| **Cypress run** | Always | E2E tests (signup, dashboard, integrations…), split between the jobs `Cypress run (1/2)` and `(2/2)` by `front/cypress/split-specs.js`; the `Cypress run` check is green when both are |
 | **Front build** | When the PR is ready for review (`draft: false`) | `npm run build` (Vite) |
 | **Docker build** | When the PR is ready for review (`draft: false`) | AMD64 Docker image build |
 
@@ -165,4 +165,4 @@ Front (run in `/front`):
 - Lint: `npm run eslint`
 - Translations: `npm run compare-translations`
 - Build: `npm run build` (production bundle to `front/build`)
-- E2E: `npm run cypress:run` (from `/front`, or `npm run cypress:run` from repo root)
+- E2E: `npm run cypress:run` (from `/front`, or `npm run cypress:run` from repo root). To run only the share of one CI job, on a fresh instance like the CI: `SPEC_SHARD=2/2 npm run cypress:run` (`node cypress/split-specs.js 2/2` lists it)
