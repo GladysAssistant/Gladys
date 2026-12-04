@@ -3843,6 +3843,7 @@
         "title": "Veraltete Integration: Migriere deine Geräte",
         "description": "Diese native Integration ist <b>veraltet</b> und wird <b>Anfang 2027 aus Gladys entfernt</b>. Sie basiert auf dem Entwicklermodus älterer Xiaomi/Aqara-Gateways, den es auf neueren Modellen und App-Versionen nicht mehr gibt. Warte nicht, bis sie nicht mehr funktioniert: Kopple deine Xiaomi/Aqara-Sensoren direkt mit <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a> oder nutze <a href=\"/dashboard/integration/device/matter\">Matter</a> für kompatible Produkte, und klicke dann bei jedem deiner Geräte auf <b>Migrieren</b>, um Verlauf, Szenen und Dashboards zu behalten."
       },
+      "deviceAdditionClosed": "Kopple deine neuen Xiaomi/Aqara-Sensoren direkt mit <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a> oder nutze <a href=\"/dashboard/integration/device/matter\">Matter</a> für kompatible Produkte.",
       "deviceTab": "Meine Geräte",
       "documentation": "Xiaomi-Dokumentation",
       "device": {
@@ -4094,7 +4095,7 @@
         "title": "Nuki-Geräte in Gladys",
         "search": "Geräte suchen",
         "updates": "Nach Updates suchen",
-        "noDeviceFound": "Kein Nuki-Gerät gefunden. Sie können Geräte mit folgenden Aktionen hinzufügen:",
+        "noDeviceFound": "Kein Nuki-Gerät gefunden.",
         "protocolLabel": "Protokoll",
         "protocolMQTT": "MQTT",
         "protocolHTTP": "HTTP",
@@ -4376,6 +4377,11 @@
       "migrateDevices": "Sobald die neue Integration installiert ist und deine Geräte hinzugefügt sind, klicke bei jedem deiner Geräte im Geräte-Tab dieser Integration auf <b>Migrieren</b>: Verlauf, Szenen und Dashboards werden auf das neue Gerät übertragen.",
       "installButton": "Neue Integration installieren",
       "documentationLink": "Dokumentation der neuen Integration lesen"
+    },
+    "deviceAdditionClosed": {
+      "title": "Keine neuen Geräte mehr hinzufügbar",
+      "description": "Diese Integration ist veraltet und wird Anfang 2027 aus Gladys entfernt: Es können keine neuen Geräte mehr hinzugefügt werden. Deine bestehenden Geräte funktionieren weiter, bis du sie migrierst.",
+      "replacement": "Füge deine neuen Geräte in der Integration hinzu, die sie ersetzt."
     },
     "thermostat": {
       "title": "Thermostat",

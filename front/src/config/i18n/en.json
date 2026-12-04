@@ -3599,6 +3599,7 @@
         "title": "Deprecated integration: migrate your devices",
         "description": "This built-in integration is <b>deprecated</b> and <b>will be removed from Gladys in early 2027</b>. It relies on developer mode on legacy Xiaomi/Aqara gateways, which no longer exists on recent models and app versions. Don't wait for it to stop working: pair your Xiaomi/Aqara sensors directly with <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, or use <a href=\"/dashboard/integration/device/matter\">Matter</a> for compatible products, then click <b>Migrate</b> on each of your devices to keep their history, your scenes and your dashboards."
       },
+      "deviceAdditionClosed": "Pair your new Xiaomi/Aqara sensors directly with <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, or use <a href=\"/dashboard/integration/device/matter\">Matter</a> for compatible products.",
       "deviceTab": "Devices",
       "documentation": "Xiaomi documentation",
       "device": {
@@ -4094,7 +4095,7 @@
         "title": "Nuki Devices in Gladys",
         "search": "Search Devices",
         "updates": "Check for Updates",
-        "noDeviceFound": "No Nuki device found. You can add devices with the following actions:",
+        "noDeviceFound": "No Nuki device found.",
         "protocolLabel": "Protocol",
         "protocolMQTT": "MQTT",
         "protocolHTTP": "HTTP",
@@ -4376,6 +4377,11 @@
       "migrateDevices": "Once the new integration is installed and your devices are added, click <b>Migrate</b> on each of your devices in this integration's devices tab: their history, your scenes and your dashboards are moved to the new device.",
       "installButton": "Install the new integration",
       "documentationLink": "Read the new integration's documentation"
+    },
+    "deviceAdditionClosed": {
+      "title": "Adding new devices is closed",
+      "description": "This integration is deprecated and will be removed from Gladys in early 2027: new devices can no longer be added to it. Your existing devices keep working until you migrate them.",
+      "replacement": "Add your new devices in the integration that replaces it."
     },
     "thermostat": {
       "title": "Thermostat",

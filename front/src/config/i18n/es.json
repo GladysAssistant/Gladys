@@ -3599,6 +3599,7 @@
         "title": "Integración obsoleta: migre sus dispositivos",
         "description": "Esta integración incorporada está <b>obsoleta</b> y <b>se eliminará de Gladys a principios de 2027</b>. Depende del modo de desarrollador de las pasarelas Xiaomi/Aqara antiguas, que ya no existe en los modelos y versiones de aplicación recientes. No espere a que deje de funcionar: empareje sus sensores Xiaomi/Aqara directamente con <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, o utilice <a href=\"/dashboard/integration/device/matter\">Matter</a> para los productos compatibles, y luego haga clic en <b>Migrar</b> en cada uno de sus dispositivos para conservar su historial, sus escenas y sus paneles."
       },
+      "deviceAdditionClosed": "Empareje sus nuevos sensores Xiaomi/Aqara directamente con <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, o utilice <a href=\"/dashboard/integration/device/matter\">Matter</a> para los productos compatibles.",
       "deviceTab": "Dispositivos",
       "documentation": "Documentación de Xiaomi",
       "device": {
@@ -4094,7 +4095,7 @@
         "title": "Dispositivos Nuki en Gladys",
         "search": "Buscar dispositivos",
         "updates": "Comprobar actualizaciones",
-        "noDeviceFound": "No se encontró ningún dispositivo Nuki. Puede añadir dispositivos con las siguientes acciones:",
+        "noDeviceFound": "No se encontró ningún dispositivo Nuki.",
         "protocolLabel": "Protocolo",
         "protocolMQTT": "MQTT",
         "protocolHTTP": "HTTP",
@@ -4376,6 +4377,11 @@
       "migrateDevices": "Una vez instalada la nueva integración y añadidos sus dispositivos, haga clic en <b>Migrar</b> en cada uno de sus dispositivos en la pestaña de dispositivos de esta integración: su historial, sus escenas y sus paneles se transfieren al nuevo dispositivo.",
       "installButton": "Instalar la nueva integración",
       "documentationLink": "Leer la documentación de la nueva integración"
+    },
+    "deviceAdditionClosed": {
+      "title": "Ya no se pueden añadir dispositivos",
+      "description": "Esta integración está obsoleta y se eliminará de Gladys a principios de 2027: ya no se pueden añadir dispositivos. Sus dispositivos existentes siguen funcionando hasta que los migre.",
+      "replacement": "Añada sus nuevos dispositivos en la integración que la reemplaza."
     },
     "thermostat": {
       "title": "Termostato",
