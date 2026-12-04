@@ -22,6 +22,10 @@ const PHRASE_DURATION_MS = 2800;
 // a quick answer does not need a counter: it only shows up once the wait is noticeable
 const SHOW_ELAPSED_AFTER_SECONDS = 3;
 
+// the CSS stops the aura and the glint: the phrase does not change either
+const prefersReducedMotion = () =>
+  typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const shufflePhrases = () => {
   const others = PHRASES.slice(1);
   for (let i = others.length - 1; i > 0; i -= 1) {
@@ -49,6 +53,7 @@ const Elapsed = ({ seconds }) => {
 // calls, a scene to create) never looks like a frozen chat.
 const AiThinkingIndicator = () => {
   const [phrases] = useState(shufflePhrases);
+  const [reducedMotion] = useState(prefersReducedMotion);
   const [elapsedMs, setElapsedMs] = useState(0);
 
   useEffect(() => {
@@ -57,7 +62,7 @@ const AiThinkingIndicator = () => {
     return () => clearInterval(timer);
   }, []);
 
-  const phraseIndex = Math.floor(elapsedMs / PHRASE_DURATION_MS) % phrases.length;
+  const phraseIndex = reducedMotion ? 0 : Math.floor(elapsedMs / PHRASE_DURATION_MS) % phrases.length;
   const elapsedSeconds = Math.floor(elapsedMs / 1000);
 
   return (

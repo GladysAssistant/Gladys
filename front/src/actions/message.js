@@ -16,9 +16,6 @@ function createActions(store) {
     },
     async getMessages(state) {
       store.setState({
-        // the chat only listens while it is displayed: a thinking state left in the
-        // store may have missed its end, it must not spin forever
-        gladysIsThinking: false,
         MessageGetStatus: RequestStatus.Getting
       });
       try {
@@ -61,18 +58,6 @@ function createActions(store) {
         messages: newMessages
       });
       actions.scrollToBottom();
-    },
-    // Driven by the server (message.ai-thinking), from the start of the AI work
-    // to its very end: the tool calls and the answer arrive in between and
-    // don't end it, so the indicator stays until Gladys is really done.
-    setGladysThinkingStatus(state, payload) {
-      const gladysIsThinking = Boolean(payload && payload.thinking);
-      store.setState({
-        gladysIsThinking
-      });
-      if (gladysIsThinking) {
-        actions.scrollToBottom();
-      }
     },
     // Displayed as soon as it arrives: while the AI works, the thinking
     // indicator already tells the user an answer is coming.
@@ -131,19 +116,12 @@ function createActions(store) {
         store.setState(newState);
         // then we send the message
         await state.httpClient.post('/api/v1/message', messagePayload);
-        // then we remove the message loading
-        const finalState = update(state, {
-          messages: {
-            $set: sortMessages(newState.messages)
-          },
-          MessageSendStatus: {
-            $set: RequestStatus.Success
-          },
-          currentMessageTextInput: {
-            $set: ''
-          }
+        // then we remove the message loading. Only the status: Gladys may already have said it
+        // is thinking, or answered, while the request was running — the state from before the
+        // request would undo it.
+        store.setState({
+          MessageSendStatus: RequestStatus.Success
         });
-        store.setState(finalState);
         actions.scrollToBottom();
       } catch (e) {
         store.setState({

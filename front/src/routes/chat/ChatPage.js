@@ -25,6 +25,7 @@ const IntegrationPage = connect(
     setMessageTextInput,
     onKeyPress,
     sendMessage,
+    scrollToBottom,
     gladysIsThinking,
     httpClient
   }) => {
@@ -97,6 +98,13 @@ const IntegrationPage = connect(
     useEffect(() => {
       resizeComposerInput();
     }, [currentMessageTextInput]);
+
+    // the thinking indicator shows up below the last message: keep it in sight
+    useEffect(() => {
+      if (gladysIsThinking) {
+        scrollToBottom();
+      }
+    }, [gladysIsThinking, scrollToBottom]);
 
     return (
       // Same Horizon glass theme and scene as the dashboard — the chat
