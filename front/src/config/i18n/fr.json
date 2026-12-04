@@ -4374,7 +4374,7 @@
     "deprecationWarning": {
       "title": "Intégration dépréciée : migrez vers la nouvelle intégration",
       "description": "Cette intégration native est <b>dépréciée</b> : elle n'évolue plus et <b>sera supprimée de Gladys début 2027</b>. Elle est remplacée par une intégration externe maintenue par la communauté, qui reprend ses fonctionnalités et continue d'être améliorée. N'attendez pas : installez la nouvelle intégration dès maintenant et cessez d'utiliser celle-ci.",
-      "migrateDevices": "Une fois la nouvelle intégration installée et vos appareils ajoutés, cliquez sur <b>Migrer</b> sur chacun de vos appareils dans l'onglet des appareils de cette intégration : leur historique, vos scènes et vos tableaux de bord sont transférés vers le nouvel appareil.",
+      "migrateDevices": "Une fois la nouvelle intégration installée et vos appareils ajoutés dans celle-ci, revenez ici et cliquez sur <b>Migrer</b> sur chacun des appareils de cette intégration native : leur historique, vos scènes et vos tableaux de bord sont transférés vers le nouvel appareil.",
       "installButton": "Installer la nouvelle intégration",
       "documentationLink": "Lire la documentation de la nouvelle intégration"
     },
@@ -4719,7 +4719,7 @@
         "explanationText": "Pour injecter une variable, tapez '{{'. Une variable vient d'un bloc placé avant celui-ci, par exemple 'Définir une variable' ou 'Récupérer le dernier état', ou du déclencheur de la scène lorsqu'il transmet des informations."
       },
       "smsSend": {
-        "deprecatedTitle": "Action bientôt dépréciée",
+        "deprecatedTitle": "Action dépréciée",
         "deprecatedDescription": "Cette action utilise l'intégration native Free Mobile, qui sera supprimée de Gladys début 2027. Installez l'intégration communautaire <b>Free Mobile SMS</b>, renseignez vos identifiants Free Mobile dans le bloc <b>Mon compte</b> de l'onglet <b>Configuration</b> de cette intégration, puis remplacez cette action par une action <b>Envoyer un message</b> ciblant le canal Free Mobile SMS et l'utilisateur Gladys dont le compte est configuré.",
         "textLabel": "Message",
         "explanationText": "Pour injecter une variable, tapez '{{'. Une variable vient d'un bloc placé avant celui-ci, par exemple 'Définir une variable' ou 'Récupérer le dernier état', ou du déclencheur de la scène lorsqu'il transmet des informations.",
@@ -5520,7 +5520,7 @@
     },
     "searchActionsPlaceholder": "Rechercher une action…",
     "searchTriggersPlaceholder": "Rechercher un déclencheur…",
-    "deprecatedActionBadge": "Bientôt dépréciée",
+    "deprecatedActionBadge": "Dépréciée",
     "noResultsFound": "Aucun résultat",
     "whenSectionTitle": "Quand",
     "whenSectionSubtitle": "la scène démarre dès qu'un seul de ces événements se produit",

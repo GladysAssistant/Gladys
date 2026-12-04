@@ -4374,7 +4374,7 @@
     "deprecationWarning": {
       "title": "Veraltete Integration: Wechsle zur neuen Integration",
       "description": "Diese native Integration ist <b>veraltet</b>: Sie wird nicht mehr weiterentwickelt und <b>Anfang 2027 aus Gladys entfernt</b>. Sie wird durch eine von der Community gepflegte externe Integration ersetzt, die ihre Funktionen abdeckt und weiter verbessert wird. Warte nicht: Installiere die neue Integration jetzt und verwende diese nicht mehr.",
-      "migrateDevices": "Sobald die neue Integration installiert ist und deine Geräte hinzugefügt sind, klicke bei jedem deiner Geräte im Geräte-Tab dieser Integration auf <b>Migrieren</b>: Verlauf, Szenen und Dashboards werden auf das neue Gerät übertragen.",
+      "migrateDevices": "Sobald die neue Integration installiert ist und deine Geräte dort hinzugefügt sind, komm hierher zurück und klicke bei jedem Gerät dieser nativen Integration auf <b>Migrieren</b>: Verlauf, Szenen und Dashboards werden auf das neue Gerät übertragen.",
       "installButton": "Neue Integration installieren",
       "documentationLink": "Dokumentation der neuen Integration lesen"
     },
@@ -4719,7 +4719,7 @@
         "explanationText": "Um eine Variable einzufügen, geben Sie '{{' ein. Eine Variable stammt aus einem vorherigen Block, zum Beispiel 'Eine Variable definieren' oder 'Gerätewert abrufen', oder vom Auslöser der Szene, wenn dieser Informationen übermittelt."
       },
       "smsSend": {
-        "deprecatedTitle": "Aktion bald veraltet",
+        "deprecatedTitle": "Veraltete Aktion",
         "deprecatedDescription": "Diese Aktion nutzt die native Free-Mobile-Integration, die Anfang 2027 aus Gladys entfernt wird. Installiere die Community-Integration <b>Free Mobile SMS</b>, hinterlege deine Free-Mobile-Zugangsdaten im Bereich <b>Mein Konto</b> im Tab <b>Konfiguration</b> dieser Integration und ersetze diese Aktion anschließend durch eine Aktion <b>Nachricht senden</b>, die den Kanal Free Mobile SMS und den Gladys-Benutzer anspricht, dessen Konto konfiguriert ist.",
         "textLabel": "Nachricht",
         "explanationText": "Um eine Variable in den Text einzufügen, gib \"{{\" ein. Eine Variable stammt aus einem vorherigen Block, zum Beispiel \"Eine Variable definieren\" oder \"Gerätewert abrufen\", oder vom Auslöser der Szene, wenn dieser Informationen übermittelt.",
@@ -5520,7 +5520,7 @@
     },
     "searchActionsPlaceholder": "Aktion suchen…",
     "searchTriggersPlaceholder": "Auslöser suchen…",
-    "deprecatedActionBadge": "Bald veraltet",
+    "deprecatedActionBadge": "Veraltet",
     "noResultsFound": "Keine Ergebnisse",
     "whenSectionTitle": "Wenn",
     "whenSectionSubtitle": "die Szene startet, sobald eines dieser Ereignisse eintritt",
