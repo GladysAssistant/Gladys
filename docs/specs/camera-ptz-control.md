@@ -1,6 +1,6 @@
 # Camera PTZ control (pan / tilt / zoom / presets)
 
-> **Living specification — source of truth.** This document specifies how motorized cameras (pan/tilt/zoom, "PTZ") are modeled and controlled in Gladys Assistant. It covers the data model, the server contracts (including MQTT and external integrations), and the frontend. **Rule: any PR that changes a PTZ behavior or contract modifies this file in the same diff** — spec first, code second.
+> **Living specification — source of truth.** This document specifies how motorized cameras (pan/tilt/zoom, "PTZ") are modeled and controlled in Gladys Assistant. It covers the data model, the server contracts (including MQTT and external integrations), and the frontend. **Rule: a PR that changes the PTZ design or one of its contracts modifies this file in the same diff — spec first, code second; a bug fix or a small adjustment leaves it alone** (see "Feature specs" in `AGENTS.md`).
 >
 > Status: **phase 1 implemented** (see Phases).
 

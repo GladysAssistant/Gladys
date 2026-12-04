@@ -1,9 +1,9 @@
 # Energy monitoring on a phone
 
-> Part of [`mobile-pages`](README.md) — principles and kit there. **Any PR that changes one of
-> these behaviors modifies this file in the same diff.** What these pages do — the contracts, the
-> tariff, the preview, the hierarchy of the meters — is owned by
-> [`energy-contracts.md`](../energy-contracts.md) (section 8) and
+> Part of [`mobile-pages`](README.md) — principles and kit there. **A PR that changes the design
+> described here modifies this file in the same diff; a bug fix or a small adjustment leaves it
+> alone.** What these pages do — the contracts, the tariff, the preview, the hierarchy of the meters
+> — is owned by [`energy-contracts.md`](../energy-contracts.md) (section 8) and
 > [`energy-hierarchy.md`](../energy-hierarchy.md) (section E): this file only owns how they are
 > presented on a phone.
 

@@ -4,8 +4,9 @@
 > from Gladys: permit joining with its countdown (B), the pairing registry the server keeps from the
 > events of Zigbee2mqtt (C), the `zigbee2mqtt.permit-join` and `zigbee2mqtt.pairing` WebSocket
 > messages and the routes that go with them (B, C), and the pairing window of the setup wizard and the
-> dashboard (D). **Rule: any PR that changes one of these behaviors or contracts modifies this file in
-> the same diff.**
+> dashboard (D). **Rule: a PR that changes the design or a contract described here modifies this
+> file in the same diff; a bug fix or a small adjustment leaves it alone** (see "Feature specs" in
+> `AGENTS.md`).
 >
 > Status: B to D **implemented** (lot 2 of the Zigbee2mqtt revamp, #3427); E (devices Zigbee2mqtt does not
 > support, step 2.3) **implemented** (#3451). The setup wizard and the dashboard themselves are specified in

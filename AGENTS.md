@@ -46,9 +46,9 @@ Living specifications live in `docs/specs/`. A spec is the **general vision** of
 - a rule the spec guarantees is changed or dropped on purpose (not by a bug);
 - a capability, a phase or a design decision is added to the feature.
 
-Those changes are features, data model or contract changes: they wait for a maintainer anyway (`.github/MAINTAINERS.md`). Then, and only then, the spec changes **in the same diff** as the code, in the file that owns the topic. This is how to read the "any PR that changes one of these behaviors or contracts modifies this file" rule at the top of each spec: it is about the design, not about every line of code in the area.
+Those changes are features, data model or contract changes: they wait for a maintainer anyway (`.github/MAINTAINERS.md`). Then, and only then, the spec changes **in the same diff** as the code, in the file that owns the topic. The rule at the top of each spec says the same thing.
 
-**A small change that makes a detail of a spec inaccurate** (a spec that describes a screen down to a label, a fix that shows the spec itself was wrong): still do not edit the spec. Add a `Spec note:` line to the PR description naming the file and the section, and the maintainer folds it into the spec later. When you hesitate between editing and not editing, do not edit and write the note.
+**The spec is the reference for the design and the contracts; the code is the reference for the details.** Some specs go down to a label, a size or the order of the rows of a screen. When a fix or a small adjustment moves one of those details, the spec is not edited and there is nothing to report: the maintainer brings the details back in line the next time the spec is reworked. The other way round, do not "fix" the code back to such a detail of the spec unless that is the bug you were asked to fix. If what you find is that the design or a contract written in the spec is itself wrong, it is not a small change any more: change neither, and say it in the PR description — it is a decision for the maintainer. When you hesitate between editing a spec and not editing it, do not edit it.
 
 **When to go spec-first:** large projects and anything touching the data model — write and challenge the spec before the code, and fold field feedback into the spec before implementing it. Small, isolated changes do not need a spec written first.
 
