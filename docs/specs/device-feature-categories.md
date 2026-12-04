@@ -168,7 +168,7 @@ For any PR touching `DEVICE_FEATURE_CATEGORIES` / `DEVICE_FEATURE_TYPES`:
 - [ ] Translations added to all i18n language files (including `deviceFeatureValue` keys for enumerated values, where relevant).
 - [ ] Units declared in `DEVICE_FEATURE_UNITS_BY_CATEGORY` if the category is a measurement (and in `DEVICE_FEATURE_UNITS_BY_CATEGORY_AND_TYPE` when units are type-specific).
 - [ ] MQTT feature defaults (`front/src/routes/integration/all/mqtt/device-page/utils.js`) and history grouping (`front/src/routes/history/categoryGroups.js`) updated where relevant.
-- [ ] Tests for new/changed runtime behavior and (if behavior is covered by a living spec) spec updates are in the same diff.
+- [ ] Tests for new/changed runtime behavior and (if the design or a contract of a living spec changes) spec updates are in the same diff.
 
 ## Known legacy exceptions
 

@@ -5,8 +5,9 @@
 > `zigbee2mqtt.install-progress` WebSocket message, the setup and prefetch routes and their 409, the
 > installation job, the image downloads, the update at start-up, the USB dongle: its stable path,
 > its check on save and its watch (K), the setup wizard of a first installation (M) and the dashboard
-> of a configured one (N). **Rule: any PR that changes one of these behaviors or contracts modifies
-> this file in the same diff.**
+> of a configured one (N). **Rule: a PR that changes the design or a contract described here
+> modifies this file in the same diff; a bug fix or a small adjustment that changes neither leaves
+> it alone** (see "Feature specs" in `AGENTS.md`).
 >
 > Status: **implemented** (PR #3351; USB dongle, K: PR #3395; setup wizard, M, stop / start /
 > restart, E.4, and dashboard, N: PR #3402).

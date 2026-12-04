@@ -1,10 +1,12 @@
 # Mobile-first pages — Gladys as an app on a phone
 
 > **Living specification — source of truth.** This folder specifies how the pages listed in
-> section D behave on a phone, and the kit they share. **Rule: any PR that changes one of these
-> behaviors, or the kit, modifies the file that owns it in the same diff.** The dashboard and the
-> scene pages have their own specs (`dashboard-flexible-layout-and-widgets.md`,
-> `scene-editor-mobile.md`); this folder extends the same model to the rest of the app.
+> section D behave on a phone, and the kit they share. **Rule: a PR that changes the design of one
+> of these pages, or of the kit, modifies the file that owns it in the same diff; a bug fix or a
+> small adjustment that changes neither leaves the spec alone** (see "Feature specs" in
+> `AGENTS.md`). The dashboard and the scene pages have their own specs
+> (`dashboard-flexible-layout-and-widgets.md`, `scene-editor-mobile.md`); this folder extends the
+> same model to the rest of the app.
 
 ## A. Context
 

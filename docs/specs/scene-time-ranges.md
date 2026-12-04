@@ -1,8 +1,9 @@
 # Scene time ranges: a whole planning in one scene
 
 > **Living specification — source of truth.** This document specifies the `time-range` scheduled
-> trigger of scenes and the `condition.in-time-range` condition. **Rule: any PR that changes one of
-> these behaviors or contracts modifies this file in the same diff.**
+> trigger of scenes and the `condition.in-time-range` condition. **Rule: a PR that changes the
+> design or a contract described here modifies this file in the same diff; a bug fix or a small
+> adjustment that changes neither leaves it alone** (see "Feature specs" in `AGENTS.md`).
 >
 > Status: **implemented**.
 

@@ -3,8 +3,9 @@
 > **Living specification — source of truth.** This document specifies how the scene list and the
 > scene editor behave on a phone, and the editor behaviors shared by every screen size (unsaved
 > changes, local draft, save errors, step summaries, what a condition compares, a deletion that
-> can be undone, what a device state trigger tells the steps). **Rule: any PR
-> that changes one of these behaviors modifies this file in the same diff.**
+> can be undone, what a device state trigger tells the steps). **Rule: a PR that changes the design
+> described here modifies this file in the same diff; a bug fix or a small adjustment that does not
+> change it leaves it alone** (see "Feature specs" in `AGENTS.md`).
 >
 > Status: **phases 1 and 2 implemented** (sections C to F). Section G lists what is designed but
 > not built yet.

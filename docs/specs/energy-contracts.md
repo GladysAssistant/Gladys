@@ -1,6 +1,6 @@
 # Energy contracts: open energy cost tracking
 
-> **Living specification — source of truth.** This document specifies how Gladys models an energy contract, the rule-based pricing engine that turns a 30-minute consumption interval into a cost, the tariff calendars that feed it, and the migration from the price-row model. **Rule: any PR that changes an energy-contract behavior or contract modifies this file in the same diff** — spec first, code second.
+> **Living specification — source of truth.** This document specifies how Gladys models an energy contract, the rule-based pricing engine that turns a 30-minute consumption interval into a cost, the tariff calendars that feed it, and the migration from the price-row model. **Rule: a PR that changes the design of energy contracts or one of their contracts modifies this file in the same diff — spec first, code second; a bug fix or a small adjustment that changes neither leaves it alone** (see "Feature specs" in `AGENTS.md`).
 >
 > The external-integration side of the design (the `energy_contracts` capability: manifest field, host API endpoints, WebSocket messages, SDK surface) lives in `docs/specs/external-integrations/capabilities/energy-contracts.md`, as the external-integrations spec layout requires. This file owns the core: data model, tariff definition, engine, jobs, REST API, frontend and migration.
 

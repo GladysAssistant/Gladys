@@ -1,6 +1,6 @@
 # Device migration (deprecated integrations → replacement integrations)
 
-> **Living specification — source of truth.** This document specifies the behavior of the device migration feature. **Rule: any PR that changes a migration behavior or contract modifies this file in the same diff** — spec first, code second.
+> **Living specification — source of truth.** This document specifies the behavior of the device migration feature. **Rule: a PR that changes the design of the migration or one of its contracts modifies this file in the same diff — spec first, code second; a bug fix or a small adjustment that changes neither leaves it alone** (see "Feature specs" in `AGENTS.md`).
 
 ## Context
 

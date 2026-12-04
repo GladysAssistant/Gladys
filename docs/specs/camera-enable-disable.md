@@ -1,8 +1,9 @@
 # Camera enable / disable ("private mode")
 
 > **Living specification — source of truth.** This document specifies how a camera is turned off
-> in Gladys Assistant without being deleted. **Rule: any PR that changes one of these behaviors or
-> contracts modifies this file in the same diff.**
+> in Gladys Assistant without being deleted. **Rule: a PR that changes the design or a contract
+> described here modifies this file in the same diff; a bug fix or a small adjustment that changes
+> neither leaves it alone** (see "Feature specs" in `AGENTS.md`).
 >
 > Status: **implemented**.
 

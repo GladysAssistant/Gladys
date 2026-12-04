@@ -6,7 +6,7 @@ Goal: that the dashboard music widget becomes a real player — artwork, title, 
 
 This file has no historic section identifier (the README's rule: none is allocated to a new file) — it is cited by its path, `capabilities/music.md`.
 
-**Status: core implemented** (types, live contract, artwork proxy, on-demand routes, music box, `music.play-media` action); the SDK surface of section 5 and the first store integration are the next deliverables. Any change to a behavior or contract below edits this file in the same diff.
+**Status: core implemented** (types, live contract, artwork proxy, on-demand routes, music box, `music.play-media` action); the SDK surface of section 5 and the first store integration are the next deliverables. Any change to the design or to a contract below edits this file in the same diff; a bug fix or a small adjustment that changes neither leaves it alone.
 
 **State before this workstream (verified in the code).** The `music` category (`DEVICE_FEATURE_CATEGORIES.MUSIC`) carries seven types: `play`, `pause`, `previous`, `next` (one-shot commands), `volume` (0–100), `playback_state` (read-only, `MUSIC_PLAYBACK_STATE`: `PAUSED: 0`, `PLAYING: 1`) and `play_notification` (a TTS URL to play, the `MUSIC.PLAY_NOTIFICATION` scene action). The `music` dashboard box (`front/src/components/boxs/music/MusicBox.jsx`) renders the device name, three transport buttons and a volume slider, and keeps `isPlaying` in sync over `DEVICE.NEW_STATE`. Nothing describes what is playing. Three internal services expose the category: `sonos` (`@svrooij/sonos`, every feature published with `keep_history: false`), `google-cast` (`play_notification` only) and `airplay`.
 
