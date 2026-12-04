@@ -8303,7 +8303,25 @@
     "emptyStateMessage": "Send me a message!",
     "messagePlaceholder": "Type your message...",
     "sendingInProgress": "Sending...",
-    "typingInProgress": "Typing...",
+    "aiThinking": {
+      "label": "Gladys is thinking",
+      "elapsedSeconds": "{{seconds}}s",
+      "elapsedMinutes": "{{minutes}}m {{seconds}}s",
+      "phrases": {
+        "thinking": "Thinking…",
+        "pondering": "Pondering…",
+        "gatheringThoughts": "Gathering my thoughts…",
+        "warmingUpNeurons": "Warming up my neurons…",
+        "mullingItOver": "Mulling it over…",
+        "connectingDots": "Connecting the dots…",
+        "weighingOptions": "Weighing the pros and cons…",
+        "gearsTurning": "The gears are turning…",
+        "bestAnswer": "Looking for the best answer…",
+        "crunching": "Crunching away…",
+        "tidyingIdeas": "Putting my ideas in order…",
+        "touringHouse": "Touring the house in my head…"
+      }
+    },
     "gladysAlt": "Gladys",
     "toolCall": {
       "statusUsed": "Used",
