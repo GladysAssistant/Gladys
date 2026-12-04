@@ -3925,7 +3925,7 @@
       "description": "Gérez les appareils Xiaomi via le pont Xiaomi.",
       "deprecatedWarning": {
         "title": "Intégration dépréciée : migrez vos appareils",
-        "description": "Cette intégration native est <b>dépréciée</b> et <b>sera supprimée dans une prochaine version de Gladys</b>. Elle repose sur le mode développeur des anciennes passerelles Xiaomi/Aqara, qui n'existe plus sur les modèles et applications récents. N'attendez pas qu'elle cesse de fonctionner : appairez vos capteurs Xiaomi/Aqara directement avec <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, ou passez par <a href=\"/dashboard/integration/device/matter\">Matter</a> pour les produits compatibles, puis cliquez sur <b>Migrer</b> sur chacun de vos appareils pour conserver leur historique, vos scènes et vos tableaux de bord."
+        "description": "Cette intégration native est <b>dépréciée</b> et <b>sera supprimée de Gladys début 2027</b>. Elle repose sur le mode développeur des anciennes passerelles Xiaomi/Aqara, qui n'existe plus sur les modèles et applications récents. N'attendez pas qu'elle cesse de fonctionner : appairez vos capteurs Xiaomi/Aqara directement avec <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, ou passez par <a href=\"/dashboard/integration/device/matter\">Matter</a> pour les produits compatibles, puis cliquez sur <b>Migrer</b> sur chacun de vos appareils pour conserver leur historique, vos scènes et vos tableaux de bord."
       },
       "deviceTab": "Appareils",
       "documentation": "Documentation Xiaomi",
@@ -4372,7 +4372,7 @@
     "menuScrollRight": "Faire défiler le menu vers la droite",
     "deprecationWarning": {
       "title": "Intégration dépréciée : migrez vers la nouvelle intégration",
-      "description": "Cette intégration native est <b>dépréciée</b> : elle n'évolue plus et <b>sera supprimée dans une prochaine version de Gladys</b>. Elle est remplacée par une intégration externe maintenue par la communauté, qui reprend ses fonctionnalités et continue d'être améliorée. N'attendez pas : installez la nouvelle intégration dès maintenant et cessez d'utiliser celle-ci.",
+      "description": "Cette intégration native est <b>dépréciée</b> : elle n'évolue plus et <b>sera supprimée de Gladys début 2027</b>. Elle est remplacée par une intégration externe maintenue par la communauté, qui reprend ses fonctionnalités et continue d'être améliorée. N'attendez pas : installez la nouvelle intégration dès maintenant et cessez d'utiliser celle-ci.",
       "migrateDevices": "Une fois la nouvelle intégration installée et vos appareils ajoutés, cliquez sur <b>Migrer</b> sur chacun de vos appareils dans l'onglet des appareils de cette intégration : leur historique, vos scènes et vos tableaux de bord sont transférés vers le nouvel appareil.",
       "installButton": "Installer la nouvelle intégration",
       "documentationLink": "Lire la documentation de la nouvelle intégration"
@@ -4714,7 +4714,7 @@
       },
       "smsSend": {
         "deprecatedTitle": "Action bientôt dépréciée",
-        "deprecatedDescription": "Cette action utilise l'intégration native Free Mobile, qui sera supprimée dans une prochaine version de Gladys. Installez l'intégration communautaire <b>Free Mobile SMS</b>, renseignez vos identifiants Free Mobile dans le bloc <b>Mon compte</b> de l'onglet <b>Configuration</b> de cette intégration, puis remplacez cette action par une action <b>Envoyer un message</b> ciblant le canal Free Mobile SMS et l'utilisateur Gladys dont le compte est configuré.",
+        "deprecatedDescription": "Cette action utilise l'intégration native Free Mobile, qui sera supprimée de Gladys début 2027. Installez l'intégration communautaire <b>Free Mobile SMS</b>, renseignez vos identifiants Free Mobile dans le bloc <b>Mon compte</b> de l'onglet <b>Configuration</b> de cette intégration, puis remplacez cette action par une action <b>Envoyer un message</b> ciblant le canal Free Mobile SMS et l'utilisateur Gladys dont le compte est configuré.",
         "textLabel": "Message",
         "explanationText": "Pour injecter une variable, tapez '{{'. Une variable vient d'un bloc placé avant celui-ci, par exemple 'Définir une variable' ou 'Récupérer le dernier état', ou du déclencheur de la scène lorsqu'il transmet des informations.",
         "messagePlaceholder": "Mon message"

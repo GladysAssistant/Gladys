@@ -3841,7 +3841,7 @@
       "description": "Steuere deine Xiaomi-Heimgeräten mit dem offiziellen Hub.",
       "deprecatedWarning": {
         "title": "Veraltete Integration: Migriere deine Geräte",
-        "description": "Diese native Integration ist <b>veraltet</b> und wird <b>in einer künftigen Gladys-Version entfernt</b>. Sie basiert auf dem Entwicklermodus älterer Xiaomi/Aqara-Gateways, den es auf neueren Modellen und App-Versionen nicht mehr gibt. Warte nicht, bis sie nicht mehr funktioniert: Kopple deine Xiaomi/Aqara-Sensoren direkt mit <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a> oder nutze <a href=\"/dashboard/integration/device/matter\">Matter</a> für kompatible Produkte, und klicke dann bei jedem deiner Geräte auf <b>Migrieren</b>, um Verlauf, Szenen und Dashboards zu behalten."
+        "description": "Diese native Integration ist <b>veraltet</b> und wird <b>Anfang 2027 aus Gladys entfernt</b>. Sie basiert auf dem Entwicklermodus älterer Xiaomi/Aqara-Gateways, den es auf neueren Modellen und App-Versionen nicht mehr gibt. Warte nicht, bis sie nicht mehr funktioniert: Kopple deine Xiaomi/Aqara-Sensoren direkt mit <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a> oder nutze <a href=\"/dashboard/integration/device/matter\">Matter</a> für kompatible Produkte, und klicke dann bei jedem deiner Geräte auf <b>Migrieren</b>, um Verlauf, Szenen und Dashboards zu behalten."
       },
       "deviceTab": "Meine Geräte",
       "documentation": "Xiaomi-Dokumentation",
@@ -4372,7 +4372,7 @@
     "menuScrollRight": "Menü nach rechts scrollen",
     "deprecationWarning": {
       "title": "Veraltete Integration: Wechsle zur neuen Integration",
-      "description": "Diese native Integration ist <b>veraltet</b>: Sie wird nicht mehr weiterentwickelt und <b>in einer künftigen Gladys-Version entfernt</b>. Sie wird durch eine von der Community gepflegte externe Integration ersetzt, die ihre Funktionen abdeckt und weiter verbessert wird. Warte nicht: Installiere die neue Integration jetzt und verwende diese nicht mehr.",
+      "description": "Diese native Integration ist <b>veraltet</b>: Sie wird nicht mehr weiterentwickelt und <b>Anfang 2027 aus Gladys entfernt</b>. Sie wird durch eine von der Community gepflegte externe Integration ersetzt, die ihre Funktionen abdeckt und weiter verbessert wird. Warte nicht: Installiere die neue Integration jetzt und verwende diese nicht mehr.",
       "migrateDevices": "Sobald die neue Integration installiert ist und deine Geräte hinzugefügt sind, klicke bei jedem deiner Geräte im Geräte-Tab dieser Integration auf <b>Migrieren</b>: Verlauf, Szenen und Dashboards werden auf das neue Gerät übertragen.",
       "installButton": "Neue Integration installieren",
       "documentationLink": "Dokumentation der neuen Integration lesen"
@@ -4714,7 +4714,7 @@
       },
       "smsSend": {
         "deprecatedTitle": "Aktion bald veraltet",
-        "deprecatedDescription": "Diese Aktion nutzt die native Free-Mobile-Integration, die in einer künftigen Gladys-Version entfernt wird. Installiere die Community-Integration <b>Free Mobile SMS</b>, hinterlege deine Free-Mobile-Zugangsdaten im Bereich <b>Mein Konto</b> im Tab <b>Konfiguration</b> dieser Integration und ersetze diese Aktion anschließend durch eine Aktion <b>Nachricht senden</b>, die den Kanal Free Mobile SMS und den Gladys-Benutzer anspricht, dessen Konto konfiguriert ist.",
+        "deprecatedDescription": "Diese Aktion nutzt die native Free-Mobile-Integration, die Anfang 2027 aus Gladys entfernt wird. Installiere die Community-Integration <b>Free Mobile SMS</b>, hinterlege deine Free-Mobile-Zugangsdaten im Bereich <b>Mein Konto</b> im Tab <b>Konfiguration</b> dieser Integration und ersetze diese Aktion anschließend durch eine Aktion <b>Nachricht senden</b>, die den Kanal Free Mobile SMS und den Gladys-Benutzer anspricht, dessen Konto konfiguriert ist.",
         "textLabel": "Nachricht",
         "explanationText": "Um eine Variable in den Text einzufügen, gib \"{{\" ein. Eine Variable stammt aus einem vorherigen Block, zum Beispiel \"Eine Variable definieren\" oder \"Gerätewert abrufen\", oder vom Auslöser der Szene, wenn dieser Informationen übermittelt.",
         "messagePlaceholder": "Meine Message"

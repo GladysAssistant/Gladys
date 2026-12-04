@@ -3597,7 +3597,7 @@
       "description": "Controle dispositivos domésticos Xiaomi con el hub oficial",
       "deprecatedWarning": {
         "title": "Integración obsoleta: migre sus dispositivos",
-        "description": "Esta integración incorporada está <b>obsoleta</b> y <b>se eliminará en una futura versión de Gladys</b>. Depende del modo de desarrollador de las pasarelas Xiaomi/Aqara antiguas, que ya no existe en los modelos y versiones de aplicación recientes. No espere a que deje de funcionar: empareje sus sensores Xiaomi/Aqara directamente con <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, o utilice <a href=\"/dashboard/integration/device/matter\">Matter</a> para los productos compatibles, y luego haga clic en <b>Migrar</b> en cada uno de sus dispositivos para conservar su historial, sus escenas y sus paneles."
+        "description": "Esta integración incorporada está <b>obsoleta</b> y <b>se eliminará de Gladys a principios de 2027</b>. Depende del modo de desarrollador de las pasarelas Xiaomi/Aqara antiguas, que ya no existe en los modelos y versiones de aplicación recientes. No espere a que deje de funcionar: empareje sus sensores Xiaomi/Aqara directamente con <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, o utilice <a href=\"/dashboard/integration/device/matter\">Matter</a> para los productos compatibles, y luego haga clic en <b>Migrar</b> en cada uno de sus dispositivos para conservar su historial, sus escenas y sus paneles."
       },
       "deviceTab": "Dispositivos",
       "documentation": "Documentación de Xiaomi",
@@ -4372,7 +4372,7 @@
     "menuScrollRight": "Desplazar el menú a la derecha",
     "deprecationWarning": {
       "title": "Integración obsoleta: migre a la nueva integración",
-      "description": "Esta integración incorporada está <b>obsoleta</b>: ya no evoluciona y <b>se eliminará en una futura versión de Gladys</b>. Se reemplaza por una integración externa mantenida por la comunidad, que cubre sus funciones y sigue mejorándose. No espere: instale la nueva integración ahora y deje de usar esta.",
+      "description": "Esta integración incorporada está <b>obsoleta</b>: ya no evoluciona y <b>se eliminará de Gladys a principios de 2027</b>. Se reemplaza por una integración externa mantenida por la comunidad, que cubre sus funciones y sigue mejorándose. No espere: instale la nueva integración ahora y deje de usar esta.",
       "migrateDevices": "Una vez instalada la nueva integración y añadidos sus dispositivos, haga clic en <b>Migrar</b> en cada uno de sus dispositivos en la pestaña de dispositivos de esta integración: su historial, sus escenas y sus paneles se transfieren al nuevo dispositivo.",
       "installButton": "Instalar la nueva integración",
       "documentationLink": "Leer la documentación de la nueva integración"
@@ -4714,7 +4714,7 @@
       },
       "smsSend": {
         "deprecatedTitle": "Acción próximamente obsoleta",
-        "deprecatedDescription": "Esta acción utiliza la integración incorporada de Free Mobile, que se eliminará en una futura versión de Gladys. Instale la integración de la comunidad <b>Free Mobile SMS</b>, introduzca sus credenciales de Free Mobile en la sección <b>Mi cuenta</b> de la pestaña <b>Configuración</b> de esa integración, y luego sustituya esta acción por una acción <b>Enviar mensaje</b> dirigida al canal Free Mobile SMS y al usuario de Gladys cuya cuenta esté configurada.",
+        "deprecatedDescription": "Esta acción utiliza la integración incorporada de Free Mobile, que se eliminará de Gladys a principios de 2027. Instale la integración de la comunidad <b>Free Mobile SMS</b>, introduzca sus credenciales de Free Mobile en la sección <b>Mi cuenta</b> de la pestaña <b>Configuración</b> de esa integración, y luego sustituya esta acción por una acción <b>Enviar mensaje</b> dirigida al canal Free Mobile SMS y al usuario de Gladys cuya cuenta esté configurada.",
         "textLabel": "Mensaje",
         "explanationText": "Para insertar una variable en el texto, pulse \"{{\". Una variable procede de una casilla situada antes de esta, como \"Establecer una variable\" u \"Obtener valor del dispositivo\", o del activador de la escena cuando este transmite información.",
         "messagePlaceholder": "Mi mensaje"
