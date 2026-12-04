@@ -27,6 +27,10 @@ The location pieces are shared with the house step of the onboarding
   what it holds on one line: "6 rooms · Located · Alarm code set". A house with local changes
   that are not saved shows the "Unsaved changes" pill, a house that was never saved "Not saved
   yet".
+- The search field holds what is typed at once; only the request waits for the typing to pause
+  (200 ms). Only the answer of the last list request is shown: the houses loading while the user
+  types (the list asked for when the page opened, an older search) neither erase what was typed
+  nor bring back the houses the search hides.
 - A floating **"+"** creates a house (the store action of the desktop button) and opens it. With
   no house at all, an empty state offers the same action; a search without result says so.
 - Tapping a row opens the house **in a focus view that takes the place of the list** (C). There
