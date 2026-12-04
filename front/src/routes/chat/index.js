@@ -7,7 +7,7 @@ import actions from '../../actions/message';
 class Chat extends Component {
   newChatMessage = payload => this.props.pushMessage(payload);
   syncChatMessage = payload => this.props.syncMessage(payload);
-  aiThinkingStatus = payload => this.props.setGladysTypingStatus(payload);
+  aiThinkingStatus = payload => this.props.setGladysThinkingStatus(payload);
 
   componentDidMount() {
     this.props.getMessages();

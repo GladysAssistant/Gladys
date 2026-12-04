@@ -8303,7 +8303,25 @@
     "emptyStateMessage": "Schick mir eine Nachricht!",
     "messagePlaceholder": "Tippe deine Nachricht …",
     "sendingInProgress": "Senden …",
-    "typingInProgress": "Tippt …",
+    "aiThinking": {
+      "label": "Gladys denkt nach",
+      "elapsedSeconds": "{{seconds}} s",
+      "elapsedMinutes": "{{minutes}} min {{seconds}} s",
+      "phrases": {
+        "thinking": "Ich denke nach …",
+        "pondering": "Ich grüble …",
+        "gatheringThoughts": "Ich sammle meine Gedanken …",
+        "warmingUpNeurons": "Ich wärme meine Neuronen auf …",
+        "mullingItOver": "Ich lasse es mir durch den Kopf gehen …",
+        "connectingDots": "Ich verbinde die Punkte …",
+        "weighingOptions": "Ich wäge das Für und Wider ab …",
+        "gearsTurning": "Die Zahnräder drehen sich …",
+        "bestAnswer": "Ich suche die beste Antwort …",
+        "crunching": "Ich tüftle …",
+        "tidyingIdeas": "Ich bringe Ordnung in meine Ideen …",
+        "touringHouse": "Ich gehe im Kopf durchs Haus …"
+      }
+    },
     "gladysAlt": "Gladys",
     "toolCall": {
       "statusUsed": "Verwendet",

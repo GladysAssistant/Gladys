@@ -2,9 +2,6 @@ import { RequestStatus } from '../utils/consts';
 import update from 'immutability-helper';
 import uuid from 'uuid';
 
-const TYPING_MIN_TIME = 400;
-const TYPING_MAX_TIME = 600;
-
 const sortMessages = messages => messages.sort((a, b) => a.created_at - b.created_at);
 
 function createActions(store) {
@@ -19,6 +16,9 @@ function createActions(store) {
     },
     async getMessages(state) {
       store.setState({
+        // the chat only listens while it is displayed: a thinking state left in the
+        // store may have missed its end, it must not spin forever
+        gladysIsThinking: false,
         MessageGetStatus: RequestStatus.Getting
       });
       try {
@@ -58,33 +58,34 @@ function createActions(store) {
       });
       newMessages = sortMessages(newMessages);
       store.setState({
-        gladysIsTyping: false,
         messages: newMessages
       });
       actions.scrollToBottom();
     },
-    setGladysTypingStatus(state, payload) {
+    // Driven by the server (message.ai-thinking), from the start of the AI work
+    // to its very end: the tool calls and the answer arrive in between and
+    // don't end it, so the indicator stays until Gladys is really done.
+    setGladysThinkingStatus(state, payload) {
+      const gladysIsThinking = Boolean(payload && payload.thinking);
       store.setState({
-        gladysIsTyping: Boolean(payload && payload.thinking)
+        gladysIsThinking
       });
+      if (gladysIsThinking) {
+        actions.scrollToBottom();
+      }
     },
+    // Displayed as soon as it arrives: while the AI works, the thinking
+    // indicator already tells the user an answer is coming.
     pushMessage(state, message) {
+      const newMessages = sortMessages(
+        update(store.getState().messages, {
+          $push: [message]
+        })
+      );
       store.setState({
-        gladysIsTyping: true
+        messages: newMessages
       });
       actions.scrollToBottom();
-      const randomWait = Math.floor(Math.random() * TYPING_MAX_TIME) + TYPING_MIN_TIME;
-      setTimeout(() => {
-        let newMessages = update(store.getState().messages, {
-          $push: [message]
-        });
-        newMessages = sortMessages(newMessages);
-        store.setState({
-          gladysIsTyping: false,
-          messages: newMessages
-        });
-        actions.scrollToBottom();
-      }, randomWait);
     },
     onKeyPress(state, e) {
       if (e.key === 'Enter' && !e.shiftKey) {
