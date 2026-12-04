@@ -509,8 +509,9 @@ The dashboard shows the first state that applies:
 | `notAnswering`  | none of the above: Gladys gets no answer from Zigbee2mqtt                                                                     | Restart (none with an external broker, which tells what to check)    |
 
 - **Devices to add.** Online, a link to the Discover tab counts the devices of the network not added
-  to Gladys (`GET /discovered` with `filter_existing: false`, those without `id`), kept up to date
-  by the `zigbee2mqtt.discover` messages.
+  to Gladys (`GET /discovered` with `filter_existing: false`, those without `id`; the `native` ones
+  only, [zigbee2mqtt-pairing.md](./zigbee2mqtt-pairing.md) E.5), kept up to date by the
+  `zigbee2mqtt.discover` messages.
 - **Pair** opens the pairing window on a screen of its own
   ([zigbee2mqtt-pairing.md](./zigbee2mqtt-pairing.md), D), which asks for joining as it opens.
 - **A status that cannot be read** shows an error instead of a state guessed from an empty status.

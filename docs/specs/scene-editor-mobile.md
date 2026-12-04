@@ -27,8 +27,9 @@ model that never loses work.
   landscape**: a touch screen at most 500 px high
   (`(max-width: 767.98px), (max-height: 500px) and (pointer: coarse)`, `utils/mobileViewport.js`),
   re-evaluated when it changes (rotation, window resize). Turning a phone must not swap the mobile
-  editor for the desktop one in the middle of an edit. A tablet, a low desktop window and every
-  other screen from 768 px up keep the desktop layout.
+  editor for the desktop one in the middle of an edit. A tablet is higher than 500 px and a low
+  desktop window has a mouse: both keep the desktop layout, as does every other screen from 768 px
+  up.
 - **No data model or API change.** The mobile editor edits the same `scene` object with the same
   mutations as the desktop editor (`front/src/routes/scene/edit-scene/index.js`). The
   variable-path bookkeeping those mutations carry (renaming `{{1.0.…}}` references when steps move)
