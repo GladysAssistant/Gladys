@@ -973,6 +973,7 @@
         "preset": {
           "off": "Aus",
           "frost": "Frostschutz",
+          "frostCooling": "Schutz",
           "away": "Abwesend",
           "comfort": "Komfort",
           "eco": "Eco",
@@ -4561,6 +4562,10 @@
         "sectionProgramming": "Programmierung",
         "deviceRangeHint": "Das Gerät meldet {{min}} – {{max}} °{{unit}}.",
         "deviceRangeApply": "Auf diesen Bereich begrenzen",
+        "rangeUse": {
+          "heating": "Heizen",
+          "cooling": "Kühlen"
+        },
         "rangeSection": "Temperaturbereich"
       },
       "schedule": {
