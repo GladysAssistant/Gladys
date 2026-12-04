@@ -55,5 +55,5 @@ home that stops responding, with nobody around able to diagnose it.
 ## When in doubt
 
 Would a non-technical user get it right without reading documentation? Does the
-home still work offline? Could this live outside the core? If an answer is no,
-rethink the design.
+home still work offline? If an answer is no, rethink the design. Could this live
+outside the core? If yes, put it there.
