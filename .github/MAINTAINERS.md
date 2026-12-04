@@ -116,7 +116,7 @@ following wait for a maintainer even when the paths are open:
   `docs/specs/` (the spec then changes in the same pull request). A fix or
   a small adjustment in an area covered by a spec is not one, as long as it
   leaves the design and every contract unchanged: it leaves the spec alone
-  and stays a core merge, see "Feature specs" in `AGENTS.md`;
+  and is not held back by this rule, see "Feature specs" in `AGENTS.md`;
 - a breaking change of any kind (API, database, dashboard boxes, scene
   actions), or a change in the upgrade path;
 - anything you are not comfortable being the last human to have read.

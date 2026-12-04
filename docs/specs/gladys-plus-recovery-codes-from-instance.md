@@ -7,7 +7,7 @@
 > app with a recovery code (section F). It owns the contract
 > between Gladys, the Gladys Plus Gateway and its JS client. **Rule: a PR that changes the design or
 > a contract described here modifies this file in the same diff; a bug fix or a small adjustment
-> leaves it alone** (see "Feature specs" in `AGENTS.md`).
+> that changes neither leaves it alone** (see "Feature specs" in `AGENTS.md`).
 >
 > Status: **implemented** (Gladys, Gateway and `@gladysassistant/gladys-gateway-js` ≥ 4.23.0).
 

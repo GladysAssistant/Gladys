@@ -1,6 +1,6 @@
 # External integrations in Gladys Assistant
 
-> **Living specification — source of truth.** This spec describes the behavior of external integrations and the contracts binding the monorepo to the ecosystem repos (section C: manifest, host API, WS protocol, store formats). Phase 1 is implemented, and the phase 2 workstreams of sections B.15–B.18 (communication type, mediated network discovery, inbound webhooks, weather type) have shipped since. **Rule: a PR that changes the design or a contract of external integrations modifies this spec in the same diff — spec first, code second; a bug fix or a small adjustment leaves it alone** (see "Feature specs" in `AGENTS.md`). Field feedback (pilot ports, forum) is captured here before being coded.
+> **Living specification — source of truth.** This spec describes the behavior of external integrations and the contracts binding the monorepo to the ecosystem repos (section C: manifest, host API, WS protocol, store formats). Phase 1 is implemented, and the phase 2 workstreams of sections B.15–B.18 (communication type, mediated network discovery, inbound webhooks, weather type) have shipped since. **Rule: a PR that changes the design or a contract of external integrations modifies this spec in the same diff — spec first, code second; a bug fix or a small adjustment that changes neither leaves it alone** (see "Feature specs" in `AGENTS.md`). Field feedback (pilot ports, forum) is captured here before being coded.
 >
 > The spec is split into **one file per topic** in this folder (layout and editing rules below): the framework in `core/`, the contracts in `contracts/`, and one self-contained file per integration type or capability in `capabilities/`.
 
@@ -36,7 +36,7 @@ The spec is a folder, not a file, so that workstreams landing in parallel never 
 ## How to extend this spec
 
 - **A new integration type, capability or workstream is a new file in `capabilities/`** (`capabilities/<topic>.md`, kebab-case topic name), self-contained on the model of the four existing ones. It owns everything it adds — including its contracts: its manifest field, its endpoints, its WebSocket messages and its SDK methods are specified **in that file**, not as rows added to the shared tables of `contracts/` (two branches appending rows to the same table is exactly the conflict this layout removes). The shared contract files describe the v1 core surface and point to `capabilities/` for the rest.
-- **A change to the existing design or to a contract edits the file that owns it**, in the same diff as the code, per the living-spec rule. A bug fix or a small adjustment edits none.
+- **A change to the existing design or to a contract edits the file that owns it**, in the same diff as the code, per the living-spec rule. A bug fix or a small adjustment that changes neither edits none.
 - **Nothing is renumbered, moved or renamed**: paths and section identifiers are cited elsewhere. A file that grows a second topic is split into a new topic file, never renamed.
 - **This README is stable by design**: it describes the layout and the rules, never the list of capabilities. Do not add a per-file map here.
 - Every file starts with the one-line back-link to this README, and its first heading is its title (with the historic section identifier for the files that have one).

@@ -1,6 +1,6 @@
 # Water heater (domestic hot water appliances)
 
-> **Living specification — source of truth.** This document specifies the `water-heater` device feature category: its types, its value semantics, and the contracts integrations and the frontend rely on. **Rule: a PR that changes the water-heater design or one of its contracts modifies this file in the same diff — spec first, code second; a bug fix or a small adjustment leaves it alone** (see "Feature specs" in `AGENTS.md`).
+> **Living specification — source of truth.** This document specifies the `water-heater` device feature category: its types, its value semantics, and the contracts integrations and the frontend rely on. **Rule: a PR that changes the water-heater design or one of its contracts modifies this file in the same diff — spec first, code second; a bug fix or a small adjustment that changes neither leaves it alone** (see "Feature specs" in `AGENTS.md`).
 >
 > This category is designed under `docs/specs/device-feature-categories.md`, the taxonomy's design rules and review checklist. Section D audits this design against that checklist.
 

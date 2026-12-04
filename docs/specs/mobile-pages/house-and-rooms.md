@@ -1,8 +1,8 @@
 # Houses and rooms on a phone
 
 > Part of [`mobile-pages`](README.md) — principles and kit there. **A PR that changes the design
-> described here modifies this file in the same diff; a bug fix or a small adjustment leaves it
-> alone.**
+> described here modifies this file in the same diff; a bug fix or a small adjustment that does not
+> change it leaves it alone.**
 
 ## A. Context
 

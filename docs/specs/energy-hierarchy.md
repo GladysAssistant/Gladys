@@ -3,8 +3,8 @@
 > **Living specification — source of truth.** This document specifies how the energy features of
 > the devices are linked together (`t_device_feature.energy_parent_id`), who maintains those links
 > and what the user can still choose. **Rule: a PR that changes the design or a contract described
-> here modifies this file in the same diff; a bug fix or a small adjustment leaves it alone** (see
-> "Feature specs" in `AGENTS.md`).
+> here modifies this file in the same diff; a bug fix or a small adjustment that changes neither
+> leaves it alone** (see "Feature specs" in `AGENTS.md`).
 >
 > Status: **implemented**.
 
