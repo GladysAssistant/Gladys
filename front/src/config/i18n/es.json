@@ -4373,7 +4373,7 @@
     "deprecationWarning": {
       "title": "Integración obsoleta: migre a la nueva integración",
       "description": "Esta integración incorporada está <b>obsoleta</b>: ya no evoluciona y <b>se eliminará de Gladys a principios de 2027</b>. Se reemplaza por una integración externa mantenida por la comunidad, que cubre sus funciones y sigue mejorándose. No espere: instale la nueva integración ahora y deje de usar esta.",
-      "migrateDevices": "Una vez instalada la nueva integración y añadidos sus dispositivos, haga clic en <b>Migrar</b> en cada uno de sus dispositivos en la pestaña de dispositivos de esta integración: su historial, sus escenas y sus paneles se transfieren al nuevo dispositivo.",
+      "migrateDevices": "Una vez instalada la nueva integración y añadidos allí sus dispositivos, vuelva aquí y haga clic en <b>Migrar</b> en cada dispositivo de esta integración incorporada: su historial, sus escenas y sus paneles se transfieren al nuevo dispositivo.",
       "installButton": "Instalar la nueva integración",
       "documentationLink": "Leer la documentación de la nueva integración"
     },
@@ -4713,7 +4713,7 @@
         "explanationText": "Para insertar una variable, escriba \"{{\". Una variable procede de una casilla situada antes de esta, como \"Establecer una variable\" u \"Obtener valor del dispositivo\", o del activador de la escena cuando este transmite información."
       },
       "smsSend": {
-        "deprecatedTitle": "Acción próximamente obsoleta",
+        "deprecatedTitle": "Acción obsoleta",
         "deprecatedDescription": "Esta acción utiliza la integración incorporada de Free Mobile, que se eliminará de Gladys a principios de 2027. Instale la integración de la comunidad <b>Free Mobile SMS</b>, introduzca sus credenciales de Free Mobile en la sección <b>Mi cuenta</b> de la pestaña <b>Configuración</b> de esa integración, y luego sustituya esta acción por una acción <b>Enviar mensaje</b> dirigida al canal Free Mobile SMS y al usuario de Gladys cuya cuenta esté configurada.",
         "textLabel": "Mensaje",
         "explanationText": "Para insertar una variable en el texto, pulse \"{{\". Una variable procede de una casilla situada antes de esta, como \"Establecer una variable\" u \"Obtener valor del dispositivo\", o del activador de la escena cuando este transmite información.",
@@ -5514,7 +5514,7 @@
     },
     "searchActionsPlaceholder": "Buscar una acción…",
     "searchTriggersPlaceholder": "Buscar un activador…",
-    "deprecatedActionBadge": "Próximamente obsoleto",
+    "deprecatedActionBadge": "Obsoleto",
     "noResultsFound": "Sin resultados",
     "whenSectionTitle": "Cuando",
     "whenSectionSubtitle": "la escena se inicia en cuanto ocurre cualquiera de estos eventos",
