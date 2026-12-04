@@ -1225,7 +1225,7 @@
       "local": "Local",
       "external": "Community",
       "native": "Native",
-      "deprecated": "Soon deprecated",
+      "deprecated": "Deprecated",
       "new": "New",
       "installed": "Installed"
     },
@@ -1721,10 +1721,7 @@
     "free-mobile": {
       "title": "Free Mobile",
       "description": "Send SMS from Gladys using Free Mobile.",
-      "deprecatedWarning": {
-        "title": "Integration soon deprecated",
-        "description": "This built-in integration will be removed in a future version of Gladys. It is replaced by the community integration <b>Free Mobile SMS</b>, which offers the same features and will keep being maintained. Head to the <a href=\"/dashboard/integration/notifications\">integration catalog</a> to install it, then enter your Free Mobile credentials in the <b>My account</b> section of the <b>Configuration</b> tab of that integration — each Gladys user fills in their own. In your scenes, the <b>Send SMS</b> action keeps using this built-in integration: replace it with a <b>Send Message</b> action targeting the Free Mobile SMS channel and the Gladys user whose account is configured."
-      },
+      "migrationSteps": "After installing it, enter your Free Mobile credentials in the <b>My account</b> section of the <b>Configuration</b> tab of the new integration — each Gladys user fills in their own. In your scenes, the <b>Send SMS</b> action still uses this built-in integration: replace it with a <b>Send Message</b> action targeting the Free Mobile SMS channel and the Gladys user whose account is configured.",
       "documentation": "Free Mobile Documentation",
       "introduction": "This plugin allows you to send SMS to your Free cell phone via the notification service provided by Free. Enter your customer ID and the identification key below, which you can find on the <a href=\"https://mobile.free.fr\"> FreeMobile</a> website.",
       "username": "Free Mobile Customer ID",
@@ -3599,8 +3596,8 @@
       "title": "Xiaomi Home",
       "description": "Control Xiaomi home devices with the official hub",
       "deprecatedWarning": {
-        "title": "Deprecated integration",
-        "description": "This integration relies on developer mode on legacy Xiaomi/Aqara gateways, which is no longer available on recent models and app versions. It is no longer maintained for new hardware. Compatible Xiaomi products will be supported via <a href=\"/dashboard/integration/device/matter\">Matter</a>. If you already have a gateway configured in developer mode, it may continue to work."
+        "title": "Deprecated integration: migrate your devices",
+        "description": "This built-in integration is <b>deprecated</b> and <b>will be removed in a future version of Gladys</b>. It relies on developer mode on legacy Xiaomi/Aqara gateways, which no longer exists on recent models and app versions. Don't wait for it to stop working: pair your Xiaomi/Aqara sensors directly with <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, or use <a href=\"/dashboard/integration/device/matter\">Matter</a> for compatible products, then click <b>Migrate</b> on each of your devices to keep their history, your scenes and your dashboards."
       },
       "deviceTab": "Devices",
       "documentation": "Xiaomi documentation",
@@ -4373,7 +4370,13 @@
     "backToIntegrations": "Back to integrations",
     "menuScrollLeft": "Scroll menu left",
     "menuScrollRight": "Scroll menu right",
-    "deprecationWarning": "This built-in integration will soon be <b>deprecated</b> in favor of an equivalent community external integration. Both versions will co-exist in the catalog during the transition — you can keep using this one for now.",
+    "deprecationWarning": {
+      "title": "Deprecated integration: migrate to the new integration",
+      "description": "This built-in integration is <b>deprecated</b>: it no longer evolves and <b>will be removed in a future version of Gladys</b>. It is replaced by a community-maintained external integration that covers its features and keeps being improved. Don't wait: install the new integration now and stop using this one.",
+      "migrateDevices": "Once the new integration is installed and your devices are added, click <b>Migrate</b> on each of your devices in this integration's devices tab: their history, your scenes and your dashboards are moved to the new device.",
+      "installButton": "Install the new integration",
+      "documentationLink": "Read the new integration's documentation"
+    },
     "thermostat": {
       "title": "Thermostat",
       "description": "Create virtual thermostats, or programme the ones you already have",

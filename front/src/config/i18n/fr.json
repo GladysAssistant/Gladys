@@ -1225,7 +1225,7 @@
       "local": "Local",
       "external": "Communauté",
       "native": "Natif",
-      "deprecated": "Bientôt dépréciée",
+      "deprecated": "Dépréciée",
       "new": "Nouveau",
       "installed": "Installée"
     },
@@ -2098,10 +2098,7 @@
     "free-mobile": {
       "title": "Free Mobile",
       "description": "Envoyer des sms depuis Gladys grâce à Free Mobile.",
-      "deprecatedWarning": {
-        "title": "Intégration bientôt dépréciée",
-        "description": "Cette intégration native sera supprimée dans une prochaine version de Gladys. Elle est remplacée par l'intégration communautaire <b>Free Mobile SMS</b>, qui offre les mêmes fonctionnalités et continuera d'être maintenue. Rendez-vous dans le <a href=\"/dashboard/integration/notifications\">catalogue des intégrations</a> pour l'installer, puis renseignez vos identifiants Free Mobile dans le bloc <b>Mon compte</b> de l'onglet <b>Configuration</b> de cette intégration — chaque utilisateur Gladys saisit les siens. Dans vos scènes, l'action <b>Envoyer un sms</b> continue d'utiliser cette intégration native : remplacez-la par une action <b>Envoyer un message</b> ciblant le canal Free Mobile SMS et l'utilisateur Gladys dont le compte est configuré."
-      },
+      "migrationSteps": "Après l'installation, renseignez vos identifiants Free Mobile dans le bloc <b>Mon compte</b> de l'onglet <b>Configuration</b> de la nouvelle intégration — chaque utilisateur Gladys saisit les siens. Dans vos scènes, l'action <b>Envoyer un sms</b> utilise encore cette intégration native : remplacez-la par une action <b>Envoyer un message</b> ciblant le canal Free Mobile SMS et l'utilisateur Gladys dont le compte est configuré.",
       "documentation": "Documentation Free Mobile",
       "introduction": "Ce plugin vous permet d'envoyer des sms à votre portable Free via le service de notification proposé par Free. Entrez votre identifiant client et la clé d'identification ci-dessous que vous retrouverez sur le site <a href=\"https://mobile.free.fr\"> FreeMobile</a>.",
       "username": "Identifiant client Free Mobile",
@@ -3927,8 +3924,8 @@
       "title": "Xiaomi Home",
       "description": "Gérez les appareils Xiaomi via le pont Xiaomi.",
       "deprecatedWarning": {
-        "title": "Intégration obsolète",
-        "description": "Cette intégration repose sur le mode développeur des anciennes passerelles Xiaomi/Aqara, qui n'est plus accessible sur les modèles et applications récents. Elle n'est plus maintenue pour les nouveaux équipements. Les produits Xiaomi compatibles seront pris en charge via <a href=\"/dashboard/integration/device/matter\">Matter</a>. Si vous possédez déjà une passerelle configurée en mode développeur, elle peut continuer à fonctionner."
+        "title": "Intégration dépréciée : migrez vos appareils",
+        "description": "Cette intégration native est <b>dépréciée</b> et <b>sera supprimée dans une prochaine version de Gladys</b>. Elle repose sur le mode développeur des anciennes passerelles Xiaomi/Aqara, qui n'existe plus sur les modèles et applications récents. N'attendez pas qu'elle cesse de fonctionner : appairez vos capteurs Xiaomi/Aqara directement avec <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, ou passez par <a href=\"/dashboard/integration/device/matter\">Matter</a> pour les produits compatibles, puis cliquez sur <b>Migrer</b> sur chacun de vos appareils pour conserver leur historique, vos scènes et vos tableaux de bord."
       },
       "deviceTab": "Appareils",
       "documentation": "Documentation Xiaomi",
@@ -4373,7 +4370,13 @@
     "backToIntegrations": "Retour aux intégrations",
     "menuScrollLeft": "Faire défiler le menu vers la gauche",
     "menuScrollRight": "Faire défiler le menu vers la droite",
-    "deprecationWarning": "Cette intégration native sera bientôt <b>dépréciée</b> au profit d'une intégration externe équivalente maintenue par la communauté. Les deux versions vont co-exister dans le catalogue pendant la transition — vous pouvez continuer à utiliser celle-ci pour le moment.",
+    "deprecationWarning": {
+      "title": "Intégration dépréciée : migrez vers la nouvelle intégration",
+      "description": "Cette intégration native est <b>dépréciée</b> : elle n'évolue plus et <b>sera supprimée dans une prochaine version de Gladys</b>. Elle est remplacée par une intégration externe maintenue par la communauté, qui reprend ses fonctionnalités et continue d'être améliorée. N'attendez pas : installez la nouvelle intégration dès maintenant et cessez d'utiliser celle-ci.",
+      "migrateDevices": "Une fois la nouvelle intégration installée et vos appareils ajoutés, cliquez sur <b>Migrer</b> sur chacun de vos appareils dans l'onglet des appareils de cette intégration : leur historique, vos scènes et vos tableaux de bord sont transférés vers le nouvel appareil.",
+      "installButton": "Installer la nouvelle intégration",
+      "documentationLink": "Lire la documentation de la nouvelle intégration"
+    },
     "thermostat": {
       "title": "Thermostat",
       "description": "Créez des thermostats virtuels, ou programmez ceux que vous avez déjà",
