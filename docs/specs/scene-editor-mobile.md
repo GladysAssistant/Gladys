@@ -434,7 +434,7 @@ From 768 px the forms are untouched.
 - Dark mode is the app-wide inversion; colors that carry a meaning (destructive actions, the
   switch, the floating "+") are inverted back to themselves.
 
-## G. Designed, not built yet (phase 2)
+## G. Designed, not built yet
 
 - "Weekdays / Weekend / Every day" shortcuts above the day toggles.
 - **"Insert a value" chip bar** above text fields accepting variables, replacing the typed `{{`.
