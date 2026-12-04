@@ -119,6 +119,13 @@ const readValues = {
       return scaleValue(valueFromDevice, deviceFeature, 0);
     },
   },
+  [DEVICE_FEATURE_CATEGORIES.TEMPERATURE_SENSOR]: {
+    // Tuya reports temperatures in tenths of a degree (e.g. 540 -> 54.0 °C)
+    // unless the device specification says otherwise.
+    [DEVICE_FEATURE_TYPES.SENSOR.DECIMAL]: (valueFromDevice, deviceFeature) => {
+      return scaleValue(valueFromDevice, deviceFeature, 1);
+    },
+  },
   [DEVICE_FEATURE_CATEGORIES.ENERGY_PRODUCTION_SENSOR]: {
     [DEVICE_FEATURE_TYPES.ENERGY_PRODUCTION_SENSOR.INDEX]: (valueFromDevice, deviceFeature) => {
       return scaleValue(valueFromDevice, deviceFeature, 2);

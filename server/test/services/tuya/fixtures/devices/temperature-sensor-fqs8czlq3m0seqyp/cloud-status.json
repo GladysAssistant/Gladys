@@ -1,0 +1,9 @@
+{
+  "result": [
+    { "code": "va_temperature", "value": 540 },
+    { "code": "temp_unit_convert", "value": "c" },
+    { "code": "maxtemp_set", "value": 1200 },
+    { "code": "minitemp_set", "value": -400 },
+    { "code": "temp_alarm", "value": "cancel" }
+  ]
+}

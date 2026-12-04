@@ -1,0 +1,78 @@
+{
+  "id": "temperature-sensor-device-id",
+  "name": "Ballon",
+  "product_name": "Temperature sensor",
+  "model": "Temperature sensor",
+  "product_id": "fqs8czlq3m0seqyp",
+  "product_key": null,
+  "local_key": "local-key",
+  "ip": "10.0.0.30",
+  "cloud_ip": "82.0.0.30",
+  "protocol_version": "3.3",
+  "local_override": true,
+  "online": true,
+  "specifications": {
+    "category": "wsdcg",
+    "functions": [],
+    "status": [
+      {
+        "code": "va_temperature",
+        "name": "Temperature",
+        "type": "Integer",
+        "values": {
+          "unit": "℃",
+          "min": -400,
+          "max": 1200,
+          "scale": 1,
+          "step": 1
+        }
+      },
+      {
+        "code": "temp_unit_convert",
+        "name": "Temperature unit",
+        "type": "Enum",
+        "values": {
+          "range": ["c", "f"]
+        }
+      },
+      {
+        "code": "maxtemp_set",
+        "name": "Max temperature alarm",
+        "type": "Integer",
+        "values": {
+          "unit": "℃",
+          "min": -400,
+          "max": 1200,
+          "scale": 1,
+          "step": 1
+        }
+      },
+      {
+        "code": "minitemp_set",
+        "name": "Min temperature alarm",
+        "type": "Integer",
+        "values": {
+          "unit": "℃",
+          "min": -400,
+          "max": 1200,
+          "scale": 1,
+          "step": 1
+        }
+      },
+      {
+        "code": "temp_alarm",
+        "name": "Temperature alarm",
+        "type": "Enum",
+        "values": {
+          "range": ["loweralarm", "upperalarm", "cancel"]
+        }
+      }
+    ]
+  },
+  "properties": {
+    "properties": []
+  },
+  "thing_model": {
+    "services": []
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "external_id": "tuya:temperature-sensor-device-id",
+  "device_type": "temperature-sensor",
+  "params": [
+    {
+      "name": "DEVICE_ID",
+      "value": "temperature-sensor-device-id"
+    },
+    {
+      "name": "LOCAL_KEY",
+      "value": "local-key"
+    },
+    {
+      "name": "IP_ADDRESS",
+      "value": "10.0.0.30"
+    },
+    {
+      "name": "CLOUD_READ_STRATEGY",
+      "value": "legacy"
+    },
+    {
+      "name": "LOCAL_OVERRIDE",
+      "value": true
+    },
+    {
+      "name": "PROTOCOL_VERSION",
+      "value": "3.3"
+    },
+    {
+      "name": "PRODUCT_ID",
+      "value": "fqs8czlq3m0seqyp"
+    }
+  ],
+  "features": [
+    {
+      "external_id": "tuya:temperature-sensor-device-id:va_temperature",
+      "selector": "tuya-temperature-sensor-device-id-va-temperature",
+      "category": "temperature-sensor",
+      "type": "decimal",
+      "scale": 1,
+      "last_value": 0
+    }
+  ]
+}

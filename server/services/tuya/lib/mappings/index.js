@@ -1,19 +1,23 @@
 const globalCloud = require('./cloud/global');
 const smartMeterCloud = require('./cloud/smart-meter');
 const smartSocketCloud = require('./cloud/smart-socket');
+const temperatureSensorCloud = require('./cloud/temperature-sensor');
 
 const globalLocal = require('./local/global');
 const smartMeterLocal = require('./local/smart-meter');
 const smartSocketLocal = require('./local/smart-socket');
+const temperatureSensorLocal = require('./local/temperature-sensor');
 
 const DEVICE_TYPES = {
   SMART_METER: 'smart-meter',
   SMART_SOCKET: 'smart-socket',
+  TEMPERATURE_SENSOR: 'temperature-sensor',
   UNKNOWN: 'unknown',
 };
 
 const SWITCH_CODES = new Set(['switch', 'switch_1', 'switch_2', 'power']);
 const SMART_METER_CODES = new Set(['total_power', 'forward_energy_total', 'voltage_a', 'current_a']);
+const TEMPERATURE_SENSOR_CODES = new Set(['va_temperature']);
 
 const SMART_SOCKET = {
   DEVICE_TYPE_NAME: DEVICE_TYPES.SMART_SOCKET,
@@ -35,7 +39,19 @@ const SMART_METER = {
   LOCAL_MAPPINGS: smartMeterLocal,
 };
 
-const LIST_DEVICE_TYPES = [SMART_SOCKET, SMART_METER];
+const TEMPERATURE_SENSOR = {
+  DEVICE_TYPE_NAME: DEVICE_TYPES.TEMPERATURE_SENSOR,
+  // wsdcg: Tuya "temperature and humidity sensor" category.
+  CATEGORIES: new Set(['wsdcg']),
+  PRODUCT_IDS: new Set(['fqs8czlq3m0seqyp']),
+  // No keyword: "temperature" in a model name is too broad (thermostats, lights...).
+  KEYWORDS: [],
+  REQUIRED_CODES: TEMPERATURE_SENSOR_CODES,
+  CLOUD_MAPPINGS: temperatureSensorCloud,
+  LOCAL_MAPPINGS: temperatureSensorLocal,
+};
+
+const LIST_DEVICE_TYPES = [SMART_SOCKET, SMART_METER, TEMPERATURE_SENSOR];
 
 const normalizeCode = (code) => {
   if (!code) {

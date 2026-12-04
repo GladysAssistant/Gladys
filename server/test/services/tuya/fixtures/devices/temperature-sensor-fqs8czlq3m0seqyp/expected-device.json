@@ -1,0 +1,41 @@
+{
+  "name": "Ballon",
+  "external_id": "tuya:temperature-sensor-device-id",
+  "selector": "tuya-temperature-sensor-device-id",
+  "device_type": "temperature-sensor",
+  "model": "Temperature sensor",
+  "product_id": "fqs8czlq3m0seqyp",
+  "product_key": null,
+  "online": true,
+  "poll_frequency": 10000,
+  "should_poll": true,
+  "params": {
+    "CLOUD_READ_STRATEGY": "legacy",
+    "DEVICE_ID": "temperature-sensor-device-id",
+    "LOCAL_KEY": "local-key",
+    "IP_ADDRESS": "10.0.0.30",
+    "CLOUD_IP": "82.0.0.30",
+    "LOCAL_OVERRIDE": true,
+    "PROTOCOL_VERSION": "3.3",
+    "PRODUCT_ID": "fqs8czlq3m0seqyp"
+  },
+  "tuya_mapping": {
+    "ignored_local_dps": ["9", "10", "11", "14", "23"],
+    "ignored_cloud_codes": ["temp_unit_convert", "maxtemp_set", "minitemp_set", "temp_alarm"]
+  },
+  "features": [
+    {
+      "name": "Temperature",
+      "external_id": "tuya:temperature-sensor-device-id:va_temperature",
+      "selector": "tuya-temperature-sensor-device-id-va-temperature",
+      "category": "temperature-sensor",
+      "type": "decimal",
+      "read_only": true,
+      "has_feedback": false,
+      "min": -400,
+      "max": 1200,
+      "unit": "celsius",
+      "scale": 1
+    }
+  ]
+}

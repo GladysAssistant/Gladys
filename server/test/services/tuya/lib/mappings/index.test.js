@@ -88,6 +88,15 @@ describe('Tuya mappings index', () => {
     const smartMeterLocal = getLocalMapping(DEVICE_TYPES.SMART_METER);
     expect(smartMeterLocal.strict).to.equal(true);
     expect(smartMeterLocal.dps.total_power).to.equal(115);
+
+    const temperatureSensorCloud = getCloudMapping(DEVICE_TYPES.TEMPERATURE_SENSOR);
+    expect(temperatureSensorCloud.va_temperature).to.be.an('object');
+    expect(temperatureSensorCloud.ignoredCodes).to.include('temp_alarm');
+
+    const temperatureSensorLocal = getLocalMapping(DEVICE_TYPES.TEMPERATURE_SENSOR);
+    expect(temperatureSensorLocal.strict).to.equal(true);
+    expect(temperatureSensorLocal.dps.va_temperature).to.equal(1);
+    expect(temperatureSensorLocal.ignoredDps).to.include('14');
   });
 
   it('should detect device types', () => {
@@ -161,6 +170,24 @@ describe('Tuya mappings index', () => {
       model: 'DIN Smart Meter',
     });
     expect(smartMeterByTopLevelStatus).to.equal(DEVICE_TYPES.SMART_METER);
+
+    const temperatureSensorByProductId = getDeviceType({
+      specifications: {},
+      product_id: 'fqs8czlq3m0seqyp',
+    });
+    expect(temperatureSensorByProductId).to.equal(DEVICE_TYPES.TEMPERATURE_SENSOR);
+
+    const temperatureSensorByCategoryAndCode = getDeviceType({
+      specifications: { category: 'wsdcg', functions: [], status: [{ code: 'va_temperature' }] },
+      model: 'Temperature sensor',
+    });
+    expect(temperatureSensorByCategoryAndCode).to.equal(DEVICE_TYPES.TEMPERATURE_SENSOR);
+
+    const unknownTemperatureSensorWithoutCode = getDeviceType({
+      specifications: { category: 'wsdcg', functions: [], status: [] },
+      model: 'Temperature sensor',
+    });
+    expect(unknownTemperatureSensorWithoutCode).to.equal(DEVICE_TYPES.UNKNOWN);
 
     const socketByMergedSources = getDeviceType({
       specifications: {

@@ -166,6 +166,18 @@ describe('Tuya device mapping', () => {
         ]('149241', { scale: 2 });
         expect(result).to.eq(1492.41);
       });
+      it('temperature uses default scale when feature scale is missing', () => {
+        const result = readValues[DEVICE_FEATURE_CATEGORIES.TEMPERATURE_SENSOR][DEVICE_FEATURE_TYPES.SENSOR.DECIMAL](
+          540,
+        );
+        expect(result).to.eq(54);
+      });
+      it('temperature with scale', () => {
+        const result = readValues[DEVICE_FEATURE_CATEGORIES.TEMPERATURE_SENSOR][
+          DEVICE_FEATURE_TYPES.SENSOR.DECIMAL
+        ](-45, { scale: 1 });
+        expect(result).to.eq(-4.5);
+      });
       it('production index uses default scale when feature scale is missing', () => {
         const result = readValues[DEVICE_FEATURE_CATEGORIES.ENERGY_PRODUCTION_SENSOR][
           DEVICE_FEATURE_TYPES.ENERGY_PRODUCTION_SENSOR.INDEX
