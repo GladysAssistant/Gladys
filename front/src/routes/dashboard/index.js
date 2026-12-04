@@ -8,6 +8,22 @@ import dashboardActions from '../../actions/dashboard';
 import mainActions from '../../actions/main';
 import { JOB_TYPES, WEBSOCKET_MESSAGE_TYPES } from '../../../../server/utils/constants';
 import get from 'get-value';
+import { declareReloadablePage } from '../../utils/reloadablePage';
+import { setDashboardAnchor, takeDashboardAnchor, findVisibleWidget, holdElementAt } from '../../utils/dashboardAnchor';
+
+// The widgets of the dashboard, in page order (their slots are display: contents: what is seen is
+// their first child)
+const getVisibleSlots = () =>
+  Array.from(document.querySelectorAll('[data-box-slot]')).map(slot => ({
+    element: slot.firstElementChild,
+    x: Number(slot.getAttribute('data-x')),
+    y: Number(slot.getAttribute('data-y'))
+  }));
+
+const getSlotCard = (x, y) => {
+  const slot = document.querySelector(`[data-box-slot][data-x="${x}"][data-y="${y}"]`);
+  return slot ? slot.firstElementChild : null;
+};
 
 // dashboard actions plus the shared setTabletMode (main.js), used by the
 // ?tablet_mode_house=<house_selector> URL param below to activate tablet mode
@@ -130,9 +146,10 @@ class Dashboard extends Component {
         loading: false
       });
     } catch (e) {
+      // a failure of a dashboard the user already left says nothing about the one displayed
       this.setState({
         loading: false,
-        currentDashboardLoadFailed: true
+        ...(this.state.currentDashboardSelector === selector ? { currentDashboardLoadFailed: true } : {})
       });
       console.error(e);
     }
@@ -271,8 +288,50 @@ class Dashboard extends Component {
     });
   };
 
-  editDashboard = () => {
-    route(`/dashboard/${this.state.currentDashboard.selector}/edit`);
+  // The editor opens on the widget the user was looking at (dashboardAnchor): the editor is taller
+  // than the dashboard, the same scroll position would land on another widget. A target names a
+  // widget and what to do with it there (the long-press menu: its settings, "Move to…", select it).
+  openEditor = target => {
+    const { selector } = this.state.currentDashboard;
+    let anchor = findVisibleWidget(getVisibleSlots());
+    if (target && target.x !== undefined) {
+      const card = getSlotCard(target.x, target.y);
+      anchor = { x: target.x, y: target.y, offset: card ? Math.round(card.getBoundingClientRect().top) : 0 };
+    }
+    setDashboardAnchor(anchor || target ? { ...(anchor || {}), ...(target || {}), selector, target: 'editor' } : null);
+    route(`/dashboard/${selector}/edit`);
+  };
+
+  editDashboard = () => this.openEditor(null);
+
+  openAddMenu = () => this.setState({ quickAddMenuOpen: true });
+
+  closeAddMenu = () => this.setState({ quickAddMenuOpen: false });
+
+  // A change made from the dashboard itself (QuickEditor) is already saved: the page shows it
+  onDashboardSaved = dashboard => {
+    // a configuration fetch started before the save is older than it: its answer must not
+    // overwrite the saved dashboard (fetchDashboardConfig drops a superseded generation)
+    if (dashboard && dashboard.selector) {
+      const generation = (this.dashboardConfigGenerations.get(dashboard.selector) || 0) + 1;
+      this.dashboardConfigGenerations.set(dashboard.selector, generation);
+    }
+    this.storeDashboardConfig(dashboard);
+    if (dashboard && dashboard.selector === this.state.currentDashboardSelector) {
+      this.setState({ currentDashboard: dashboard });
+    }
+  };
+
+  // Back from the editor: the dashboard opens on the widget the editor was showing
+  applyAnchorFromEditor = () => {
+    const { currentDashboard, loading } = this.state;
+    if (!currentDashboard || loading) {
+      return;
+    }
+    const anchor = takeDashboardAnchor(currentDashboard.selector, 'viewer');
+    if (anchor) {
+      requestAnimationFrame(() => holdElementAt(() => getSlotCard(anchor.x, anchor.y), anchor.offset));
+    }
   };
 
   isBrowserFullScreenCompatible = () => {
@@ -372,6 +431,9 @@ class Dashboard extends Component {
   }
 
   componentDidMount() {
+    // A dashboard is only looked at: it can be reloaded by itself when Gladys is back
+    // after an outage (utils/reloadablePage.js)
+    this.pageIsNoLongerReloadable = declareReloadablePage();
     this.init();
     this.getGatewayRecoveryCodesState();
     document.addEventListener('fullscreenchange', this.onFullScreenChange, false);
@@ -414,14 +476,22 @@ class Dashboard extends Component {
       // (device_features arrays…), so swapping in an equal-but-fresh object
       // would make every widget refetch and flash its loader a second time
       // right after the instant cached render
-      if (
-        currentDashboard &&
-        this.state.currentDashboardSelector === selector &&
-        JSON.stringify(this.state.currentDashboard) !== JSON.stringify(currentDashboard)
-      ) {
-        this.setState({ currentDashboard });
+      if (currentDashboard && this.state.currentDashboardSelector === selector) {
+        const changed = JSON.stringify(this.state.currentDashboard) !== JSON.stringify(currentDashboard);
+        // the dashboard displayed now was loaded: a previous one that failed no longer
+        // says "could not be loaded"
+        if (changed || this.state.currentDashboardLoadFailed) {
+          this.setState({
+            ...(changed ? { currentDashboard } : {}),
+            currentDashboardLoadFailed: false
+          });
+        }
       }
     } catch (e) {
+      // the dashboard asked for could not be loaded: said on it, not on another one
+      if (this.state.currentDashboardSelector === selector) {
+        this.setState({ currentDashboardLoadFailed: true });
+      }
       console.error(e);
     }
   };
@@ -430,9 +500,11 @@ class Dashboard extends Component {
     if (prevProps.currentUrl !== this.props.currentUrl) {
       this.switchToDashboardFromUrl();
     }
+    this.applyAnchorFromEditor();
   }
 
   componentWillUnmount() {
+    this.pageIsNoLongerReloadable();
     document.removeEventListener('fullscreenchange', this.onFullScreenChange, false);
     document.removeEventListener('webkitfullscreenchange', this.onFullScreenChange, false);
     document.removeEventListener('mozfullscreenchange', this.onFullScreenChange, false);
@@ -460,11 +532,13 @@ class Dashboard extends Component {
       gatewayInstanceNotFound,
       gatewayRecoveryCodesMissing,
       loading,
+      getDashboardsError,
       currentDashboardLoadFailed,
       browserFullScreenCompatible,
       duckDbMigrationJob,
       tabletModeParamError,
-      tabletModeActivationFailed
+      tabletModeActivationFailed,
+      quickAddMenuOpen
     }
   ) {
     const dashboardConfigured =
@@ -482,7 +556,11 @@ class Dashboard extends Component {
     // or failed).
     const currentDashboardResolved =
       !loading && (dashboardListEmpty || Boolean(currentDashboard) || currentDashboardLoadFailed);
-    const dashboardNotConfigured = currentDashboardResolved && !dashboardConfigured;
+    // A list or a dashboard that could not be loaded is not a dashboard without widget:
+    // the first-run checklist ("0 of 4, connect your devices") would tell a user whose
+    // Gladys is restarting that their home is empty
+    const dashboardLoadFailed = !loading && Boolean(getDashboardsError || currentDashboardLoadFailed);
+    const dashboardNotConfigured = currentDashboardResolved && !dashboardConfigured && !dashboardLoadFailed;
     if (props.gatewayAccountExpired === true) {
       return <GatewayAccountExpired />;
     }
@@ -501,10 +579,16 @@ class Dashboard extends Component {
         gatewayRecoveryCodesMissing={gatewayRecoveryCodesMissing}
         loading={loading}
         dashboardNotConfigured={dashboardNotConfigured}
+        dashboardLoadFailed={dashboardLoadFailed}
         browserFullScreenCompatible={browserFullScreenCompatible}
         toggleDashboardDropdown={this.toggleDashboardDropdown}
         redirectToDashboard={this.redirectToDashboard}
         editDashboard={this.editDashboard}
+        openEditor={this.openEditor}
+        quickAddMenuOpen={quickAddMenuOpen}
+        openAddMenu={this.openAddMenu}
+        closeAddMenu={this.closeAddMenu}
+        onDashboardSaved={this.onDashboardSaved}
         toggleFullScreen={this.toggleFullScreen}
         toggleDefineTabletMode={this.toggleDefineTabletMode}
         fullScreen={props.fullScreen}

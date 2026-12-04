@@ -1,5 +1,6 @@
 const { expect } = require('chai');
 const sinon = require('sinon').createSandbox();
+const fs = require('fs');
 const path = require('path');
 const EventEmitter = require('events');
 const proxyquire = require('proxyquire').noCallThru();
@@ -162,7 +163,14 @@ describe('zigbee2mqtt installz2mContainer', () => {
         mqttExist: false,
         mqttRunning: false,
         networkModeValid: true,
+        configured: null,
+        stopped: false,
+        stoppedAt: null,
+        setupPending: false,
+        updatePending: false,
+        serviceStarted: false,
         usbConfigured: false,
+        dongleMissing: false,
         networkAdapterConfigured: false,
         z2mEnabled: true,
         zigbee2mqttConnected: false,
@@ -170,6 +178,8 @@ describe('zigbee2mqtt installz2mContainer', () => {
         zigbee2mqttExist: true,
         zigbee2mqttRunning: false,
         coordinatorFirmware: null,
+        z2mVersion: null,
+        deviceCount: null,
         z2mContainerError: null,
         ezspFallback: false,
         mqttConnectionError: null,
@@ -219,7 +229,14 @@ describe('zigbee2mqtt installz2mContainer', () => {
         mqttExist: false,
         mqttRunning: false,
         networkModeValid: true,
+        configured: null,
+        stopped: false,
+        stoppedAt: null,
+        setupPending: false,
+        updatePending: false,
+        serviceStarted: false,
         usbConfigured: false,
+        dongleMissing: false,
         networkAdapterConfigured: false,
         z2mEnabled: true,
         zigbee2mqttConnected: false,
@@ -227,6 +244,8 @@ describe('zigbee2mqtt installz2mContainer', () => {
         zigbee2mqttExist: true,
         zigbee2mqttRunning: false,
         coordinatorFirmware: null,
+        z2mVersion: null,
+        deviceCount: null,
         z2mContainerError: null,
         ezspFallback: false,
         mqttConnectionError: null,
@@ -280,6 +299,52 @@ describe('zigbee2mqtt installz2mContainer', () => {
     assert.notCalled(gladys.system.createContainer);
     // Restarted on the configuration written with the new adapter: a later setup finds nothing to change
     assert.calledOnceWithExactly(gladys.system.restartContainer, container.id);
+  });
+
+  it('should save the password of the interface before Zigbee2mqtt restarts with it', async () => {
+    // PREPARE
+    const config = { z2mDriverPath: '/dev/ttyUSB0', z2mFrontendAuthToken: 'interface-password' };
+    gladys.variable = { setValue: fake.resolves(null), destroy: fake.resolves(null) };
+    gladys.system.getContainers = fake.resolves([container]);
+    gladys.system.pull = fake.rejects(new Error('docker fail pull'));
+    zigbee2mqttManager.configureContainer = fake.resolves({ configChanged: true, adapterChanged: true });
+    sinon.stub(logger, 'error');
+    // EXECUTE
+    const promise = zigbee2mqttManager.installZ2mContainer(config);
+    // ASSERT
+    await expect(promise).to.be.rejectedWith('docker fail pull');
+    logger.error.restore();
+    // Restarted with the password, which Gladys knows although the installation failed
+    assert.calledOnceWithExactly(gladys.system.restartContainer, container.id);
+    assert.calledOnceWithExactly(gladys.variable.setValue, 'Z2M_FRONTEND_AUTH_TOKEN', 'interface-password', serviceId);
+    assert.callOrder(gladys.variable.setValue, gladys.system.restartContainer);
+  });
+
+  it('should restart Zigbee2mqtt with its password even when Gladys fails to save it', async () => {
+    // PREPARE
+    const config = { z2mDriverPath: '/dev/ttyUSB0', z2mFrontendAuthToken: 'interface-password' };
+    gladys.variable = { setValue: fake.rejects(new Error('database locked')), destroy: fake.resolves(null) };
+    gladys.system.getContainers = fake.resolves([container]);
+    zigbee2mqttManager.configureContainer = fake.resolves({ configChanged: true, adapterChanged: false });
+    sinon.stub(logger, 'error');
+    // EXECUTE
+    await zigbee2mqttManager.installZ2mContainer(config);
+    // ASSERT
+    assert.calledWithMatch(logger.error, 'Zigbee2mqtt: failed to save the password of its interface:');
+    logger.error.restore();
+    // The file asks for the password: restarted, Zigbee2mqtt protects its interface; the next start reads it back
+    assert.calledOnceWithExactly(gladys.system.restartContainer, container.id);
+  });
+
+  it('should forget the password of the interface the file reads from another file', async () => {
+    // PREPARE
+    const config = { z2mDriverPath: '/dev/ttyUSB0', z2mFrontendAuthToken: null };
+    gladys.variable = { setValue: fake.resolves(null), destroy: fake.resolves(null) };
+    // EXECUTE
+    await zigbee2mqttManager.installZ2mContainer(config);
+    // ASSERT
+    assert.calledOnceWithExactly(gladys.variable.destroy, 'Z2M_FRONTEND_AUTH_TOKEN', serviceId);
+    assert.notCalled(gladys.variable.setValue);
   });
 
   it('should create the z2m container without USB device in network mode', async () => {
@@ -372,6 +437,54 @@ describe('zigbee2mqtt installz2mContainer', () => {
     assert.notCalled(zigbee2mqttManager.restoreZ2mBackup);
   });
 
+  describe('dongle stored by its /dev/serial/by-id/ link, the container on its port', () => {
+    const BY_ID_PATH = '/dev/serial/by-id/usb-ITead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_1234567890-if00-port0';
+    let realpath;
+
+    beforeEach(() => {
+      realpath = sinon.stub(fs.promises, 'realpath');
+      realpath.withArgs('/dev/ttyUSB0').resolves('/dev/ttyUSB0');
+      // An update postponed for want of Internet or disk space, the new image is missing (see init)
+      zigbee2mqttManager.imagePullFailures = { [z2mContainerDescriptor.Image]: new Error('docker fail pull') };
+    });
+
+    afterEach(() => {
+      realpath.restore();
+    });
+
+    it('should keep the container running on the same dongle until its image is downloaded', async () => {
+      realpath.withArgs(BY_ID_PATH).resolves('/dev/ttyUSB0');
+      await zigbee2mqttManager.installZ2mContainer({ z2mDriverPath: BY_ID_PATH });
+      assert.notCalled(gladys.system.stopContainer);
+      assert.notCalled(gladys.system.removeContainer);
+      assert.notCalled(gladys.system.createContainer);
+      // Stopped, started again as is
+      assert.calledOnceWithExactly(gladys.system.restartContainer, containerStopped.id);
+      expect(zigbee2mqttManager.zigbee2mqttExist).to.equal(true);
+    });
+
+    it('should update the restart policy of the container kept on the same dongle', async () => {
+      realpath.withArgs(BY_ID_PATH).resolves('/dev/ttyUSB0');
+      gladys.system.inspectContainer = fake.resolves({
+        ...containerDescription,
+        HostConfig: { ...containerDescription.HostConfig, RestartPolicy: { Name: 'no' } },
+      });
+      await zigbee2mqttManager.installZ2mContainer({ z2mDriverPath: BY_ID_PATH });
+      assert.notCalled(gladys.system.removeContainer);
+      assert.calledOnceWithExactly(gladys.system.updateContainer, containerStopped.id, {
+        RestartPolicy: { Name: 'always' },
+      });
+    });
+
+    it('should not keep the container of another dongle', async () => {
+      realpath.withArgs(BY_ID_PATH).resolves('/dev/ttyUSB1');
+      const promise = zigbee2mqttManager.installZ2mContainer({ z2mDriverPath: BY_ID_PATH });
+      await expect(promise).to.be.rejectedWith('docker fail pull');
+      assert.notCalled(gladys.system.stopContainer);
+      assert.notCalled(gladys.system.removeContainer);
+    });
+  });
+
   it('should keep the z2m container of an already configured network coordinator', async () => {
     // PREPARE
     const config = { z2mAdapterMode: 'network', z2mNetworkAdapterUrl: 'tcp://192.168.1.20:6638' };
@@ -429,7 +542,14 @@ describe('zigbee2mqtt installz2mContainer', () => {
         mqttExist: false,
         mqttRunning: false,
         networkModeValid: true,
+        configured: null,
+        stopped: false,
+        stoppedAt: null,
+        setupPending: false,
+        updatePending: false,
+        serviceStarted: false,
         usbConfigured: false,
+        dongleMissing: false,
         networkAdapterConfigured: false,
         z2mEnabled: true,
         zigbee2mqttConnected: false,
@@ -437,6 +557,8 @@ describe('zigbee2mqtt installz2mContainer', () => {
         zigbee2mqttExist: true,
         zigbee2mqttRunning: false,
         coordinatorFirmware: null,
+        z2mVersion: null,
+        deviceCount: null,
         z2mContainerError: null,
         ezspFallback: false,
         mqttConnectionError: null,
@@ -595,7 +717,14 @@ describe('zigbee2mqtt installz2mContainer', () => {
         mqttExist: false,
         mqttRunning: false,
         networkModeValid: true,
+        configured: null,
+        stopped: false,
+        stoppedAt: null,
+        setupPending: false,
+        updatePending: false,
+        serviceStarted: false,
         usbConfigured: false,
+        dongleMissing: false,
         networkAdapterConfigured: false,
         z2mEnabled: false,
         zigbee2mqttConnected: false,
@@ -603,6 +732,8 @@ describe('zigbee2mqtt installz2mContainer', () => {
         zigbee2mqttExist: false,
         zigbee2mqttRunning: false,
         coordinatorFirmware: null,
+        z2mVersion: null,
+        deviceCount: null,
         z2mContainerError: null,
         ezspFallback: false,
         mqttConnectionError: null,
@@ -638,7 +769,14 @@ describe('zigbee2mqtt installz2mContainer', () => {
         mqttExist: false,
         mqttRunning: false,
         networkModeValid: true,
+        configured: null,
+        stopped: false,
+        stoppedAt: null,
+        setupPending: false,
+        updatePending: false,
+        serviceStarted: false,
         usbConfigured: false,
+        dongleMissing: false,
         networkAdapterConfigured: false,
         z2mEnabled: false,
         zigbee2mqttConnected: false,
@@ -646,6 +784,8 @@ describe('zigbee2mqtt installz2mContainer', () => {
         zigbee2mqttExist: false,
         zigbee2mqttRunning: false,
         coordinatorFirmware: null,
+        z2mVersion: null,
+        deviceCount: null,
         z2mContainerError: null,
         ezspFallback: false,
         mqttConnectionError: null,
@@ -681,7 +821,14 @@ describe('zigbee2mqtt installz2mContainer', () => {
         mqttExist: false,
         mqttRunning: false,
         networkModeValid: true,
+        configured: null,
+        stopped: false,
+        stoppedAt: null,
+        setupPending: false,
+        updatePending: false,
+        serviceStarted: false,
         usbConfigured: false,
+        dongleMissing: false,
         networkAdapterConfigured: false,
         z2mEnabled: true,
         zigbee2mqttConnected: false,
@@ -689,6 +836,8 @@ describe('zigbee2mqtt installz2mContainer', () => {
         zigbee2mqttExist: true,
         zigbee2mqttRunning: false,
         coordinatorFirmware: null,
+        z2mVersion: null,
+        deviceCount: null,
         z2mContainerError: null,
         ezspFallback: false,
         mqttConnectionError: null,
@@ -704,7 +853,14 @@ describe('zigbee2mqtt installz2mContainer', () => {
         mqttExist: false,
         mqttRunning: false,
         networkModeValid: true,
+        configured: null,
+        stopped: false,
+        stoppedAt: null,
+        setupPending: false,
+        updatePending: false,
+        serviceStarted: false,
         usbConfigured: false,
+        dongleMissing: false,
         networkAdapterConfigured: false,
         z2mEnabled: true,
         zigbee2mqttConnected: false,
@@ -712,6 +868,8 @@ describe('zigbee2mqtt installz2mContainer', () => {
         zigbee2mqttExist: true,
         zigbee2mqttRunning: false,
         coordinatorFirmware: null,
+        z2mVersion: null,
+        deviceCount: null,
         z2mContainerError: null,
         ezspFallback: false,
         mqttConnectionError: null,
@@ -795,7 +953,7 @@ describe('zigbee2mqtt installz2mContainer', () => {
       await zigbee2mqttManager.installZ2mContainer({ z2mDriverPath: '/dev/ttyUSB0' });
       // ASSERT
       // Faster, and works offline: Docker would ask the registry
-      assert.calledOnceWithExactly(gladys.system.imageExists, 'koenkk/zigbee2mqtt:2.14.2');
+      assert.calledOnceWithExactly(gladys.system.imageExists, 'koenkk/zigbee2mqtt:2.14.4');
       assert.notCalled(gladys.system.pull);
       assert.calledOnce(gladys.system.createContainer);
       expect(phase('pull_z2m')).to.deep.equal({ key: 'pull_z2m', state: 'skipped', progress: 100 });

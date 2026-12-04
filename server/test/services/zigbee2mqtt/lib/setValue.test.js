@@ -3,6 +3,7 @@ const sinon = require('sinon').createSandbox();
 const { assert, fake } = sinon;
 const { expect } = require('chai');
 const { BUTTON_PUSH } = require('../../../../utils/constants');
+const { ServiceNotConfiguredError } = require('../../../../utils/coreErrors');
 
 const Zigbee2MqttManager = require('../../../../services/zigbee2mqtt/lib');
 
@@ -60,6 +61,26 @@ const featureSirenWarning = {
 const featureSirenMaxDuration = {
   external_id: 'zigbee2mqtt:heiman-indoor-siren:duration:decimal:max_duration',
   type: 'decimal',
+};
+
+// A model Zigbee2mqtt does not know, with the generic definition it deduced from its clusters
+// (docs/specs/zigbee2mqtt-pairing.md, E.2): controlled and read like any other once in Gladys
+const genericDevice = {
+  friendly_name: '0xa4c138000000f00d',
+  ieee_address: '0xa4c138000000f00d',
+  supported: false,
+  interview_state: 'SUCCESSFUL',
+  definition: {
+    model: 'TS0001',
+    vendor: '_TZ3000_abcd',
+    description: 'Automatically generated definition',
+    exposes: [
+      {
+        type: 'switch',
+        features: [{ type: 'binary', name: 'state', property: 'state', access: 7, value_on: 'ON', value_off: 'OFF' }],
+      },
+    ],
+  },
 };
 
 describe('zigbee2mqtt setValue', () => {
@@ -156,6 +177,20 @@ describe('zigbee2mqtt setValue', () => {
     }
   });
 
+  it('should control a device Zigbee2mqtt does not support through its generic definition', async () => {
+    zigbee2MqttManager.discoveredDevices[genericDevice.friendly_name] = genericDevice;
+    await zigbee2MqttManager.setValue(
+      null,
+      { external_id: 'zigbee2mqtt:0xa4c138000000f00d:switch:binary:state', type: 'binary' },
+      1,
+    );
+    assert.calledOnceWithExactly(
+      mqttClient.publish,
+      'zigbee2mqtt/0xa4c138000000f00d/set',
+      JSON.stringify({ state: 'ON' }),
+    );
+  });
+
   it('set value good topic ON', async () => {
     // EXECUTE
     await zigbee2MqttManager.setValue(null, featureBinary, 1);
@@ -164,6 +199,16 @@ describe('zigbee2mqtt setValue', () => {
       `zigbee2mqtt/0x00158d00045b2740/set`,
       JSON.stringify({ alarm: true }),
     );
+  });
+
+  it('should refuse with a clear error when Gladys is not connected to the broker (Zigbee2mqtt stopped)', async () => {
+    // PREPARE
+    zigbee2MqttManager.mqttClient = null;
+    // EXECUTE
+    const call = () => zigbee2MqttManager.setValue(null, featureBinary, 1);
+    // ASSERT
+    expect(call).to.throw(ServiceNotConfiguredError);
+    assert.notCalled(mqttClient.publish);
   });
 
   it('set value good topic OFF', async () => {

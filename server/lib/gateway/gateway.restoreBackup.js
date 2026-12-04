@@ -9,7 +9,9 @@ const db = require('../../models');
 const logger = require('../../utils/logger');
 const { execFile } = require('../../utils/childProcess');
 const { NotFoundError } = require('../../utils/coreErrors');
-const { escapeSqlStringLiteral } = require('../../utils/backupSafety');
+
+// `EXPORT DATABASE` writes one Parquet file per table, named after the table
+const DUCKDB_BACKUP_PARQUET_FILE = 't_device_feature_state.parquet';
 
 /**
  * @description Replace the local sqlite database with a backup.
@@ -59,18 +61,24 @@ async function restoreBackup(sqliteBackupFilePath, duckDbBackupFolderPath) {
     await fse.remove(duckDbWalFilePath);
     const duckDbInstance = await DuckDBInstance.create(duckDbFilePath);
     const duckDbWriteConnection = await duckDbInstance.connect();
-    const schemaFilePath = path.join(duckDbBackupFolderPath, 'schema.sql');
-    const schema = await fse.readFile(schemaFilePath, 'utf-8');
-    const schemaCleaned = schema
-      .replace('CREATE SCHEMA information_schema;', '')
-      .replace('CREATE SCHEMA pg_catalog;', '');
-    await fse.writeFile(schemaFilePath, schemaCleaned);
-    // the folder name comes from the restored archive: DuckDB can read and write
-    // files from SQL, so the path is escaped before being inlined in the statement
-    await duckDbWriteConnection.run(`IMPORT DATABASE '${escapeSqlStringLiteral(duckDbBackupFolderPath)}'`);
-    logger.info(`DuckDB restored with success`);
-    duckDbWriteConnection.disconnectSync();
-    duckDbInstance.closeSync();
+    try {
+      // Only the data of the backup is restored. The folder exported by DuckDB
+      // also holds `schema.sql` and `load.sql`, but these files are not run (no
+      // `IMPORT DATABASE`): the table is created with the schema of Gladys, and
+      // its rows are read from the Parquet file of the table, whose path is
+      // passed as a bound parameter.
+      await duckDbWriteConnection.run(db.DUCKDB_CREATE_DEVICE_FEATURE_STATE_TABLE);
+      const parquetFilePath = path.join(duckDbBackupFolderPath, DUCKDB_BACKUP_PARQUET_FILE);
+      await duckDbWriteConnection.run(
+        `INSERT INTO t_device_feature_state (device_feature_id, value, created_at)
+        SELECT device_feature_id, value, created_at FROM read_parquet($1)`,
+        [parquetFilePath],
+      );
+      logger.info(`DuckDB restored with success`);
+    } finally {
+      duckDbWriteConnection.disconnectSync();
+      duckDbInstance.closeSync();
+    }
   }
 }
 

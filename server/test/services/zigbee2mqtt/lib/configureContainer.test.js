@@ -30,6 +30,8 @@ const mqttOtherConfigFilePath = path.join(configBasePath, 'z2m_mqtt-other_config
 const deconzConfigFilePath = path.join(configBasePath, 'z2m_adapter-deconz_config.yaml');
 const conbee3ConfigFilePath = path.join(configBasePath, 'z2m_adapter-deconz-conbee3_config.yaml');
 const emberConfigFilePath = path.join(configBasePath, 'z2m_adapter-ember_config.yaml');
+const zbt2ConfigFilePath = path.join(configBasePath, 'z2m_adapter-ember-zbt2_config.yaml');
+const rtsctsConfigFilePath = path.join(configBasePath, 'z2m_adapter-ember-rtscts_config.yaml');
 const ezspConfigFilePath = path.join(configBasePath, 'z2m_adapter-ezsp_config.yaml');
 const portConfigFilePath = path.join(configBasePath, 'z2m_port_config.yaml');
 const networkAdapterConfigFilePath = path.join(configBasePath, 'z2m_network-adapter_config.yaml');
@@ -511,6 +513,212 @@ describe('zigbee2mqtt configureContainer', () => {
     assert.notCalled(portfinderMock.getPortPromise);
   });
 
+  it('it should write the port saved on setup over the port of an existing file', async () => {
+    // PREPARE
+    // Installed with the port 12000, then another port saved on the setup page
+    fs.copyFileSync(defaultConfigFilePath, configFilePath);
+    const config = {
+      z2mTcpPort: '12001',
+    };
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config, true);
+    // ASSERT
+    const resultContent = fs.readFileSync(configFilePath, 'utf8');
+    expect(resultContent).to.include('frontend:\n  enabled: true\n  port: 12001\n');
+    expect(changed.configChanged).to.equal(true);
+    expect(config.z2mTcpPort).to.equal('12001');
+    assert.notCalled(portfinderMock.getPortPromise);
+  });
+
+  it('it should keep the other settings of the interface when its port changes', async () => {
+    // PREPARE
+    const content = fs.readFileSync(defaultConfigFilePath, 'utf8');
+    fs.writeFileSync(configFilePath, content.replace('  port: 12000\n', '  port: 12000\n  host: 0.0.0.0\n'));
+    const config = {
+      z2mTcpPort: '12001',
+    };
+    // EXECUTE
+    await zigbee2mqttManager.configureContainer(basePathOnContainer, config, true);
+    // ASSERT
+    const resultContent = fs.readFileSync(configFilePath, 'utf8');
+    expect(resultContent).to.include('frontend:\n  enabled: true\n  port: 12001\n  host: 0.0.0.0\n');
+  });
+
+  it('it should enable the interface of a file written before Zigbee2mqtt 2, keeping its port on start', async () => {
+    // PREPARE
+    // Written by an earlier Gladys, without enabling the interface; its port changed by hand since Gladys saved it
+    const content = fs.readFileSync(defaultConfigFilePath, 'utf8');
+    fs.writeFileSync(configFilePath, content.replace('  enabled: true\n  port: 12000\n', '  port: 12000\n'));
+    const config = {
+      z2mTcpPort: '12001',
+    };
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config, false);
+    // ASSERT
+    const resultContent = fs.readFileSync(configFilePath, 'utf8');
+    expect(resultContent).to.include('frontend:\n  enabled: true\n  port: 12000\n');
+    // Restarted once to serve its interface
+    expect(changed.configChanged).to.equal(true);
+    expect(config.z2mTcpPort).to.equal(12000);
+    assert.notCalled(portfinderMock.getPortPromise);
+  });
+
+  it('it should keep the interface off when the user turned it off by hand', async () => {
+    // PREPARE
+    const content = fs.readFileSync(defaultConfigFilePath, 'utf8');
+    fs.writeFileSync(
+      configFilePath,
+      content.replace('  enabled: true\n  port: 12000\n', '  enabled: false\n  port: 12000\n'),
+    );
+    const config = {
+      z2mTcpPort: '12000',
+    };
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config, false);
+    // ASSERT
+    expect(changed.configChanged).to.equal(false);
+    expect(fs.readFileSync(configFilePath, 'utf8')).to.include('frontend:\n  enabled: false\n  port: 12000\n');
+  });
+
+  it('it should keep the interface off when its port changes', async () => {
+    // PREPARE
+    const content = fs.readFileSync(defaultConfigFilePath, 'utf8');
+    fs.writeFileSync(
+      configFilePath,
+      content.replace('  enabled: true\n  port: 12000\n', '  enabled: false\n  port: 12000\n'),
+    );
+    const config = {
+      z2mTcpPort: '12001',
+    };
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config, true);
+    // ASSERT
+    expect(changed.configChanged).to.equal(true);
+    expect(fs.readFileSync(configFilePath, 'utf8')).to.include('frontend:\n  enabled: false\n  port: 12001\n');
+  });
+
+  it('it should not change the file for the port it already holds, saved as text by Gladys', async () => {
+    // PREPARE
+    const config = {
+      z2mTcpPort: '9999',
+    };
+    await zigbee2mqttManager.configureContainer(basePathOnContainer, config, true);
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config, true);
+    // ASSERT
+    expect(changed).to.deep.equal({ configChanged: false, adapterChanged: false });
+    expect(fs.readFileSync(configFilePath, 'utf8')).to.include('frontend:\n  enabled: true\n  port: 9999\n');
+  });
+
+  it('it should write the password of the interface kept by Gladys', async () => {
+    // PREPARE
+    // Installed before the interface had a password
+    fs.copyFileSync(defaultConfigFilePath, configFilePath);
+    const config = {
+      z2mTcpPort: '12000',
+      z2mFrontendAuthToken: 'gladys-password',
+    };
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config, false);
+    // ASSERT
+    // Restarted once to ask for it
+    expect(changed.configChanged).to.equal(true);
+    expect(fs.readFileSync(configFilePath, 'utf8')).to.include(
+      'frontend:\n  enabled: true\n  port: 12000\n  auth_token: gladys-password\n',
+    );
+    expect(config.z2mFrontendAuthToken).to.equal('gladys-password');
+  });
+
+  it('it should not change the file for the password of the interface it already holds', async () => {
+    // PREPARE
+    const config = {
+      z2mTcpPort: '12000',
+      z2mFrontendAuthToken: 'gladys-password',
+    };
+    await zigbee2mqttManager.configureContainer(basePathOnContainer, config, true);
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config, false);
+    // ASSERT
+    expect(changed).to.deep.equal({ configChanged: false, adapterChanged: false });
+  });
+
+  it('it should keep the password of the interface written by hand, give it to Gladys, and restart for it', async () => {
+    // PREPARE
+    // Changed by hand while Zigbee2mqtt runs with the one Gladys saved: the comment tells the file is not written again
+    const content = fs.readFileSync(defaultConfigFilePath, 'utf8');
+    const handWritten = `# written by hand\n${content.replace(
+      '  port: 12000\n',
+      '  port: 12000\n  auth_token: my-password\n',
+    )}`;
+    fs.writeFileSync(configFilePath, handWritten);
+    const config = {
+      z2mTcpPort: '12000',
+      z2mFrontendAuthToken: 'gladys-password',
+    };
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config, false);
+    // ASSERT
+    // Restarted: Zigbee2mqtt may still ask for the previous one, not the one Gladys now shows and links
+    expect(changed.configChanged).to.equal(true);
+    expect(fs.readFileSync(configFilePath, 'utf8')).to.equal(handWritten);
+    expect(config.z2mFrontendAuthToken).to.equal('my-password');
+  });
+
+  it('it should not restart for the password of the interface written by hand that Gladys already knows', async () => {
+    // PREPARE
+    const content = fs.readFileSync(defaultConfigFilePath, 'utf8');
+    fs.writeFileSync(configFilePath, content.replace('  port: 12000\n', '  port: 12000\n  auth_token: my-password\n'));
+    const config = {
+      z2mTcpPort: '12000',
+      z2mFrontendAuthToken: 'my-password',
+    };
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config, false);
+    // ASSERT
+    expect(changed).to.deep.equal({ configChanged: false, adapterChanged: false });
+    expect(config.z2mFrontendAuthToken).to.equal('my-password');
+  });
+
+  it('it should keep a password of the interface read from another file, unknown to Gladys', async () => {
+    // PREPARE
+    const content = fs.readFileSync(defaultConfigFilePath, 'utf8');
+    fs.writeFileSync(
+      configFilePath,
+      content.replace('  port: 12000\n', "  port: 12000\n  auth_token: '!secret.yaml auth_token'\n"),
+    );
+    const config = {
+      z2mTcpPort: '12000',
+      z2mFrontendAuthToken: 'gladys-password',
+    };
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config, false);
+    // ASSERT
+    expect(changed.configChanged).to.equal(false);
+    expect(fs.readFileSync(configFilePath, 'utf8')).to.include("  auth_token: '!secret.yaml auth_token'\n");
+    expect(config.z2mFrontendAuthToken).to.equal(null);
+  });
+
+  it('it should keep a password of the interface written by hand that starts with "!", as Zigbee2mqtt reads it', async () => {
+    // PREPARE
+    // No space after the "!": not a reference to another file for Zigbee2mqtt, the password itself
+    const content = fs.readFileSync(defaultConfigFilePath, 'utf8');
+    fs.writeFileSync(
+      configFilePath,
+      content.replace('  port: 12000\n', "  port: 12000\n  auth_token: '!MyPassw0rd'\n"),
+    );
+    const config = {
+      z2mTcpPort: '12000',
+      z2mFrontendAuthToken: 'gladys-password',
+    };
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config, false);
+    // ASSERT
+    // Another password than the one Gladys saved: restarted for it, as a password and not as a reference
+    expect(changed.configChanged).to.equal(true);
+    expect(fs.readFileSync(configFilePath, 'utf8')).to.include("  auth_token: '!MyPassw0rd'\n");
+    expect(config.z2mFrontendAuthToken).to.equal('!MyPassw0rd');
+  });
+
   it('it should only add mqtt credentials', async () => {
     // PREPARE
     const config = {
@@ -883,6 +1091,66 @@ describe('zigbee2mqtt configureContainer', () => {
     const expectedContent = fs.readFileSync(networkAdapterConfigFilePath, 'utf8');
     expect(resultContent).to.equal(expectedContent);
     expect(changed).to.deep.equal({ configChanged: true, adapterChanged: true });
+  });
+
+  it('it should set the Home Assistant Connect ZBT-2 baudrate and flow control on an existing ember configuration', async () => {
+    // PREPARE
+    fs.copyFileSync(emberConfigFilePath, configFilePath);
+    const config = {
+      z2mDongleName: 'Home Assistant Connect ZBT-2',
+    };
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config);
+    // ASSERT
+    const resultContent = fs.readFileSync(configFilePath, 'utf8');
+    const expectedContent = fs.readFileSync(zbt2ConfigFilePath, 'utf8');
+    expect(resultContent).to.equal(expectedContent);
+    expect(changed).to.deep.equal({ configChanged: true, adapterChanged: true });
+  });
+
+  it('it should keep the Home Assistant Connect ZBT-2 configuration', async () => {
+    // PREPARE
+    fs.copyFileSync(zbt2ConfigFilePath, configFilePath);
+    const config = {
+      z2mDongleName: 'Home Assistant Connect ZBT-2',
+    };
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config);
+    // ASSERT
+    const resultContent = fs.readFileSync(configFilePath, 'utf8');
+    const expectedContent = fs.readFileSync(zbt2ConfigFilePath, 'utf8');
+    expect(resultContent).to.equal(expectedContent);
+    expect(changed).to.deep.equal({ configChanged: false, adapterChanged: false });
+  });
+
+  it('it should remove the baudrate and flow control when switching from a Home Assistant Connect ZBT-2 to a ZBT-1', async () => {
+    // PREPARE
+    fs.copyFileSync(zbt2ConfigFilePath, configFilePath);
+    const config = {
+      z2mDongleName: 'Home Assistant Connect ZBT-1',
+    };
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config);
+    // ASSERT
+    const resultContent = fs.readFileSync(configFilePath, 'utf8');
+    const expectedContent = fs.readFileSync(emberConfigFilePath, 'utf8');
+    expect(resultContent).to.equal(expectedContent);
+    expect(changed).to.deep.equal({ configChanged: true, adapterChanged: true });
+  });
+
+  it('it should keep a flow control set by hand for another ember dongle than the Home Assistant Connect ZBT-2', async () => {
+    // PREPARE
+    fs.copyFileSync(rtsctsConfigFilePath, configFilePath);
+    const config = {
+      z2mDongleName: 'ITead Sonoff Zigbee 3.0 USB Dongle Plus V2 model "ZBDongle-E"',
+    };
+    // EXECUTE
+    const changed = await zigbee2mqttManager.configureContainer(basePathOnContainer, config);
+    // ASSERT
+    const resultContent = fs.readFileSync(configFilePath, 'utf8');
+    const expectedContent = fs.readFileSync(rtsctsConfigFilePath, 'utf8');
+    expect(resultContent).to.equal(expectedContent);
+    expect(changed).to.deep.equal({ configChanged: false, adapterChanged: false });
   });
 
   it('it should configure a network coordinator', async () => {

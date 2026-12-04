@@ -21,6 +21,9 @@ const containerDescriptor = require('../docker/gladys-z2m-zigbee2mqtt-container.
 const YAML_CONFIG = { singleQuote: true };
 const CONFIGURATION_FILE = path.basename(DEFAULT.CONFIGURATION_PATH);
 const COORDINATOR_BACKUP_FILE = 'coordinator_backup.json';
+// A value Zigbee2mqtt reads from another file (`!secret.yaml auth_token`): its own rule (`parseValueRef` of its
+// settings), a "!" followed further by a space, so that a password such as `!MyPassw0rd` stays a password
+const VALUE_REFERENCE = /!(.*) (.*)/;
 
 /**
  * @description Read the Z2M configuration file. A file Gladys cannot read is not one to replace: its error is thrown.
@@ -325,7 +328,12 @@ async function configureContainer(basePathOnContainer, config, setupMode = false
   const newSerial = { ...serial, port: serialPort, adapter: adapterKey, ...serialOptions };
   // Drop the model-specific settings of a previously selected coordinator: a baudrate left behind
   // by another dongle would prevent the new one from talking to its firmware
-  MANAGED_SERIAL_OPTION_KEYS.filter((key) => !(key in serialOptions)).forEach((key) => delete newSerial[key]);
+  const leftOptionKeys = Object.values(SERIAL_OPTIONS_BY_ADAPTER)
+    .filter((options) => Object.entries(options).every(([key, value]) => serial[key] === value))
+    .flatMap((options) => Object.keys(options));
+  [...MANAGED_SERIAL_OPTION_KEYS, ...leftOptionKeys]
+    .filter((key) => !(key in serialOptions))
+    .forEach((key) => delete newSerial[key]);
 
   const serialChanged =
     Object.keys(newSerial).length !== Object.keys(serial).length ||
@@ -341,8 +349,8 @@ async function configureContainer(basePathOnContainer, config, setupMode = false
   const { port } = frontend;
 
   const existingPortConfig = !Number.isNaN(Number(port));
-  const generateRandomPort =
-    (setupMode || !existingPortConfig) && (config.z2mTcpPort === null || Number.isNaN(Number(config.z2mTcpPort)));
+  const portConfigured = !(config.z2mTcpPort === null || Number.isNaN(Number(config.z2mTcpPort)));
+  const generateRandomPort = (setupMode || !existingPortConfig) && !portConfigured;
 
   // Only if incoming port
   if (generateRandomPort) {
@@ -358,18 +366,40 @@ async function configureContainer(basePathOnContainer, config, setupMode = false
       logger.error('Unable to get a random port for zigbee2mqtt configuration', e);
       config.z2mTcpPort = defaultPort;
     }
-  } else if (existingPortConfig) {
+  } else if (existingPortConfig && !(setupMode && portConfigured)) {
     // TCP Port is not found in config, but z2m is alrady configured
-    // For upgrade Gladys mode
+    // For upgrade Gladys mode. A setup keeps the port of Gladys: the user may have changed it on the setup page.
     logger.debug('Keep default z2m port...');
     config.z2mTcpPort = port;
   }
 
-  // Check for requested changes
-  if (config.z2mTcpPort !== port) {
+  // Check for requested changes (the port of Gladys is a string, the one of the file a number). Zigbee2mqtt 2 serves
+  // its interface only once enabled: enabled when the file does not say; an interface the user turned off by hand stays
+  // off.
+  if (Number(config.z2mTcpPort) !== port || frontend.enabled === undefined) {
+    // The other settings of the interface (host, auth_token…) are kept
+    const { enabled = true, port: previousPort, ...otherSettings } = frontend;
     loadedConfig.frontend = {
+      enabled,
       port: Number(config.z2mTcpPort),
+      ...otherSettings,
     };
+    configChanged = true;
+  }
+
+  // The password of the interface: one written by hand in the file wins, and Gladys keeps it; else the one of Gladys is
+  // written. A reference to another file (`!secret.yaml auth_token`) is left as is: Gladys does not know the password.
+  const { auth_token: authToken } = loadedConfig.frontend;
+  let passwordChanged = false;
+  if (typeof authToken === 'string' && VALUE_REFERENCE.test(authToken)) {
+    config.z2mFrontendAuthToken = null;
+  } else if (typeof authToken === 'string' && authToken !== '') {
+    // Changed in the file since Gladys saved it (by hand, or from the settings of the interface): Zigbee2mqtt may still
+    // run with the previous one, restarted for the one Gladys shows and links, without writing the file again
+    passwordChanged = authToken !== config.z2mFrontendAuthToken;
+    config.z2mFrontendAuthToken = authToken;
+  } else if (config.z2mFrontendAuthToken) {
+    loadedConfig.frontend.auth_token = config.z2mFrontendAuthToken;
     configChanged = true;
   }
 
@@ -378,7 +408,7 @@ async function configureContainer(basePathOnContainer, config, setupMode = false
     await writeConfigFile(configFilepath, loadedConfig);
   }
 
-  return { configChanged: configCreated || configChanged, adapterChanged };
+  return { configChanged: configCreated || configChanged || passwordChanged, adapterChanged };
 }
 
 module.exports = {

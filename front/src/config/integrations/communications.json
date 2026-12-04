@@ -4,14 +4,16 @@
     "img": "/assets/integrations/cover/telegram.jpg",
     "cloud": true,
     "deprecated": true,
-    "categories": ["notifications"]
+    "categories": ["notifications"],
+    "replacedBy": "GladysAssistant/gladys-telegram"
   },
   {
     "key": "nextcloudTalk",
     "img": "/assets/integrations/cover/nextcloud-talk.jpg",
     "local": true,
     "deprecated": true,
-    "categories": ["notifications"]
+    "categories": ["notifications"],
+    "replacedBy": "bertrandda/gladys-nextcloud-talk"
   },
   {
     "key": "alexa",
@@ -57,14 +59,16 @@
     "whiteBackground": true,
     "cloud": true,
     "deprecated": true,
-    "categories": ["notifications"]
+    "categories": ["notifications"],
+    "replacedBy": "William-De71/gladys-free-mobile"
   },
   {
     "key": "callmebot",
     "img": "/assets/integrations/cover/callmebot.jpg",
     "cloud": true,
     "deprecated": true,
-    "categories": ["notifications"]
+    "categories": ["notifications"],
+    "replacedBy": "GladysAssistant/gladys-callmebot"
   },
   {
     "key": "mcp",
