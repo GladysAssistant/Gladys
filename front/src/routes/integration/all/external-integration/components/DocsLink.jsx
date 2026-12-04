@@ -22,7 +22,9 @@ class DocsLink extends Component {
   };
 
   open = async () => {
-    this.setState({ modalOpened: true, status: RequestStatus.Getting });
+    // nothing from a previous opening: the props may have changed since (another
+    // integration, another language), and a failed load must not show it
+    this.setState({ modalOpened: true, status: RequestStatus.Getting, html: null, resolvedUrl: null });
     try {
       const [markedModule, dompurifyModule, docs] = await Promise.all([
         import('marked'),
