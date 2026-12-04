@@ -1,5 +1,9 @@
 # AGENTS.md
 
+## Product vision
+
+**Read `docs/VISION.md` before designing anything.** It is one page: what Gladys is, who it is for, the principles every change follows, and what Gladys is not. When a spec, an issue or a request leaves a choice open, that page decides.
+
 ## Cursor Cloud specific instructions
 
 Gladys Assistant is a privacy-first smart home platform. The repo has two dev services:
