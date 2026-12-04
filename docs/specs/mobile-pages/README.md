@@ -149,8 +149,10 @@ alert, can be closed, and always sits above whatever the page pins to the bottom
 ### C.8 A page that changes layout while it is open
 
 A window resized across the breakpoint (a tablet turned) swaps the two presentations of a page,
-**with its container and its state kept**: no new request, nothing typed is lost. A Leaflet map
-unmounted by that swap is removed with `removeMapWhenSettled` (`utils/mapTileLayer.js`).
+**with its container and its state kept**: no new request. What a page keeps below its container
+does not survive the swap (the device cards of Matter and Airplay, `integration-devices.md` F). A
+Leaflet map unmounted by that swap is removed with `removeMapWhenSettled`
+(`utils/mapTileLayer.js`).
 
 ### C.9 Glass variant
 

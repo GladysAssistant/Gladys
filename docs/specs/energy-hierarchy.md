@@ -30,8 +30,8 @@ stopped for the whole house, a contract on a second meter silently ignored once 
 attached that meter under the main one.
 
 Decision (maintainer, October 2026): the hierarchy is **maintained by the core**. The user no
-longer edits links; the only choice left to them is **which meter a device is on**, and only when
-the installation has several meters.
+longer edits links; the only choice left to them is **which meter a device is on**, which matters
+when the installation has several meters.
 
 ## B. Definitions
 

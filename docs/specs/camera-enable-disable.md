@@ -63,7 +63,7 @@ camera integration (`rtsp-camera`, MQTT-published cameras, external integrations
 
 **Ingest is gated on both paths** (`camera.setImage` and `DEVICE.NEW_STATE`): no integration can
 keep filling the image state during the private mode, so turning the camera back on never
-reveals what was captured meanwhile. The gate in `device.newStateEvent` matches `camera`/`image`
+reveals an image received meanwhile. The gate in `device.newStateEvent` matches `camera`/`image`
 only: every other feature keeps its generic state path — including the camera's own `enabled`
 feature, which must stay writable to turn it back on.
 
