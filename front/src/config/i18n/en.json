@@ -2838,7 +2838,7 @@
         "productKeyLabel": "Product Key",
         "createGithubIssue": "Suggest this device",
         "createGithubIssuePartial": "Suggest new functions",
-        "githubIssueLocalPrepInfo": "To include all local information in the issue, you can first run <strong>Local auto scan</strong> from the discovery page to enrich all devices with their local data.<br />Then switch the device to local mode if needed, fill in the IP and protocol, and run a successful <strong>Poll local DPS</strong> before clicking the suggestion button.",
+        "githubIssueLocalPrepInfo": "To include all local information in the issue, switch the device to local mode if needed, fill in the IP and protocol, and run a successful <strong>Poll local DPS</strong> before clicking the suggestion button.",
         "githubIssueInfo": "A report will be sent with the device details. Sensitive data (local key and IP) is masked.",
         "githubIssuePayloadCopied": "Issue details copied to clipboard. Paste them into the GitHub issue body.",
         "githubIssuePayloadInfo": "The issue details are too long for the URL. Copy the content below and paste it into the GitHub issue body.",
@@ -3599,6 +3599,7 @@
         "title": "Deprecated integration: migrate your devices",
         "description": "This built-in integration is <b>deprecated</b> and <b>will be removed from Gladys in early 2027</b>. It relies on developer mode on legacy Xiaomi/Aqara gateways, which no longer exists on recent models and app versions. Don't wait for it to stop working: pair your Xiaomi/Aqara sensors directly with <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, or use <a href=\"/dashboard/integration/device/matter\">Matter</a> for compatible products, then click <b>Migrate</b> on each of your devices to keep their history, your scenes and your dashboards."
       },
+      "deviceAdditionClosed": "Pair your new Xiaomi/Aqara sensors directly with <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, or use <a href=\"/dashboard/integration/device/matter\">Matter</a> for compatible products.",
       "deviceTab": "Devices",
       "documentation": "Xiaomi documentation",
       "device": {
@@ -4094,7 +4095,7 @@
         "title": "Nuki Devices in Gladys",
         "search": "Search Devices",
         "updates": "Check for Updates",
-        "noDeviceFound": "No Nuki device found. You can add devices with the following actions:",
+        "noDeviceFound": "No Nuki device found.",
         "protocolLabel": "Protocol",
         "protocolMQTT": "MQTT",
         "protocolHTTP": "HTTP",
@@ -4119,7 +4120,7 @@
       },
       "setup": {
         "title": "Nuki Setup",
-        "nukiDescription": "To control your devices via NukiWeb, Gladys must be connected to the internet and you need to obtain an API token. Follow these steps:<br><br>1. If you don’t have a Nuki Web account yet, create one by following <a href=\"https://help.nuki.io/hc/en-us/articles/360016485718-Activer-et-désactiver-un-compte-Nuki-Web\" target=\"_blank\" rel=\"noopener noreferrer\">these instructions</a> and then go to the <a href=\"https://web.nuki.io/\" target=\"_blank\" rel=\"noopener noreferrer\">NukiWeb website</a><br>2. Go to the <a href=\"https://web.nuki.io/#/pages/web-api\" target=\"_blank\" rel=\"noopener noreferrer\">API menu</a>, then click on “Generate API token” to get your API token<br>3. Enter your API token below (Note: this is not the OAuth2 key, but the API token created earlier)<br>4. Perform a search in <a href=\"/dashboard/integration/device/nuki/http\">Web Discovery</a> to add your devices<br><br>⚠️ Note: This configuration is <u>optional</u> if your setup is configured with MQTT.<br>When using this mode, the lock status will only be updated once per minute (e.g., if a change occurs through another application). ",
+        "nukiDescription": "To control your devices via NukiWeb, Gladys must be connected to the internet and you need to obtain an API token. Follow these steps:<br><br>1. If you don’t have a Nuki Web account yet, create one by following <a href=\"https://help.nuki.io/hc/en-us/articles/360016485718-Activer-et-désactiver-un-compte-Nuki-Web\" target=\"_blank\" rel=\"noopener noreferrer\">these instructions</a> and then go to the <a href=\"https://web.nuki.io/\" target=\"_blank\" rel=\"noopener noreferrer\">NukiWeb website</a><br>2. Go to the <a href=\"https://web.nuki.io/#/pages/web-api\" target=\"_blank\" rel=\"noopener noreferrer\">API menu</a>, then click on “Generate API token” to get your API token<br>3. Enter your API token below (Note: this is not the OAuth2 key, but the API token created earlier)<br><br>⚠️ Note: This configuration is <u>optional</u> if your setup is configured with MQTT.<br>When using this mode, the lock status will only be updated once per minute (e.g., if a change occurs through another application). ",
         "apiKeyLabel": "API token",
         "apiKeyPlaceholder": "Enter your Nuki Web API token",
         "saveLabel": "Save Configuration",
@@ -4376,6 +4377,11 @@
       "migrateDevices": "Once the new integration is installed and your devices are added to it, come back here and click <b>Migrate</b> on each device of this built-in integration: their history, your scenes and your dashboards are moved to the new device.",
       "installButton": "Install the new integration",
       "documentationLink": "Read the new integration's documentation"
+    },
+    "deviceAdditionClosed": {
+      "title": "Adding new devices is closed",
+      "description": "This integration is deprecated and will be removed from Gladys in early 2027: new devices can no longer be added to it. Your existing devices keep working until you migrate them.",
+      "replacement": "Add your new devices in the integration that replaces it."
     },
     "thermostat": {
       "title": "Thermostat",

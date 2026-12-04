@@ -2272,7 +2272,7 @@
       "device": {
         "title": "Appareils Tasmota dans Gladys",
         "editButton": "Modifier",
-        "noDeviceFound": "Aucun appareil Tasmota trouvé. Vous pouvez ajouter des appareils avec les actions suivantes :",
+        "noDeviceFound": "Aucun appareil Tasmota trouvé.",
         "protocolLabel": "Protocole",
         "protocolMQTT": "MQTT",
         "protocolHTTP": "HTTP",
@@ -3215,7 +3215,7 @@
         "productKeyLabel": "Clé produit",
         "createGithubIssue": "Proposer ce périphérique",
         "createGithubIssuePartial": "Proposer nouvelles fonctions",
-        "githubIssueLocalPrepInfo": "Pour inclure toutes les informations locales dans l'issue, vous pouvez d'abord lancer un <strong>Scan local auto</strong> depuis la page de découverte pour enrichir tous les appareils avec leurs données locales.<br />Ensuite, passez en mode local sur l'appareil si nécessaire, renseignez l'IP et le protocole, puis lancez une <strong>Lecture locale des DP</strong> avec succès avant de cliquer sur le bouton de proposition.",
+        "githubIssueLocalPrepInfo": "Pour inclure toutes les informations locales dans l'issue, passez en mode local sur l'appareil si nécessaire, renseignez l'IP et le protocole, puis lancez une <strong>Lecture locale des DP</strong> avec succès avant de cliquer sur le bouton de proposition.",
         "githubIssueInfo": "Un rapport sera envoyé avec les informations du périphérique. Les données sensibles (clé locale et IP) sont masquées.",
         "githubIssuePayloadCopied": "Les détails ont été copiés dans le presse-papiers. Collez-les dans le corps de l'issue GitHub.",
         "githubIssuePayloadInfo": "Les détails sont trop longs pour l'URL. Copiez le contenu ci-dessous et collez-le dans le corps de l'issue GitHub.",
@@ -3927,6 +3927,7 @@
         "title": "Intégration dépréciée : migrez vos appareils",
         "description": "Cette intégration native est <b>dépréciée</b> et <b>sera supprimée de Gladys début 2027</b>. Elle repose sur le mode développeur des anciennes passerelles Xiaomi/Aqara, qui n'existe plus sur les modèles et applications récents. N'attendez pas qu'elle cesse de fonctionner : appairez vos capteurs Xiaomi/Aqara directement avec <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, ou passez par <a href=\"/dashboard/integration/device/matter\">Matter</a> pour les produits compatibles, puis cliquez sur <b>Migrer</b> sur chacun de vos appareils pour conserver leur historique, vos scènes et vos tableaux de bord."
       },
+      "deviceAdditionClosed": "Appairez vos nouveaux capteurs Xiaomi/Aqara directement avec <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, ou passez par <a href=\"/dashboard/integration/device/matter\">Matter</a> pour les produits compatibles.",
       "deviceTab": "Appareils",
       "documentation": "Documentation Xiaomi",
       "device": {
@@ -4094,7 +4095,7 @@
         "title": "Appareils Nuki dans Gladys",
         "search": "Rechercher les appareils",
         "updates": "Vérifier les mises à jour",
-        "noDeviceFound": "Aucun appareil Nuki trouvé. Vous pouvez ajouter des appareils avec les actions suivantes :",
+        "noDeviceFound": "Aucun appareil Nuki trouvé.",
         "protocolLabel": "Protocole",
         "protocolMQTT": "MQTT",
         "protocolHTTP": "HTTP",
@@ -4119,7 +4120,7 @@
       },
       "setup": {
         "title": "Configuration nuki",
-        "nukiDescription": "Pour commander vos appareils par le biais de NukiWeb, Gladys doit être connectée à internet et vous devez obtenir un jeton API. Suivez ces étapes :<br><br>1. Si vous n’avez pas encore de compte Nuki Web, créez-en un en suivant <a href=\"https://help.nuki.io/hc/fr/articles/360016485718-Activer-et-désactiver-un-compte-Nuki-Web\" target=\"_blank\" rel=\"noopener noreferrer\">ces explications</a> puis  allez sur le <a href=\"https://web.nuki.io/\" target=\"_blank\" rel=\"noopener noreferrer\">le site NukiWeb</a><br>2. Menu <a href=\"https://web.nuki.io/#/pages/web-api\" target=\"_blank\" rel=\"noopener noreferrer\">API</a>, puis \"Générer un jeton d'API\" pour obtenir votre jeton API<br>3. Entrez votre jeton API ci-dessous (Attention, il ne s’agit pas de la clé OAuth2, mais bien du jeton API créé précédemment)<br>4. Faites une recherche dans <a href=\"/dashboard/integration/device/nuki/http\">Découverte Web</a> pour ajouter vos appareils<br><br>⚠️ Note : Cette configuration est <u>facultative</u> si votre installation est paramétrée avec MQTT.<br> En utilisant ce mode, le status de la serrure ne sera mise à jour qu’une fois par minute (par ex en cas de changement sur une autre application). ",
+        "nukiDescription": "Pour commander vos appareils par le biais de NukiWeb, Gladys doit être connectée à internet et vous devez obtenir un jeton API. Suivez ces étapes :<br><br>1. Si vous n’avez pas encore de compte Nuki Web, créez-en un en suivant <a href=\"https://help.nuki.io/hc/fr/articles/360016485718-Activer-et-désactiver-un-compte-Nuki-Web\" target=\"_blank\" rel=\"noopener noreferrer\">ces explications</a> puis  allez sur le <a href=\"https://web.nuki.io/\" target=\"_blank\" rel=\"noopener noreferrer\">le site NukiWeb</a><br>2. Menu <a href=\"https://web.nuki.io/#/pages/web-api\" target=\"_blank\" rel=\"noopener noreferrer\">API</a>, puis \"Générer un jeton d'API\" pour obtenir votre jeton API<br>3. Entrez votre jeton API ci-dessous (Attention, il ne s’agit pas de la clé OAuth2, mais bien du jeton API créé précédemment)<br><br>⚠️ Note : Cette configuration est <u>facultative</u> si votre installation est paramétrée avec MQTT.<br> En utilisant ce mode, le status de la serrure ne sera mise à jour qu’une fois par minute (par ex en cas de changement sur une autre application). ",
         "apiKeyLabel": "Jeton API",
         "apiKeyPlaceholder": "Entrez le jeton API Nuki web",
         "saveLabel": "Enregistrer la configuration",
@@ -4376,6 +4377,11 @@
       "migrateDevices": "Une fois la nouvelle intégration installée et vos appareils ajoutés dans celle-ci, revenez ici et cliquez sur <b>Migrer</b> sur chacun des appareils de cette intégration native : leur historique, vos scènes et vos tableaux de bord sont transférés vers le nouvel appareil.",
       "installButton": "Installer la nouvelle intégration",
       "documentationLink": "Lire la documentation de la nouvelle intégration"
+    },
+    "deviceAdditionClosed": {
+      "title": "L'ajout de nouveaux appareils est fermé",
+      "description": "Cette intégration est dépréciée et sera supprimée de Gladys début 2027 : on ne peut plus y ajouter d'appareils. Vos appareils existants continuent de fonctionner jusqu'à ce que vous les migriez.",
+      "replacement": "Ajoutez vos nouveaux appareils dans l'intégration qui la remplace."
     },
     "thermostat": {
       "title": "Thermostat",

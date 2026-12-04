@@ -1,16 +1,13 @@
-import { Component } from 'preact';
 import { connect } from 'unistore/preact';
-import DiscoverTab from './DiscoverTab';
 import ZwaveJSUIPage from '../ZwaveJSUIPage';
+import DeviceAdditionClosed from '../../../../../components/integration/DeviceAdditionClosed';
 
-class ZwaveJSUIDiscoverPage extends Component {
-  render(props) {
-    return (
-      <ZwaveJSUIPage user={props.user}>
-        <DiscoverTab {...props} />
-      </ZwaveJSUIPage>
-    );
-  }
-}
+// Deprecated integration: no new device can be added here any more, the tab
+// says so and links to the replacement (docs/specs/device-migration.md)
+const ZwaveJSUIDiscoverPage = props => (
+  <ZwaveJSUIPage user={props.user}>
+    <DeviceAdditionClosed integration="zwavejs-ui" />
+  </ZwaveJSUIPage>
+);
 
 export default connect('user', {})(ZwaveJSUIDiscoverPage);
