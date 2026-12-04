@@ -11,20 +11,9 @@
 ## A. Context
 
 After the dashboard editor and the scene pages, the remaining pages were still desktop forms that
-wrap on a phone: a grid of cards per device feature, tables that scroll sideways, a four-step
-wizard laid out in `col-md-3` columns, a map form where the zone is drawn below the fold. An audit
-of those pages in an iPhone 13 (390 px) and iPhone SE (320 px) emulation found the same problems
-the scene audit had measured:
-
-1. **iOS zooms into every field** (15 px fields; Safari zooms on focus below 16 px).
-2. **Tiny and destructive targets**: a 16 px trash icon revokes a session without a word, a `×`
-   removes a room.
-3. **The primary action is at the end of the page**: "Save" sits under every feature card of a
-   device, three screens down.
-4. **Tables**: sessions, services, jobs, backups and API keys scroll sideways or wrap their
-   cells until they are unreadable.
-5. **No feedback where the user is**: a save error shows at the top of a page the user is at the
-   bottom of; a successful save shows nothing.
+wrap on a phone: fields that make iOS zoom, tiny and destructive targets acting without a word,
+the primary action at the end of the page, tables that scroll sideways, and no feedback where the
+user is.
 
 The goal: **Gladys is usable from a phone as if it were a native app, end to end** — installing
 it (onboarding), signing in, configuring the house, renaming a device, checking the system,
@@ -33,10 +22,10 @@ drawing a zone, setting up an energy contract.
 ## B. Scope and principles
 
 - **Breakpoint.** "Phone" is the rule of the scene pages (`utils/mobileViewport.js`): a viewport
-  narrower than **768 px**, or a phone held in landscape (a touch screen at most 500 px high).
-  It is evaluated with `matchMedia` and re-evaluated when it changes — a component gets it as the
-  `isMobile` prop from `withMobileViewport` (`components/mobile/MobileViewport.jsx`). From 768 px
-  the pages keep their current layout, unless the file of a page says otherwise.
+  narrower than **768 px**, or a phone held in landscape (a touch screen at most 500 px high),
+  re-evaluated when it changes — a component gets it as the `isMobile` prop from
+  `withMobileViewport`. From 768 px the pages keep their current layout, unless the file of a page
+  says otherwise.
 - **One logic, two layouts.** A page keeps **one** container (state, requests, validation); the
   phone layout is another presentational component fed by the same props and callbacks. A phone
   page never re-implements a request, a validation or a mutation, and never changes a payload:
@@ -50,22 +39,16 @@ drawing a zone, setting up an energy contract.
   control (C.4).
 - **Feedback where the thumb is.** A successful action shows a toast; an error shows in the
   bottom bar or in the sheet the user is in, never only at the top of the page.
-- **A Gladys that is unreachable is said once, by the shell.** The "Gladys is unreachable"
-  notice floats under the app's top bar on every signed-in page, and under an open navigation
-  drawer (`components/header/ConnectionLostNotice.jsx`; its behavior is specified with the app
-  navigation, `../dashboard-flexible-layout-and-widgets.md`, H2). A page does not build its own.
-  **It is at the top on purpose, the one exception to "feedback where the thumb is"**: it is
-  not the feedback of something the user just did but a state of the app, which lasts; on a
-  phone the bottom is where everything is operated (the dashboard dock, the bottom bar, the
-  floating "+", the toast) and a card that stays for minutes must not sit on any of it. Its
-  button is a convenience — the notice leaves, or reloads a dashboard, by itself.
+- **A Gladys that is unreachable is said once, by the shell**, at the top of every signed-in page
+  (its behavior is specified with the app navigation,
+  `../dashboard-flexible-layout-and-widgets.md`, H2). A page does not build its own. It is the one
+  exception to "feedback where the thumb is": it is a lasting state of the app, not the feedback
+  of an action, and must not sit on what is operated at the bottom of the screen.
 
 ## C. The kit (`front/src/components/mobile/`)
 
-The surfaces the pages share. Same vocabulary and values as the scene pages
-(`routes/scene/mobile.css`), which keep their own copy for now; a new page uses the kit.
-`kit.css` holds the styles (a CSS module, exported as `kitStyle`), `index.js` exports the
-components.
+The surfaces the pages share, with the vocabulary of the scene pages (which keep their own copy
+for now); a new page uses the kit. `index.js` exports the components, `kit.css` holds the styles.
 
 ### C.1 Navigation bar and focus pages
 
@@ -73,78 +56,55 @@ components.
   top bar and its own title.
 - An **edit page or a flow** (a device, a house, a zone, the contract wizard, the onboarding) is a
   **focus page**: `FocusPage` sets `body.gladys-focus-page` while mounted, the app's mobile top
-  bar gives way, and the page brings its own `MobileNavBar` (56 px, sticky): the way back on the
-  left ("‹ Devices" — the name of the page it returns to), the title centered (one line,
-  ellipsis; the two sides share what the title leaves), and at most one action on the right
-  (a text button such as "Save" / "Done", or a 44 px icon button such as "•••").
-- The content of a focus page is `kitStyle.content`: at most 40 rem wide, centered, clear of the
-  notch (safe-area insets), with room for the bottom bar (`contentWithBottomBar`).
+  bar gives way, and the page brings its own `MobileNavBar` — the way back on the left, named
+  after the page it returns to, the title, and at most one action on the right.
 
 ### C.2 Groups and rows
 
 The replacement for a table, a grid of cards and a list of form-groups: **rows in grouped
 cards**, the pattern of the devices list.
 
-- `MobileSectionHeader`: an uppercase micro-title above a group, with an optional action on its
-  right.
-- `MobileGroup`: one white card (radius 16 px) holding rows separated by hairlines.
-- `MobileRow` (≥ 56 px; ≥ 64 px as its own card): an icon tile (40 px), a title (16 px, two
-  lines at most), up to two secondary lines, the value the row is set to (right-aligned, one
-  line), then a chevron when the row opens something — or a trailing control (a `MobileSwitch`,
-  a `MobilePill`, a 44 px `MobileRowButton`). **The whole row is the target** when it opens
-  something (a link or a button); a row holding its own control is not itself a button.
-- `MobilePill`: a status ("Running", "Failed") in a neutral / success / warning / danger /
-  accent tone — never the color alone: the pill always carries its word.
+- `MobileSectionHeader`, `MobileGroup`, `MobileRow`: a titled group of rows. A row holds an icon,
+  a title, secondary lines, the value it is set to, then a chevron when it opens something — or a
+  trailing control (a switch, a pill, a button). **The whole row is the target** when it opens
+  something; a row holding its own control is not itself a button.
+- `MobilePill`: a status in a neutral / success / warning / danger / accent tone — never the
+  color alone: the pill always carries its word.
 - `MobileNotice`, `MobileEmptyState`: an information / warning / error block, and what a list
   shows when it is empty.
 
 ### C.3 Fields
 
-- `MobileField`: the label above, the control, then the error (`role="alert"`, named
-  `${htmlFor}-error` so the control can point to it with `aria-describedby`) or the help as a
-  13 px footnote.
-- **One look for every control** (`fieldClass.input` / `.select` / `.textarea`): 48 px high,
-  16 px text, the same border, radius (14 px) and focus ring; a select shows the same chevron; a
-  field and its unit or its reveal button are one control (`fieldClass.group` + `.addon`). An
-  invalid control keeps its red border in dark mode (`fieldClass.invalid`, `.groupInvalid`).
-- `MobilePasswordField`: a password and its **reveal button** in one control (`aria-pressed`,
-  named by `mobileKit.togglePassword`), without capitals nor correction. `autocomplete` is
-  "current-password" (the phone fills the saved one) or "new-password" (it proposes a strong
-  one). A form that shows two passwords together drives both (`revealed` / `onToggleReveal`).
-- The right keyboard for each field: `inputmode`, `autocomplete`, `autocapitalize`,
-  `enterkeyhint`, and the native field of the system for a date or a time.
-- `MobileSwitch` (52 × 32 px in a 60 × 44 px target, `role="switch"`), `MobileSegmented` (two to
-  four options that are all visible, 44 px segments, `aria-pressed`), filter chips
-  (`kitStyle.chips` / `.chip`, 44 px): the row scrolls sideways and bleeds to the edges of the
-  screen — a page whose gutter is not 16 px sets `--kit-gutter`.
-- `MobileSteps`: "Step 2 of 4 · Preferences" above a segmented progress bar, for a flow of
-  several screens.
+- `MobileField`: the label above, the control, then the error or the help as a footnote.
+- **One look for every control** (`fieldClass`): text fields, selects and textareas share their
+  height, border and focus ring; a field and its unit or its reveal button are one control.
+- `MobilePasswordField`: a password and its reveal button in one control, with the right
+  `autocomplete` ("current-password" or "new-password"). A form that shows two passwords together
+  drives both.
+- The right keyboard for each field (`inputmode`, `autocomplete`, `enterkeyhint`…), and the native
+  field of the system for a date or a time.
+- `MobileSwitch`, `MobileSegmented` (two to four options that are all visible), filter chips (the
+  one row allowed to scroll sideways).
+- `MobileSteps`: where the user is in a flow of several screens.
 
 ### C.4 Bottom bar and save model
 
-- `MobileBottomBar`: a frosted bar fixed at the bottom, above the safe area, holding the primary
-  action of the page as `BigButton`s (52 px; primary / danger / dangerSoft / ghost; `loading`
-  shows a spinner and disables the button).
-- **An edit page** shows there "● Unsaved changes" (`DirtyLabel`) and **Save** as soon as
-  something differs from what was loaded; Save is disabled while nothing changed or while it is
-  in flight. A failed save shows its message **in the bar** (`error`, with a close button), so it
-  is visible wherever the user is. A successful save shows the "Saved" toast.
+- `MobileBottomBar`: a bar fixed at the bottom holding the primary action of the page.
+- **An edit page** shows there that there are unsaved changes, and **Save**, as soon as something
+  differs from what was loaded; Save is disabled while nothing changed or while it is in flight.
+  A failed save shows its message **in the bar**, so it is visible wherever the user is. A
+  successful save shows the "Saved" toast.
 - **Leave guard.** Leaving an edit page through its back control with unsaved changes opens a
   confirmation sheet: **Save and leave** / **Leave without saving** (destructive) / **Keep
-  editing** (`mobileKit.leave*`). While there are unsaved changes the page also registers a
-  `beforeunload` handler.
+  editing**. While there are unsaved changes the page also registers a `beforeunload` handler.
 - **The system "back" goes through the same guard** (the Android button, the iOS edge swipe, the
-  browser button): `SystemBackGuard`, rendered by the phone layout of an edit page with its
-  `dirty` state and the handler that opens its leave sheet.
+  browser button): `SystemBackGuard`, rendered by the phone layout of an edit page.
   - It shares the history entry of the sheets (`components/sheet/sheetHistory.js`): while the
-    page has unsaved changes, **one** entry of the same URL sits above the page's one, with or
-    without a sheet open. A "back" that pops it closes the sheet on top if there is one;
-    otherwise it asks the guard, the leave sheet opens and the entry is put back, so the next
-    "back" is caught too. A second "back" therefore closes the leave sheet, like "Keep editing".
-  - With nothing to lose the "back" leaves in **one** press, also right after a save (the entry
-    left behind is passed on at once, as for the sheets).
-  - Leaving from the sheet leads where the back control of the page leads, with
-    `route(url, isSheetEntryOnTop())`: the navigation replaces the entry of the guard.
+    page has unsaved changes, **one** entry of the same URL sits above the page's one. A "back"
+    closes the sheet on top if there is one; otherwise it opens the leave sheet, and a second
+    "back" closes it, like "Keep editing".
+  - With nothing to lose the "back" leaves in **one** press, also right after a save.
+  - Leaving from the sheet leads where the back control of the page leads.
   - It is a phone behavior: from 768 px the pages keep what they did (the desktop cards have no
     leave guard). The houses editor, which is not a route of its own, keeps its own entry
     (`house-and-rooms.md` B); the scene editor relies on its local draft
@@ -154,96 +114,54 @@ cards**, the pattern of the devices list.
 
 - A secondary form (adding a room, renaming a feature, the parameters of a zone) opens in the
   `BottomSheet` of the scene pages (`components/sheet/BottomSheet.jsx`): a bottom sheet on a
-  phone, a centered dialog from 576 px, dragged down to close, closed by the system "back",
+  phone, a centered dialog on wider screens, dragged down to close, closed by the system "back",
   stackable. A form sheet shows **OK**, a picker or a menu shows **×**.
-- `size` picks the shape of the sheet. By default it has the height of its content (92 % of the
-  screen at most) and the dialog is 32rem wide. `full` gives it a fixed height: a list whose search
-  must not resize it. `wide` makes the dialog as wide as the screen allows (80rem at most), and
-  `wide-full` as tall too (54rem at most): a chart read closely
-  (`dashboard-flexible-layout-and-widgets.md`, L). On a phone, `wide` is the default sheet and
-  `wide-full` the `full` one.
-- A short form whose button stands under its field takes `aboveKeyboard` (a text to read out loud,
-  `external-integrations/capabilities/music.md`, section 6): the keyboard of a phone covers the
-  bottom of the page without resizing it, so the sheet goes up by what the visual viewport says is
-  hidden. The styles it sets are cleared when the sheet closes.
-- A sheet that only holds a field to type in gives it the focus as it opens, keyboard included (a
-  text to read out loud). A phone shows its keyboard only for a field focused during the tap, and
-  the field of the sheet is not there yet: a stand-in field takes the focus at the tap and hands
-  it to the real one as soon as it is there. The sheet would give the focus back to that stand-in,
-  gone by then, or with a mouse to `<body>` on Safari, which does not focus a clicked button: the
-  button that opened it takes the focus back instead, whatever the pointer. A search field
-  over content to browse does not (the search of the music box).
+- `size` picks the shape of the sheet: the height of its content by default, `full` for a fixed
+  height (a list whose search must not resize it), `wide` and `wide-full` for a dialog as large as
+  the screen allows (a chart read closely, `dashboard-flexible-layout-and-widgets.md`, L).
+- A short form whose button stands under its field stays above the keyboard of a phone
+  (`aboveKeyboard`), and a sheet that only holds a field to type in gives it the focus as it
+  opens, keyboard included (a text to read out loud,
+  `external-integrations/capabilities/music.md`, section 6).
 - `ConfirmSheet`: the confirmation of a destructive action — what will happen in one sentence,
-  the confirming button (red when destructive, a spinner while it runs), "Cancel". **Nothing is
-  deleted, revoked, restored or restarted on a single tap.**
+  the confirming button, "Cancel". **Nothing is deleted, revoked, restored or restarted on a
+  single tap.**
 
 ### C.6 Toast
 
-`MobileToast`: a short message at the bottom of the screen (`role="status"`), rendered on
-`<body>` above the sheets, gone after 4 s — 5 s when it carries **Undo**. It sits above the
-bottom bar on a page that has one (`aboveBar`). It does not leave under the user's hand: the
-delay stops while a mouse is over it or the keyboard is on its action, and starts again once
-neither holds it (the two holds are tracked apart: the mouse leaving does not restart the delay
-while the keyboard is still on the action, nor the reverse, and a new message shown meanwhile
-does not restart it either; a toast that leaves while held — its message gone, or the toast
-unmounted — ends its holds and tells a caller that runs the delay itself, `onRelease`); a page
-whose deletion took the focused element away moves the focus to the action (`focusAction`: the
-scene editor of a wide screen). Beside the navigation rail of a wide screen it is centred on the
-page, not on the viewport.
+`MobileToast`: a short message at the bottom of the screen, above the sheets and above the bottom
+bar of a page that has one, gone after a few seconds — a little longer when it carries **Undo**.
+It does not leave under the user's hand: the delay stops while a mouse is over it or the keyboard
+is on its action.
 
 One error goes through it, because it has no place of its own: **a device command that failed**
 (`components/device/DeviceCommandError.jsx`, mounted once in the app shell, on every screen
-size; the contract is `dashboard-flexible-layout-and-widgets.md`, section K). For that toast
-`MobileToast` takes three more props, none of which changes the default: `role="alert"` (an
-error is announced at once), `dismissable` (a close button ×, a real `<button>` named "Close",
-C.7) and `aboveDock` — below 992px the shell cannot know what the page pins to the bottom of
-the screen (the dock of the dashboard, a bottom bar), so the toast always sits above where they
-are, and follows `--dock-lift`, which `DashboardPage` mirrors on `<html>`. It stays 6 s.
+size; the contract is `dashboard-flexible-layout-and-widgets.md`, section K). That toast is an
+alert, can be closed, and always sits above whatever the page pins to the bottom of the screen.
 
 ### C.7 Accessibility, motion, dark mode
 
 - Every control is a real `<button>` / `<a>` / `<input>`, named by its text or an `aria-label`.
 - Animations are skipped under `prefers-reduced-motion: reduce`.
-- Dark mode is the app-wide inversion. `kit.css` ends with the exceptions: colors that carry a
-  meaning (primary and danger buttons, the floating "+", a selected chip, the switch) are
-  inverted back to themselves, and the fields of the kit are light surfaces that invert with
-  their card (the global rule for inputs paints them a solid dark and inverts them back).
+- Dark mode is the app-wide inversion; colors that carry a meaning (primary and danger buttons,
+  the floating "+", a selected chip, the switch) are inverted back to themselves.
 
 ### C.8 A page that changes layout while it is open
 
-A window resized across the breakpoint swaps the two presentations of a page, with its container
-and its state kept. A Leaflet map unmounted by that swap is removed with `removeMapWhenSettled`
-(`utils/mapTileLayer.js`): the basemap layer settles a resize on the next animation frame without
-checking that its map is still there, and a map removed at once made that frame throw. The same
-helper ends a zoom animation still running before it removes the map: Leaflet finishes it from a
-timer that would otherwise throw on the removed map (a zone page left right after its map was
-fitted).
+A window resized across the breakpoint (a tablet turned) swaps the two presentations of a page,
+**with its container and its state kept**: no new request, nothing typed is lost. A Leaflet map
+unmounted by that swap is removed with `removeMapWhenSettled` (`utils/mapTileLayer.js`).
 
 ### C.9 Glass variant
 
-The kit is made of opaque white surfaces, for pages that sit on the gray of the app. A page that
-sits on the **Horizon wallpaper** (the logged-out pages: [`auth.md`](auth.md) and the
-onboarding, [`onboarding.md`](onboarding.md)) sets the global
-class `gladys-mobile-glass` on its shell, and the same components are then the **frosted glass
-of the theme** (`kit.css`, "Glass variant", with the `--gl-*` tokens of the glass scene):
+The kit is made of opaque surfaces, for pages that sit on the gray of the app. A page that sits
+on the **Horizon wallpaper** (the logged-out pages, [`auth.md`](auth.md), and the onboarding,
+[`onboarding.md`](onboarding.md)) sets the global class `gladys-mobile-glass` on its shell, and
+the same components are then the **frosted glass of the theme**: bars, groups, rows and fields
+become glass surfaces, and the primary action is the ink pill of the Horizon buttons.
 
-- the navigation bar and the bottom bar are frosted — dense enough (88 %) for what scrolls
-  under them to stay out of the way where the blur is not rendered;
-- a group and a row card are a glass card (translucent, blurred, the white border and the soft
-  shadow of the theme); the rows of a group are part of its glass;
-- the fields are the translucent white of the theme's controls, solid once focused; a chip is
-  a translucent control like a field, and a selected chip is the ink of the theme;
-- on a card of fields (`kitStyle.formCard`, the glass card of the page) a group of rows is
-  nested glass: it loses its own blur and shadow;
-- the buttons join the pill family: **the primary action is the ink pill** of the Horizon
-  buttons, the others a frosted capsule.
-
-A sheet or a toast is rendered on `<body>`, outside the shell: it keeps the opaque surfaces of
-the kit above the glass page.
-
-Only the material changes: sizes, targets, structure and behaviors are the ones above. In dark
-mode the glass is derived by the app-wide inversion — the ink pill inverts with the theme into a
-light pill, like the Horizon primary buttons.
+Only the material changes: sizes, targets, structure and behaviors are the ones above. A sheet or
+a toast, rendered outside the shell, keeps the opaque surfaces of the kit.
 
 ## D. Pages
 
@@ -260,14 +178,3 @@ Each file owns the phone behavior of its pages.
 | [`auth.md`](auth.md) | The logged-out pages: sign-in, password recovery, keypad of an armed house, and the Gladys Plus sign-in, two-factor, e-mail and account pages |
 | [`integration-devices.md`](integration-devices.md) | The "Devices" and "Discovery" tabs of the integrations (`components/integration/mobile/`): Matter, MQTT, Bluetooth, Airplay, LAN Manager, Enedis, Thermostat, external integrations, RTSP cameras, Zigbee2MQTT |
 | [`zigbee2mqtt-installation.md`](../zigbee2mqtt-installation.md) M.3 and N.5 | The setup tab of Zigbee2MQTT: its installation wizard, its dashboard and their advanced settings |
-
-## E. Tests
-
-- Cypress keeps its default desktop viewport for the existing specs: they must keep passing
-  unchanged, which is what checks that the desktop layouts did not move.
-- Each page file lists its phone specs (`cy.viewport('iphone-x')`), which drive the phone layout
-  through its `data-cy` attributes.
-- The checks every phone page passes, run in a phone emulation with a real touch screen
-  (Playwright, iPhone 13 and a 320 px wide screen, light and dark): no horizontal scroll, no
-  field below 16 px, no target below 44 px, and the gestures Cypress cannot drive (the drag of a
-  sheet, the drag of a zone on the map).
