@@ -4844,7 +4844,10 @@
         "description": "La scène continuera si l'heure actuelle est comprise entre les bornes spécifiées, aux jours spécifiés. Si une condition est vide, elle ne sera pas prise en compte.",
         "beforeLabel": "Avant",
         "afterLabel": "Après",
-        "daysOfTheWeekLabel": "Jour de la semaine"
+        "daysOfTheWeekLabel": "Jour de la semaine",
+        "betweenSummary": "Entre {{after}} et {{before}}",
+        "afterSummary": "Après {{after}}",
+        "beforeSummary": "Avant {{before}}"
       },
       "userPresence": {
         "userLabel": "Utilisateur",

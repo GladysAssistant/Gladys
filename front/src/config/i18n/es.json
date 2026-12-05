@@ -4844,7 +4844,10 @@
         "description": "La escena solo continuará si la hora actual está entre los límites seleccionados, en los días seleccionados. Si un campo se deja vacío, no se tendrá en cuenta.",
         "beforeLabel": "Antes de",
         "afterLabel": "Después de",
-        "daysOfTheWeekLabel": "Días de la semana"
+        "daysOfTheWeekLabel": "Días de la semana",
+        "betweenSummary": "Entre las {{after}} y las {{before}}",
+        "afterSummary": "Después de las {{after}}",
+        "beforeSummary": "Antes de las {{before}}"
       },
       "userPresence": {
         "userLabel": "Usuario",
