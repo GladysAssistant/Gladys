@@ -63,6 +63,48 @@ describe('Device.get', () => {
       .to.be.instanceOf(Array)
       .and.have.lengthOf(0);
   });
+  it('should search devices by name without the accents being required', async () => {
+    await db.Device.create({
+      id: '0d0d2bb5-8b6d-4f0c-8f3e-0c1a9d0f6b11',
+      service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
+      name: 'Capteur P entrée',
+      selector: 'capteur-p-entree',
+      external_id: 'zigbee2mqtt:capteur P entrée',
+    });
+    await db.Device.create({
+      id: '5c8e2a0d-3f9b-4b3e-9a61-7f2d4e1c8a22',
+      service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
+      name: 'Prise télé',
+      selector: 'prise-tele',
+      external_id: 'prise-tele-external',
+    });
+    const searches = {
+      entree: ['Capteur P entrée'],
+      Entrée: ['Capteur P entrée'],
+      ENTRÉE: ['Capteur P entrée'],
+      tele: ['Prise télé'],
+      'prise télé': ['Prise télé'],
+      'PRISE TELE': ['Prise télé'],
+    };
+    // paginated like the device list of an integration (Zigbee2mqtt), which nests the search in a subquery
+    await Promise.all(
+      Object.entries(searches).map(async ([search, names]) => {
+        const devices = await device.get({ service: 'test-service', search, take: 20, skip: 0 });
+        expect(devices.map((oneDevice) => oneDevice.name)).to.deep.equal(names);
+      }),
+    );
+  });
+  it('should search devices by external_id without the accents being required', async () => {
+    await db.Device.create({
+      id: '9a4f1e7c-2b6d-4c8a-b3e5-1d7f9c2a6e33',
+      service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
+      name: 'Living room lamp',
+      selector: 'living-room-lamp',
+      external_id: 'zigbee2mqtt:lampe séjour',
+    });
+    const devices = await device.get({ service: 'test-service', search: 'sejour' });
+    expect(devices.map((oneDevice) => oneDevice.name)).to.deep.equal(['Living room lamp']);
+  });
   it('should get devices filtered by model', async () => {
     const devices = await device.get({
       model: 'my-unknown-model',
