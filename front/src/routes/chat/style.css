@@ -446,7 +446,15 @@
 }
 
 .chatMessagesArea .mesgs {
-  padding: 20px 20px 0;
+  padding: 20px 6px 0;
+}
+
+/* the side gutter sits inside the scrolling list (6 + 14 = the former 20px):
+   a scroll container clips at its padding edge, so the aura of the thinking
+   indicator glows into the gutter instead of being cut at the avatar */
+.chatMessagesArea .msg_history {
+  padding-left: 14px;
+  padding-right: 18px;
 }
 
 .chatMessagesArea .emptyChatState {
@@ -748,16 +756,203 @@
   font-size: 15px;
 }
 
-.typingIndicator {
-  font-size: 13px;
+/* A <p> inside the chat card, so the theme's `.glass-theme .card p` ink
+   rule (0,2,1) outranks a bare module class and would flatten the
+   two-level hierarchy: the secondary copy must out-specify it to stay muted */
+:global(.glass-theme .card) p.emptyChatText {
+  color: var(--gl-muted);
 }
 
-/* Both are <p> inside the chat card, so the theme's `.glass-theme .card p`
-   ink rule (0,2,1) outranks a bare module class and would flatten the
-   two-level hierarchy: the secondary copy must out-specify it to stay muted */
-:global(.glass-theme .card) p.emptyChatText,
-:global(.glass-theme .card) p.typingIndicator {
-  color: var(--gl-muted);
+/* ------------------------------------------------------------------
+   Gladys is working on an answer (AiThinkingIndicator): her avatar wears
+   an aura in the colors of the Horizon scene — a soft halo that breathes
+   and a comet ring that spins — next to a phrase in shimmering ink.
+   ------------------------------------------------------------------ */
+.aiThinking {
+  --ai-thinking-ink: var(--gl-muted);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 18px 2px;
+  animation: aiThinkingEnter 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.aiThinkingAvatar {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+.aiThinkingAvatar img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.aiThinkingHalo,
+.aiThinkingRing {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+/* the halo breathes (scale) while its colors turn (rotate): two elements,
+   so the two transforms never fight over the same property */
+.aiThinkingHalo {
+  inset: -8px;
+  animation: aiThinkingBreathe 2.4s ease-in-out infinite;
+}
+
+.aiThinkingHalo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(from 0deg, #5b86f2, #9b7bf0, #f29a6b, #4cc3a5, #5b86f2);
+  filter: blur(8px);
+  animation: aiThinkingSpin 4s linear infinite reverse;
+}
+
+/* a thin comet: transparent tail, bright head leading the rotation */
+.aiThinkingRing {
+  inset: -4px;
+  background: conic-gradient(
+    from 0deg,
+    rgba(91, 134, 242, 0) 0deg,
+    #5b86f2 150deg,
+    #9b7bf0 240deg,
+    #f29a6b 320deg,
+    #4cc3a5 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  animation: aiThinkingSpin 1.1s linear infinite;
+}
+
+.aiThinkingText {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  min-width: 0;
+}
+
+.aiThinkingPhrase {
+  display: inline-block;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ai-thinking-ink);
+  animation: aiThinkingPhraseIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* a glint in the aura colors sweeps over the words, then rests off-screen */
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .aiThinkingPhrase {
+    background: linear-gradient(
+      100deg,
+      var(--ai-thinking-ink) 0%,
+      var(--ai-thinking-ink) 38%,
+      #5b86f2 46%,
+      #9b7bf0 50%,
+      #f29a6b 54%,
+      var(--ai-thinking-ink) 62%,
+      var(--ai-thinking-ink) 100%
+    );
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: aiThinkingPhraseIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both, aiThinkingShimmer 2.4s linear infinite;
+  }
+}
+
+.aiThinkingElapsed {
+  color: var(--ai-thinking-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+/* dark mode inverts the page: the aura and the glint would turn into dark
+   smudges, so they invert back to their own colors (the logo already does,
+   like every image), with a lighter ink for the words on the dark card */
+:global(.dark-mode) .aiThinking {
+  --ai-thinking-ink: #a7afc2;
+}
+
+:global(.dark-mode) .aiThinkingRing,
+:global(.dark-mode) .aiThinkingText {
+  filter: invert(100%) hue-rotate(180deg);
+}
+
+:global(.dark-mode) .aiThinkingHalo::before {
+  filter: invert(100%) hue-rotate(180deg) blur(8px);
+}
+
+@keyframes aiThinkingEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes aiThinkingSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes aiThinkingBreathe {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes aiThinkingPhraseIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+@keyframes aiThinkingShimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aiThinking,
+  .aiThinkingHalo,
+  .aiThinkingHalo::before,
+  .aiThinkingRing,
+  .aiThinkingPhrase {
+    animation: none !important;
+  }
 }
 
 @media (min-width: 992px) {
@@ -787,7 +982,12 @@
   }
 
   .chatMessagesArea .mesgs {
-    padding: 14px 10px 0;
+    padding: 14px 0 0;
+  }
+
+  .chatMessagesArea .msg_history {
+    padding-left: 10px;
+    padding-right: 14px;
   }
 
   .incoming_msg {

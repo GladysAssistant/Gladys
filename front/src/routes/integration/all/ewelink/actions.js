@@ -107,24 +107,6 @@ function createActions(store) {
         });
       }
     },
-    async getDiscoveredEweLinkDevices(state) {
-      store.setState({
-        loading: true
-      });
-      try {
-        const discoveredDevices = await state.httpClient.get('/api/v1/service/ewelink/discover');
-        store.setState({
-          discoveredDevices,
-          loading: false,
-          errorLoading: false
-        });
-      } catch (e) {
-        store.setState({
-          loading: false,
-          errorLoading: true
-        });
-      }
-    },
     async getHouses(state) {
       store.setState({
         housesGetStatus: RequestStatus.Getting

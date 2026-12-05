@@ -8,6 +8,19 @@ run-name: Gladys Plus preview deploy ${{ github.event.workflow_run.head_branch }
 # half (assets only, no Worker script is ever run from them) as a preview
 # version of the Gladys Plus Worker. Production is never touched: a preview
 # version is uploaded, not deployed.
+#
+# Who gets a preview is decided here, and only here (the build runs for every
+# pull request, and a fork runs its own copy of the build file):
+# - a pull request opened from a branch of this repository;
+# - a pull request opened from a fork, when both its author and the owner of
+#   the fork are PUBLIC members of the GladysAssistant organization. The
+#   GITHUB_TOKEN cannot read private memberships, so a member who keeps theirs
+#   private gets no preview (fail closed). Both are checked because anyone can
+#   open a pull request from the branch of someone else's fork: the code comes
+#   from the fork, the request from its author.
+# A preview of a fork is published on URLs where testers log in with their
+# real Gladys Plus account: membership of the organization is the trust given
+# to that code, see .github/MAINTAINERS.md.
 
 on:
   workflow_run:
@@ -15,19 +28,73 @@ on:
     types: [completed]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_branch }}
+  # Two forks can use the same branch name.
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    name: Upload Gladys Plus preview
-    # Only a successful build of a pull request opened from a branch of this
-    # repository (pull_requests is empty for the pull requests of forks).
+  resolve:
+    name: Resolve the pull request
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.pull_requests[0] != null
+      github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      allowed: ${{ steps.resolve.outputs.allowed }}
+      pr_number: ${{ steps.resolve.outputs.pr_number }}
+    steps:
+      - name: 🔎 Find the pull request and check who may publish it
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORG: ${{ github.repository_owner }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+        run: |
+          set -euo pipefail
+          skip() {
+            echo "Gladys Plus preview skipped: $1"
+            echo "Gladys Plus preview skipped: $1" >> "$GITHUB_STEP_SUMMARY"
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          [[ "${HEAD_SHA}" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid commit"; exit 1; }
+          if [ -z "${HEAD_REPO}" ] || [ -z "${HEAD_OWNER}" ] || [ -z "${HEAD_BRANCH}" ]; then
+            skip "the repository of the pull request no longer exists."
+          fi
+          # `pull_requests` of the event is empty for forks: look the pull
+          # request up by its head (owner:branch), at this very commit.
+          HEAD_FILTER=$(jq -rn --arg head "${HEAD_OWNER}:${HEAD_BRANCH}" '$head | @uri')
+          gh api "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100&head=${HEAD_FILTER}" > "${RUNNER_TEMP}/pulls.json"
+          PR_JSON=$(jq -c --arg sha "${HEAD_SHA}" --arg repo "${HEAD_REPO}" \
+            '[.[] | select(.head.sha == $sha and .head.repo.full_name == $repo)] | first // empty' "${RUNNER_TEMP}/pulls.json")
+          if [ -z "${PR_JSON}" ]; then
+            skip "no open pull request has ${HEAD_SHA} as its head any more."
+          fi
+          PR_NUMBER=$(jq -r '.number' <<< "${PR_JSON}")
+          PR_AUTHOR=$(jq -r '.user.login' <<< "${PR_JSON}")
+          [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]] || { echo "Invalid pull request number"; exit 1; }
+          if [ "${HEAD_REPO}" != "${GITHUB_REPOSITORY}" ]; then
+            for LOGIN in "${PR_AUTHOR}" "${HEAD_OWNER}"; do
+              # A GitHub login: letters, digits and dashes (bots and
+              # organizations owning the fork are never members).
+              if ! [[ "${LOGIN}" =~ ^[A-Za-z0-9-]+$ ]] ||
+                ! gh api --silent "orgs/${ORG}/public_members/${LOGIN}" 2> /dev/null; then
+                skip "pull request #${PR_NUMBER} comes from a fork, and ${LOGIN} is not a public member of the ${ORG} organization (a member can make their membership public on the People page of the organization)."
+              fi
+            done
+          fi
+          echo "allowed=true" >> "$GITHUB_OUTPUT"
+          echo "pr_number=${PR_NUMBER}" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Upload Gladys Plus preview
+    needs: resolve
+    if: needs.resolve.outputs.allowed == 'true'
     runs-on: ubuntu-latest
     permissions:
       # Download the artifact of the build run.
@@ -64,7 +131,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_GLADYS_PLUS_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: false
-          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

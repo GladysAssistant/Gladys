@@ -757,7 +757,20 @@
         "previousPeriod": "Vorheriger Zeitraum",
         "nextPeriod": "Nächster Zeitraum",
         "currentPeriod": "Live",
-        "backToNow": "Zurück zu jetzt"
+        "backToNow": "Zurück zu jetzt",
+        "expand": "Diagramm vergrößern",
+        "zoomHint": "Zum Zoomen über das Diagramm ziehen",
+        "zoomHintTouch": "Zum Zoomen das Diagramm mit zwei Fingern aufziehen",
+        "resetZoom": "Zoom zurücksetzen",
+        "series": "Datenreihen",
+        "showSeries": "Diese Datenreihe anzeigen",
+        "hideSeries": "Diese Datenreihe ausblenden",
+        "stats": {
+          "min": "Min",
+          "avg": "Mittel",
+          "max": "Max",
+          "last": "Letzter"
+        }
       },
       "sun": {
         "editHouseLabel": "Wähle ein Zuhause aus. Ich werde seine Breiten- und Längengrade verwenden, um die Sonnenposition zu berechnen.",
@@ -1212,7 +1225,7 @@
       "local": "Lokal",
       "external": "Community",
       "native": "Nativ",
-      "deprecated": "Bald veraltet",
+      "deprecated": "Veraltet",
       "new": "Neu",
       "installed": "Installiert"
     },
@@ -1708,10 +1721,7 @@
     "free-mobile": {
       "title": "Free Mobile",
       "description": "SMS von Gladys über Free Mobile senden.",
-      "deprecatedWarning": {
-        "title": "Integration bald veraltet",
-        "description": "Diese native Integration wird in einer künftigen Gladys-Version entfernt. Sie wird durch die Community-Integration <b>Free Mobile SMS</b> ersetzt, die dieselben Funktionen bietet und weiterhin gepflegt wird. Installiere sie über den <a href=\"/dashboard/integration/notifications\">Integrationskatalog</a> und hinterlege anschließend deine Free-Mobile-Zugangsdaten im Bereich <b>Mein Konto</b> im Tab <b>Konfiguration</b> dieser Integration — jeder Gladys-Benutzer trägt seine eigenen ein. In deinen Szenen nutzt die Aktion <b>SMS senden</b> weiterhin diese native Integration: Ersetze sie durch eine Aktion <b>Nachricht senden</b>, die den Kanal Free Mobile SMS und den Gladys-Benutzer anspricht, dessen Konto konfiguriert ist."
-      },
+      "migrationSteps": "Hinterlege nach der Installation deine Free-Mobile-Zugangsdaten im Bereich <b>Mein Konto</b> im Tab <b>Konfiguration</b> der neuen Integration — jeder Gladys-Benutzer trägt seine eigenen ein. In deinen Szenen nutzt die Aktion <b>SMS senden</b> noch diese native Integration: Ersetze sie durch eine Aktion <b>Nachricht senden</b>, die den Kanal Free Mobile SMS und den Gladys-Benutzer anspricht, dessen Konto konfiguriert ist.",
       "documentation": "Free Mobile Dokumentation",
       "introduction": "Dieses Plugin ermöglicht es Ihnen, SMS an Ihr Free-Handy über den Benachrichtigungsdienst von Free zu senden. Geben Sie Ihre Kundennummer und den Identifizierungsschlüssel unten ein, den Sie auf der <a href=\"https://mobile.free.fr\"> FreeMobile</a>-Website finden.",
       "username": "Free Mobile Kundennummer",
@@ -2730,10 +2740,11 @@
         "hideExistingDevices": "Bereits hinzugefügte Geräte ausblenden",
         "noDeviceDiscovered": "Kein neues Gerät im Netzwerk. Um eines hinzuzufügen, klicke auf „Gerät anlernen“.",
         "noNewDevice": "Keine neuen Geräte gefunden.",
+        "noNewSupportedDevice": "Keine neuen von Zigbee2MQTT unterstützten Geräte.",
         "serverNoResponse": "Gladys-Server ist nicht verfügbar.",
         "serverNoResponseWebSocker": "Gladys-Server ist nicht verfügbar. Bitte aktualisiere die Seite.",
-        "deviceNotHandled": "Gerät wurde noch nicht verarbeitet. Bitte kontaktiere uns, um bei der Verbindung in Gladys zu helfen!",
-        "createGithubIssue": "Dieses Gerät vorschlagen",
+        "deviceNotHandled": "Zigbee2MQTT kennt dieses Gerät, aber Gladys kann noch keine seiner Funktionen nutzen. Schlage es im Forum vor!",
+        "suggestDevice": "Dieses Gerät vorschlagen",
         "addToGladys": "Zu Gladys hinzufügen"
       },
       "noDeviceFound": "Du hast noch keine Zigbee2MQTT-Geräte hinzugefügt.",
@@ -2782,17 +2793,18 @@
           "joined": "Beigetreten",
           "interview": "Identifizierung",
           "ready": "Bereit",
-          "unsupported": "Nicht unterstützt"
+          "unsupported": "Nicht unterstützt",
+          "generic": "Generische Funktionen"
         },
         "stepStates": {
           "done": "(erledigt)",
           "running": "(läuft)",
           "failed": "(fehlgeschlagen)",
           "warning": "(nicht unterstützt)",
+          "partial": "(teilweise unterstützt)",
           "todo": "(ausstehend)"
         },
         "preparing": "Gerät wird vorbereitet…",
-        "unsupportedText": "Zigbee2MQTT unterstützt dieses Modell nicht: Gladys kann es nicht hinzufügen.",
         "failedText": "Die Identifizierung ist fehlgeschlagen. Bring das Gerät näher an den Stick oder an ein Gerät mit Netzanschluss und versetze es erneut in den Anlernmodus.",
         "leftText": "Das Gerät hat das Netzwerk verlassen, bevor seine Identifizierung abgeschlossen war. Versetze es erneut in den Anlernmodus.",
         "add": "Zu Gladys hinzufügen",
@@ -2805,6 +2817,31 @@
           "one": "1 bereites Gerät ist noch nicht hinzugefügt: Es bleibt hier, bis du es hinzufügst.",
           "other": "{{count}} bereite Geräte sind noch nicht hinzugefügt: Sie bleiben hier, bis du sie hinzufügst."
         }
+      },
+      "support": {
+        "genericBadge": "Generische Funktionen",
+        "genericText": "Zigbee2MQTT kennt dieses Modell nicht: Diese Funktionen werden aus den Angaben des Geräts abgeleitet. Einige können fehlen oder nicht funktionieren.",
+        "modelIdLabel": "Modell-ID",
+        "manufacturerLabel": "Hersteller",
+        "confirmTitle": "Mit generischen Funktionen hinzufügen?",
+        "confirmText": "Zigbee2MQTT kennt dieses Modell nicht. Gladys erstellt die Funktionen, die Zigbee2MQTT aus den Angaben des Geräts abgeleitet hat: Einige können fehlen oder nicht funktionieren. Trotzdem hinzufügen?",
+        "confirmAdd": "Hinzufügen",
+        "unsupportedText": "Zigbee2MQTT kennt dieses Modell nicht und hat nichts gefunden, was Gladys steuern kann.",
+        "askZigbee2mqtt": "Unterstützung bei Zigbee2MQTT anfragen",
+        "copyInformation": "Informationen kopieren",
+        "copied": "Kopiert",
+        "copyRefused": "Der Browser hat das Kopieren verweigert: Markiere den Text unten und kopiere ihn.",
+        "interviewFailed": "Identifizierung fehlgeschlagen",
+        "unknownModel": "Zigbee2MQTT unbekannt",
+        "sectionTitle": "Von Zigbee2MQTT nicht unterstützt ({{count}})",
+        "sectionText": "Geräte, die Zigbee2MQTT nicht unterstützt oder nicht identifizieren konnte: Einige lassen sich mit generischen Funktionen hinzufügen, andere können gemeldet werden oder müssen erneut angelernt werden.",
+        "sectionAddable": {
+          "one": "1 Gerät kann mit generischen Funktionen hinzugefügt werden.",
+          "other": "{{count}} Geräte können mit generischen Funktionen hinzugefügt werden."
+        },
+        "forumTitle": "Zigbee2MQTT: Unterstützung für {{model}}",
+        "forumCut": "(gekürzt: die Exposes sind für einen Link zu lang)",
+        "onlySecondary": "Gladys nutzt von diesem Gerät nur die Batterie oder das Signal. Schlage es im Forum vor, damit es seine Funktionen bekommt!"
       }
     },
     "nodeRed": {
@@ -3055,7 +3092,7 @@
         "productKeyLabel": "Produktschlüssel",
         "createGithubIssue": "Dieses Gerät vorschlagen",
         "createGithubIssuePartial": "Neue Funktionen vorschlagen",
-        "githubIssueLocalPrepInfo": "Um alle lokalen Informationen im Issue zu erfassen, kannst du zuerst auf der Erkennungsseite einen <strong>Lokalen Auto-Scan</strong> starten, damit alle Geräte mit ihren lokalen Daten angereichert werden.<br />Wechsle danach das Gerät bei Bedarf in den lokalen Modus, trage IP und Protokoll ein und führe anschließend <strong>Lokales DPS abfragen</strong> erfolgreich aus, bevor du auf die Vorschlags-Schaltfläche klickst.",
+        "githubIssueLocalPrepInfo": "Um alle lokalen Informationen im Issue zu erfassen, wechsle das Gerät bei Bedarf in den lokalen Modus, trage IP und Protokoll ein und führe <strong>Lokales DPS abfragen</strong> erfolgreich aus, bevor du auf die Vorschlags-Schaltfläche klickst.",
         "githubIssueInfo": "Ein Bericht wird mit den Gerätedetails gesendet. Sensible Daten (Lokaler Schlüssel und IP-Adresse) werden maskiert.",
         "githubIssuePayloadCopied": "Issue-Details wurden in die Zwischenablage kopiert. Bitte in den GitHub-Issue-Text einfügen.",
         "githubIssuePayloadInfo": "Die Issue-Details sind zu lang für die URL. Bitte den Inhalt unten kopieren und in den GitHub-Issue-Text einfügen.",
@@ -3813,9 +3850,10 @@
       "title": "Xiaomi Home",
       "description": "Steuere deine Xiaomi-Heimgeräten mit dem offiziellen Hub.",
       "deprecatedWarning": {
-        "title": "Veraltete Integration",
-        "description": "Diese Integration basiert auf dem Entwicklermodus älterer Xiaomi/Aqara-Gateways, der auf neueren Modellen und App-Versionen nicht mehr verfügbar ist. Sie wird für neue Geräte nicht mehr weiterentwickelt. Kompatible Xiaomi-Produkte werden über <a href=\"/dashboard/integration/device/matter\">Matter</a> unterstützt. Wenn du bereits ein Gateway im Entwicklermodus konfiguriert hast, kann es weiterhin funktionieren."
+        "title": "Veraltete Integration: Migriere deine Geräte",
+        "description": "Diese native Integration ist <b>veraltet</b> und wird <b>Anfang 2027 aus Gladys entfernt</b>. Sie basiert auf dem Entwicklermodus älterer Xiaomi/Aqara-Gateways, den es auf neueren Modellen und App-Versionen nicht mehr gibt. Warte nicht, bis sie nicht mehr funktioniert: Kopple deine Xiaomi/Aqara-Sensoren direkt mit <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a> oder nutze <a href=\"/dashboard/integration/device/matter\">Matter</a> für kompatible Produkte, und klicke dann bei jedem deiner Geräte auf <b>Migrieren</b>, um Verlauf, Szenen und Dashboards zu behalten."
       },
+      "deviceAdditionClosed": "Kopple deine neuen Xiaomi/Aqara-Sensoren direkt mit <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a> oder nutze <a href=\"/dashboard/integration/device/matter\">Matter</a> für kompatible Produkte.",
       "deviceTab": "Meine Geräte",
       "documentation": "Xiaomi-Dokumentation",
       "device": {
@@ -4067,7 +4105,7 @@
         "title": "Nuki-Geräte in Gladys",
         "search": "Geräte suchen",
         "updates": "Nach Updates suchen",
-        "noDeviceFound": "Kein Nuki-Gerät gefunden. Sie können Geräte mit folgenden Aktionen hinzufügen:",
+        "noDeviceFound": "Kein Nuki-Gerät gefunden.",
         "protocolLabel": "Protokoll",
         "protocolMQTT": "MQTT",
         "protocolHTTP": "HTTP",
@@ -4092,7 +4130,7 @@
       },
       "setup": {
         "title": "Nuki-Einrichtung",
-        "nukiDescription": "Um Ihre Geräte über NukiWeb zu steuern, muss Gladys mit dem Internet verbunden sein und Sie benötigen einen API-Token. Befolgen Sie diese Schritte:<br><br>1. Falls Sie noch kein Nuki-Web-Konto haben, erstellen Sie eines, indem Sie <a href=\"https://help.nuki.io/hc/de/articles/360016485718-Activer-et-désactiver-un-compte-Nuki-Web\" target=\"_blank\" rel=\"noopener noreferrer\">diesen Anweisungen</a> folgen, und gehen Sie anschließend auf die <a href=\"https://web.nuki.io/\" target=\"_blank\" rel=\"noopener noreferrer\">NukiWeb-Website</a><br>2. Öffnen Sie das <a href=\"https://web.nuki.io/#/pages/web-api\" target=\"_blank\" rel=\"noopener noreferrer\">API-Menü</a> und klicken Sie auf „API-Token generieren“, um Ihren API-Token zu erhalten<br>3. Geben Sie unten Ihren API-Token ein (Achtung: Dies ist nicht der OAuth2-Schlüssel, sondern das zuvor erstellte API-Token)<br>4. Führen Sie eine Suche in <a href=\"/dashboard/integration/device/nuki/http\">Web-Erkennung</a> durch, um Ihre Geräte hinzuzufügen<br><br>⚠️ Hinweis: Diese Konfiguration ist <u>optional</u>, wenn Ihre Installation mit MQTT eingerichtet ist.<br>Wenn Sie diesen Modus verwenden, wird der Status des Schlosses nur einmal pro Minute aktualisiert (z. B. bei Änderungen über eine andere Anwendung).",
+        "nukiDescription": "Um Ihre Geräte über NukiWeb zu steuern, muss Gladys mit dem Internet verbunden sein und Sie benötigen einen API-Token. Befolgen Sie diese Schritte:<br><br>1. Falls Sie noch kein Nuki-Web-Konto haben, erstellen Sie eines, indem Sie <a href=\"https://help.nuki.io/hc/de/articles/360016485718-Activer-et-désactiver-un-compte-Nuki-Web\" target=\"_blank\" rel=\"noopener noreferrer\">diesen Anweisungen</a> folgen, und gehen Sie anschließend auf die <a href=\"https://web.nuki.io/\" target=\"_blank\" rel=\"noopener noreferrer\">NukiWeb-Website</a><br>2. Öffnen Sie das <a href=\"https://web.nuki.io/#/pages/web-api\" target=\"_blank\" rel=\"noopener noreferrer\">API-Menü</a> und klicken Sie auf „API-Token generieren“, um Ihren API-Token zu erhalten<br>3. Geben Sie unten Ihren API-Token ein (Achtung: Dies ist nicht der OAuth2-Schlüssel, sondern das zuvor erstellte API-Token)<br><br>⚠️ Hinweis: Diese Konfiguration ist <u>optional</u>, wenn Ihre Installation mit MQTT eingerichtet ist.<br>Wenn Sie diesen Modus verwenden, wird der Status des Schlosses nur einmal pro Minute aktualisiert (z. B. bei Änderungen über eine andere Anwendung).",
         "apiKeyLabel": "API-Token",
         "apiKeyPlaceholder": "Geben Sie den Nuki-Web-API-Token ein",
         "saveLabel": "Konfiguration speichern",
@@ -4343,7 +4381,18 @@
     "backToIntegrations": "Zurück zu den Integrationen",
     "menuScrollLeft": "Menü nach links scrollen",
     "menuScrollRight": "Menü nach rechts scrollen",
-    "deprecationWarning": "Diese native Integration wird bald zugunsten einer gleichwertigen externen Community-Integration <b>eingestellt</b>. Beide Versionen werden während der Übergangszeit im Katalog nebeneinander bestehen — du kannst diese vorerst weiter verwenden.",
+    "deprecationWarning": {
+      "title": "Veraltete Integration: Wechsle zur neuen Integration",
+      "description": "Diese native Integration ist <b>veraltet</b>: Sie wird nicht mehr weiterentwickelt und <b>Anfang 2027 aus Gladys entfernt</b>. Sie wird durch eine von der Community gepflegte externe Integration ersetzt, die ihre Funktionen abdeckt und weiter verbessert wird. Warte nicht: Installiere die neue Integration jetzt und verwende diese nicht mehr.",
+      "migrateDevices": "Sobald die neue Integration installiert ist und deine Geräte dort hinzugefügt sind, komm hierher zurück und klicke bei jedem Gerät dieser nativen Integration auf <b>Migrieren</b>: Verlauf, Szenen und Dashboards werden auf das neue Gerät übertragen.",
+      "installButton": "Neue Integration installieren",
+      "documentationLink": "Dokumentation der neuen Integration lesen"
+    },
+    "deviceAdditionClosed": {
+      "title": "Keine neuen Geräte mehr hinzufügbar",
+      "description": "Diese Integration ist veraltet und wird Anfang 2027 aus Gladys entfernt: Es können keine neuen Geräte mehr hinzugefügt werden. Deine bestehenden Geräte funktionieren weiter, bis du sie migrierst.",
+      "replacement": "Füge deine neuen Geräte in der Integration hinzu, die sie ersetzt."
+    },
     "thermostat": {
       "title": "Thermostat",
       "description": "Erstelle virtuelle Thermostate oder programmiere deine vorhandenen",
@@ -4648,7 +4697,7 @@
         "hours": "Stunden",
         "valueTypeSimple": "Einfach",
         "valueTypeComputed": "Berechnet",
-        "computedExplanationText": "Stattdessen können Sie hier eine Berechnung basierend auf einer Szenario-Variable eingeben. Um eine Variable in den Text einzufügen, drücken Sie '{{'. Um einen Variablenwert festzulegen, müssen Sie das Feld 'Eine Variable definieren' oder 'Gerätewert abrufen' verwenden."
+        "computedExplanationText": "Stattdessen können Sie hier eine Berechnung basierend auf einer Szenario-Variable eingeben. Um eine Variable in den Text einzufügen, drücken Sie '{{'. Eine Variable stammt aus einem vorherigen Block, zum Beispiel 'Eine Variable definieren' oder 'Gerätewert abrufen', oder vom Auslöser der Szene, wenn dieser Informationen übermittelt."
       },
       "messageSend": {
         "userLabel": "Benutzer",
@@ -4661,14 +4710,14 @@
         "serviceIntegrationInternal": "native Integration",
         "textLabel": "Nachricht",
         "textPlaceholder": "Nachrichtentext",
-        "explanationText": "Um eine Variable in den Text einzufügen, gib \"{{\" ein. Um einen Variablenwert festzulegen, musst du zuerst das Feld \"Eine Variable definieren\" oder \"Gerätewert abrufen\" verwenden."
+        "explanationText": "Um eine Variable in den Text einzufügen, gib \"{{\" ein. Eine Variable stammt aus einem vorherigen Block, zum Beispiel \"Eine Variable definieren\" oder \"Gerätewert abrufen\", oder vom Auslöser der Szene, wenn dieser Informationen übermittelt."
       },
       "messageCameraSend": {
         "userLabel": "Benutzer",
         "cameraLabel": "Kamera",
         "textLabel": "Nachricht",
         "textPlaceholder": "Nachrichtentext",
-        "explanationText": "Um eine Variable in den Text einzufügen, gib \"{{\" ein. Um einen Variablenwert festzulegen, musst du zuerst das Feld \"Eine Variable definieren\" oder \"Gerätewert abrufen\" verwenden."
+        "explanationText": "Um eine Variable in den Text einzufügen, gib \"{{\" ein. Eine Variable stammt aus einem vorherigen Block, zum Beispiel \"Eine Variable definieren\" oder \"Gerätewert abrufen\", oder vom Auslöser der Szene, wenn dieser Informationen übermittelt."
       },
       "askAi": {
         "description": "Diese Aktion sendet eine Nachricht an die KI über Gladys Plus und antwortet Ihnen mit einer Nachricht. Wenn Sie ein Kamerabild anhängen, kann die KI sehen, was auf dem Bild ist, und sogar entsprechend handeln.",
@@ -4677,13 +4726,13 @@
         "cameraLabel": "Ein Kamerabild anhängen (optional)",
         "textLabel": "Meine Frage an die KI",
         "textPlaceholder": "Nachrichtentext",
-        "explanationText": "Um eine Variable einzufügen, geben Sie '{{' ein. Achten Sie darauf, dass Sie zuvor eine Variable in einer Aktion 'Letzten Zustand abrufen' definiert haben, die vor diesem Nachrichtenblock platziert wurde."
+        "explanationText": "Um eine Variable einzufügen, geben Sie '{{' ein. Eine Variable stammt aus einem vorherigen Block, zum Beispiel 'Eine Variable definieren' oder 'Gerätewert abrufen', oder vom Auslöser der Szene, wenn dieser Informationen übermittelt."
       },
       "smsSend": {
-        "deprecatedTitle": "Aktion bald veraltet",
-        "deprecatedDescription": "Diese Aktion nutzt die native Free-Mobile-Integration, die in einer künftigen Gladys-Version entfernt wird. Installiere die Community-Integration <b>Free Mobile SMS</b>, hinterlege deine Free-Mobile-Zugangsdaten im Bereich <b>Mein Konto</b> im Tab <b>Konfiguration</b> dieser Integration und ersetze diese Aktion anschließend durch eine Aktion <b>Nachricht senden</b>, die den Kanal Free Mobile SMS und den Gladys-Benutzer anspricht, dessen Konto konfiguriert ist.",
+        "deprecatedTitle": "Veraltete Aktion",
+        "deprecatedDescription": "Diese Aktion nutzt die native Free-Mobile-Integration, die Anfang 2027 aus Gladys entfernt wird. Installiere die Community-Integration <b>Free Mobile SMS</b>, hinterlege deine Free-Mobile-Zugangsdaten im Bereich <b>Mein Konto</b> im Tab <b>Konfiguration</b> dieser Integration und ersetze diese Aktion anschließend durch eine Aktion <b>Nachricht senden</b>, die den Kanal Free Mobile SMS und den Gladys-Benutzer anspricht, dessen Konto konfiguriert ist.",
         "textLabel": "Nachricht",
-        "explanationText": "Um eine Variable in den Text einzufügen, gib \"{{\" ein. Um einen Variablenwert festzulegen, musst du zuerst das Feld \"Eine Variable definieren\" oder \"Gerätewert abrufen\" verwenden.",
+        "explanationText": "Um eine Variable in den Text einzufügen, gib \"{{\" ein. Eine Variable stammt aus einem vorherigen Block, zum Beispiel \"Eine Variable definieren\" oder \"Gerätewert abrufen\", oder vom Auslöser der Szene, wenn dieser Informationen übermittelt.",
         "messagePlaceholder": "Meine Message"
       },
       "turnOnLights": {
@@ -4730,9 +4779,9 @@
         "namePlaceholder": "Z.B.: Wartezeit",
         "valueTypeText": "Text",
         "valueTypeComputed": "Berechnet",
-        "textExplanationText": "Gib hier den Wert der Variable ein. Um eine andere Variable in den Text einzufügen, drücke '{{'.",
+        "textExplanationText": "Gib hier den Wert der Variable ein. Um eine andere Variable in den Text einzufügen, drücke '{{'. Die Variable kann aus einem vorherigen Block stammen oder vom Auslöser der Szene, wenn dieser Informationen übermittelt.",
         "textPlaceholder": "Wert der Variable",
-        "computedExplanationText": "Gib hier eine Berechnung ein, ihr Ergebnis wird in der Variable gespeichert. Um eine Variable in die Berechnung einzufügen, drücke '{{'.",
+        "computedExplanationText": "Gib hier eine Berechnung ein, ihr Ergebnis wird in der Variable gespeichert. Um eine Variable in die Berechnung einzufügen, drücke '{{'. Die Variable kann aus einem vorherigen Block stammen oder vom Auslöser der Szene, wenn dieser Informationen übermittelt.",
         "computedPlaceholder": "Z.B.: 2 * 3"
       },
       "getDate": {
@@ -4752,8 +4801,8 @@
         "useCustomValue": "Eigenen Wert eingeben",
         "useValueList": "Aus der Werteliste auswählen",
         "valueTypeComputed": "Berechnet",
-        "computedExplanationText": "Anstelle eines festen Werts kannst du hier eine Berechnung auf Basis einer Szenenvariable eingeben. Um eine Variable in den Text einzufügen, gib \"{{\" ein. Um einen Variablenwert festzulegen, musst du zuerst das Feld \"Eine Variable definieren\" oder \"Gerätewert abrufen\" verwenden.",
-        "textExplanationText": "Gib hier den Text ein, der an dein Gerät gesendet werden soll. Um eine Szenenvariable in den Text einzufügen, gib \"{{\" ein. Um einen Variablenwert festzulegen, musst du zuerst das Feld \"Eine Variable definieren\" oder \"Gerätewert abrufen\" verwenden."
+        "computedExplanationText": "Anstelle eines festen Werts kannst du hier eine Berechnung auf Basis einer Szenenvariable eingeben. Um eine Variable in den Text einzufügen, gib \"{{\" ein. Eine Variable stammt aus einem vorherigen Block, zum Beispiel \"Eine Variable definieren\" oder \"Gerätewert abrufen\", oder vom Auslöser der Szene, wenn dieser Informationen übermittelt.",
+        "textExplanationText": "Gib hier den Text ein, der an dein Gerät gesendet werden soll. Um eine Szenenvariable in den Text einzufügen, gib \"{{\" ein. Eine Variable stammt aus einem vorherigen Block, zum Beispiel \"Eine Variable definieren\" oder \"Gerätewert abrufen\", oder vom Auslöser der Szene, wenn dieser Informationen übermittelt."
       },
       "onlyContinueIf": {
         "variableLabel": "Gerät oder Variable",
@@ -4767,7 +4816,7 @@
         "useCustomValue": "Eigenen Wert eingeben",
         "useValueList": "Aus der Werteliste auswählen",
         "logicExplanationText": "Die Bedingungen in diesem Block sind mit ODER verknüpft: Der Block ist erfüllt, sobald eine davon zutrifft. Für ein UND fügst du mehrere Blöcke \"Nur fortsetzen, wenn\" hinzu: Dann müssen alle erfüllt sein.",
-        "explanationText": "Wähle, was verglichen wird: den aktuellen Zustand eines Geräts, der gelesen wird, sobald die Szene diesen Block erreicht, oder eine Variable, die zuvor mit dem Feld \"Eine Variable definieren\" oder \"Gerätewert abrufen\" festgelegt wurde. Als Wert gibst du einen festen Wert oder eine Berechnung auf Basis einer Szenenvariable ein: Um eine Variable einzufügen, gib \"{{\" ein."
+        "explanationText": "Wähle, was verglichen wird: den aktuellen Zustand eines Geräts, der gelesen wird, sobald die Szene diesen Block erreicht, oder eine Variable, die zuvor mit dem Feld \"Eine Variable definieren\" oder \"Gerätewert abrufen\" festgelegt wurde. Als Wert gibst du einen festen Wert oder eine Berechnung auf Basis einer Szenenvariable ein: Um eine Variable einzufügen, gib \"{{\" ein, egal ob sie aus einem vorherigen Block oder vom Auslöser der Szene stammt."
       },
       "conditionIfThenElse": {
         "conditions": "Bedingungen",
@@ -4839,7 +4888,7 @@
         "headersValuePlaceholder": "Value",
         "responseData": "Response",
         "tryButton": "Try request",
-        "variablesExplanation": "Um eine Variable einzufügen, die in einer \"Eine Variable definieren\"- oder \"Gerätewert abrufen\"-Aktion definiert wurde, gib \"{{\" ein. Diese Variable wird nur während der Ausführung der Szene injiziert, nicht beim Klicken auf \"Anfrage versuchen\".",
+        "variablesExplanation": "Um eine Variable einzufügen, gib \"{{\" ein. Eine Variable stammt aus einem vorherigen Block, zum Beispiel \"Eine Variable definieren\" oder \"Gerätewert abrufen\", oder vom Auslöser der Szene, wenn dieser Informationen übermittelt. Variablen werden nur während der Ausführung der Szene injiziert, nicht beim Klicken auf \"Anfrage versuchen\".",
         "requestError": "Beim Erstellen der Anfrage ist ein Fehler aufgetreten. Bist du sicher, dass die Parameter richtig sind?"
       },
       "scene": {
@@ -4916,7 +4965,7 @@
         "topic": "Topic",
         "topicPlaceholder": "gladys/mein-topic",
         "messageLabel": "Message",
-        "variablesExplanation": "Um eine Variable im Text einzufügen, gib \"{{\" ein. Um einen Variablenwert festzulegen, musst du vor diesem Feld das Feld \"Eine Variable definieren\" oder \"Gerätewert abrufen\" verwenden.",
+        "variablesExplanation": "Um eine Variable im Text einzufügen, gib \"{{\" ein. Eine Variable stammt aus einem vorherigen Block, zum Beispiel \"Eine Variable definieren\" oder \"Gerätewert abrufen\", oder vom Auslöser der Szene, wenn dieser Informationen übermittelt.",
         "messagePlaceholder": "Meine Message"
       },
       "zigbee2mqttMessage": {
@@ -4924,7 +4973,7 @@
         "topicPlaceholder": "zigbee2mqtt/mein-geraet/set",
         "topicExplanation": "Das Topic wird unverändert veröffentlicht: Du musst das vollständige MQTT-Topic angeben, einschließlich des Präfixes \"zigbee2mqtt/\" (zum Beispiel \"zigbee2mqtt/mein-geraet/set\").",
         "messageLabel": "Message",
-        "variablesExplanation": "Um eine Variable im Text einzufügen, gib \"{{\" ein. Um einen Variablenwert festzulegen, musst du vor diesem Feld das Feld \"Eine Variable definieren\" oder \"Gerätewert abrufen\" verwenden.",
+        "variablesExplanation": "Um eine Variable im Text einzufügen, gib \"{{\" ein. Eine Variable stammt aus einem vorherigen Block, zum Beispiel \"Eine Variable definieren\" oder \"Gerätewert abrufen\", oder vom Auslöser der Szene, wenn dieser Informationen übermittelt.",
         "messagePlaceholder": "Meine Message"
       },
       "playMedia": {
@@ -4947,9 +4996,9 @@
         "volumeLabel": "Volumen",
         "valueTypeSimple": "Einfach",
         "valueTypeComputed": "Berechnet",
-        "computedExplanationText": "Anstelle einer festen Lautstärke kannst du hier eine Berechnung auf Basis einer Szenenvariable eingeben, zum Beispiel um nachts leiser zu sprechen. Um eine Variable einzufügen, gib \"{{\" ein. Um einen Variablenwert festzulegen, musst du vor diesem Block das Feld \"Eine Variable definieren\" oder \"Gerätewert abrufen\" verwenden.",
+        "computedExplanationText": "Anstelle einer festen Lautstärke kannst du hier eine Berechnung auf Basis einer Szenenvariable eingeben, zum Beispiel um nachts leiser zu sprechen. Um eine Variable einzufügen, gib \"{{\" ein. Eine Variable stammt aus einem vorherigen Block, zum Beispiel \"Eine Variable definieren\" oder \"Gerätewert abrufen\", oder vom Auslöser der Szene, wenn dieser Informationen übermittelt.",
         "textLabel": "Nachricht zum Sprechen auf dem Lautsprecher",
-        "variablesExplanation": "Um eine Variable einzufügen, gib \"{{\" ein. Hinweis: Du musst vor diesem Block eine Variable in einer \"Letzten Zustand abrufen\"-Aktion definiert haben."
+        "variablesExplanation": "Um eine Variable einzufügen, gib \"{{\" ein. Eine Variable stammt aus einem vorherigen Block, zum Beispiel \"Eine Variable definieren\" oder \"Gerätewert abrufen\", oder vom Auslöser der Szene, wenn dieser Informationen übermittelt."
       },
       "energyCurrentPrice": {
         "description": "Die Szene wird nur fortgesetzt, wenn der aktuelle kWh-Preis des auf dem ausgewählten Zähler aktiven Vertrags die folgende Bedingung erfüllt. Ohne aktiven Vertrag wird die Szene angehalten.",
@@ -5171,6 +5220,12 @@
       "device": {
         "get-value": {
           "last_value": "Letzter Gerätewert"
+        },
+        "newState": {
+          "deviceName": "Name des auslösenden Geräts",
+          "deviceFeatureName": "Name der auslösenden Funktion",
+          "lastValue": "Neuer Wert des Auslösers",
+          "previousValue": "Vorheriger Wert des Auslösers"
         }
       },
       "calendar": {
@@ -5475,7 +5530,7 @@
     },
     "searchActionsPlaceholder": "Aktion suchen…",
     "searchTriggersPlaceholder": "Auslöser suchen…",
-    "deprecatedActionBadge": "Bald veraltet",
+    "deprecatedActionBadge": "Veraltet",
     "noResultsFound": "Keine Ergebnisse",
     "whenSectionTitle": "Wenn",
     "whenSectionSubtitle": "die Szene startet, sobald eines dieser Ereignisse eintritt",
@@ -6593,7 +6648,7 @@
     "networkError": "Netzwerkfehler: Bist du sicher, dass dein Gladys mit dem Internet verbunden ist?",
     "gatewayNoInstanceFound": "Keine Instanz gefunden. Du musst zuerst deine Instanz mit Gladys verbinden.",
     "gatewayAccessBilling": "Um auf die Abrechnung zuzugreifen, klicke hier.",
-    "unknownError": "Ein unbekannter Fehler ist aufgetreten. Bitte kontaktiere uns für weitere Informationen.",
+    "unknownError": "Ein unbekannter Fehler ist aufgetreten. Bitte versuche es später erneut.",
     "twoFactorCodeLabel": "Zwei-Faktor-Code",
     "twoFactorCodePlaceholder": "6-stelliger Code",
     "loginTwoFactorButtonText": "Login abschließen",
@@ -8258,7 +8313,25 @@
     "emptyStateMessage": "Schick mir eine Nachricht!",
     "messagePlaceholder": "Tippe deine Nachricht …",
     "sendingInProgress": "Senden …",
-    "typingInProgress": "Tippt …",
+    "aiThinking": {
+      "label": "Gladys denkt nach",
+      "elapsedSeconds": "{{seconds}} s",
+      "elapsedMinutes": "{{minutes}} min {{seconds}} s",
+      "phrases": {
+        "thinking": "Ich denke nach …",
+        "pondering": "Ich grüble …",
+        "gatheringThoughts": "Ich sammle meine Gedanken …",
+        "warmingUpNeurons": "Ich wärme meine Neuronen auf …",
+        "mullingItOver": "Ich lasse es mir durch den Kopf gehen …",
+        "connectingDots": "Ich verbinde die Punkte …",
+        "weighingOptions": "Ich wäge das Für und Wider ab …",
+        "gearsTurning": "Die Zahnräder drehen sich …",
+        "bestAnswer": "Ich suche die beste Antwort …",
+        "crunching": "Ich tüftle …",
+        "tidyingIdeas": "Ich bringe Ordnung in meine Ideen …",
+        "touringHouse": "Ich gehe im Kopf durchs Haus …"
+      }
+    },
     "gladysAlt": "Gladys",
     "toolCall": {
       "statusUsed": "Verwendet",
@@ -8470,7 +8543,7 @@
     "noInstanceFoundStepComeBack": "Komm zurück auf diese Seite und klicke auf den Button unten.",
     "noInstanceFoundRetryButton": "Ich habe meine Instanz verbunden, erneut versuchen",
     "noInstanceFoundTutorialLink": "Brauchst du eine Schritt-für-Schritt-Anleitung mit Screenshots? <a href=\"https://gladysassistant.com/docs/plus/connect-gladys-plus/\" target=\"_blank\" rel=\"noopener noreferrer\">Schau dir das Tutorial in unserer Dokumentation an</a>.",
-    "noInstanceFoundNote": "Hast du diesen Schritt in der Vergangenheit bereits durchgeführt? Manchmal muss er wiederholt werden, zum Beispiel wenn deine Zwei-Faktor-Authentifizierung (2FA) zurückgesetzt wurde: Melde dich einfach erneut im Tab \"Gladys Plus\" deiner Instanz an. Brauchst du Hilfe? Kontaktiere uns unter <a href=\"mailto:hello@gladysassistant.com\">hello@gladysassistant.com</a>.",
+    "noInstanceFoundNote": "Hast du diesen Schritt in der Vergangenheit bereits durchgeführt? Manchmal muss er wiederholt werden, zum Beispiel wenn deine Zwei-Faktor-Authentifizierung (2FA) zurückgesetzt wurde: Melde dich einfach erneut im Tab \"Gladys Plus\" deiner Instanz an.",
     "error": "Ein Fehler ist aufgetreten. Ist dein Benutzer lokal in deiner Gladys-Instanz akzeptiert?",
     "keysChangedTitle": "Dein Zugriff muss erneut autorisiert werden",
     "keysChangedIntro": "Deine Gladys-Plus-Verschlüsselungsschlüssel haben sich geändert, seit deine Gladys-Instanz sie autorisiert hat. Das ist normal, nachdem du dein Gladys-Plus-Passwort zurückgesetzt hast (\"Passwort vergessen\"): Dabei werden neue Schlüssel erzeugt. Aus Sicherheitsgründen lehnt deine Instanz jeden Schlüssel ab, den sie nicht selbst validiert hat. Nichts ist kaputt: Du musst deinen Benutzer nur erneut autorisieren, von zu Hause aus.",
@@ -8550,13 +8623,13 @@
     "title": "Gladys Assistant",
     "alreadyHaveAccount": "Hast du bereits ein Account?",
     "signin": "Anmelden",
-    "supportText": "Support unter hello@gladysassistant.com",
     "createAccount": "Erstelle dein Gladys-Plus-Account",
     "emailAlreadyExistError": "Ein Account mit dieser E-Mail-Adresse existiert bereits",
     "browserNotCompatibleError": "Dein Browser ist leider nicht mit dem Gladys Gateway kompatibel. Dein Browser muss die WebCrypto-API unterstützen.",
     "tokenError": "Du musst zuerst das Gladys Community Package auf der Gladys-Website abonnieren!",
-    "unknownError": "Ein unbekannter Fehler ist aufgetreten. Bitte versuche es später erneut oder kontaktiere uns unter hello@gladysassistant.com, um zu verstehen, was passiert ist.",
-    "invalidInvitationError": "Wir können deine Einladung nicht abrufen. Möglicherweise wurde sie bereits verwendet oder ist abgelaufen. Bitte kontaktiere uns unter hello@gladysassistant.com."
+    "unknownError": "Ein unbekannter Fehler ist aufgetreten. Bitte versuche es später erneut.",
+    "invalidInvitationError": "Dieser Einladungslink ist ungültig, wurde bereits verwendet oder wurde zurückgezogen. Wenn du dein Konto bereits erstellt hast, melde dich einfach an. Andernfalls bitte die Person, die dich eingeladen hat, dir eine neue Einladung zu senden.",
+    "invitationUnreachableError": "Gladys Plus konnte nicht erreicht werden, um deine Einladung abzurufen. Überprüfe deine Verbindung und lade die Seite neu: Deine Einladung ist möglicherweise noch gültig."
   },
   "gatewaySubscribe": {
     "registerGladysPlus": "Für Gladys Plus anmelden",

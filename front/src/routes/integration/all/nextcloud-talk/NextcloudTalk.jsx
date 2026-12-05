@@ -22,7 +22,7 @@ const NextcloudTalkPage = ({ children, ...props }) => (
       </DeviceConfigurationLink>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="nextcloudTalk" />
     <div class="card">
       <div class="card-body">
         <div

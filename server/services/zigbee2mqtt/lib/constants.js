@@ -69,9 +69,18 @@ const PAIRING_STATUS = {
   JOINED: 'joined',
   INTERVIEWING: 'interviewing',
   READY: 'ready',
+  GENERIC: 'generic',
   UNSUPPORTED: 'unsupported',
   FAILED: 'failed',
   LEFT: 'left',
+};
+
+// What Gladys can do with a device of the network (docs/specs/zigbee2mqtt-pairing.md, E.2)
+const ZIGBEE2MQTT_SUPPORT = {
+  NATIVE: 'native',
+  GENERIC: 'generic',
+  UNSUPPORTED: 'unsupported',
+  INTERVIEW_FAILED: 'interview_failed',
 };
 
 // Longest joining window Zigbee2mqtt opens, in seconds
@@ -139,7 +148,7 @@ const INSTALLATION_ERROR = {
 // containerd image store), in November 2026: the download itself is smaller (47.7 MB and 6.2 MB compressed), but its
 // layers are extracted. To measure again when a descriptor changes its image.
 const IMAGE_SIZE_IN_BYTES = {
-  'koenkk/zigbee2mqtt:2.14.2': 214000000,
+  'koenkk/zigbee2mqtt:2.14.4': 214000000,
   'eclipse-mosquitto:2.0.15': 22400000,
 };
 
@@ -189,7 +198,7 @@ const DEFAULT = {
     'zigbee2mqtt/#', // Default zigbee2mqtt topic
   ],
   DOCKER_MQTT_VERSION: '4', // Last version of MQTT docker file
-  DOCKER_Z2M_VERSION: '13', // Last version of Z2M docker file,
+  DOCKER_Z2M_VERSION: '14', // Last version of Z2M docker file,
   CONFIGURATION_PATH: 'zigbee2mqtt/z2m/configuration.yaml',
   CONFIGURATION_CONTENT: {
     homeassistant: false,
@@ -244,6 +253,7 @@ module.exports = {
   ADAPTER_MODE,
   INSTALLATION_STATE,
   PAIRING_STATUS,
+  ZIGBEE2MQTT_SUPPORT,
   PERMIT_JOIN_MAX_SECONDS,
   INSTALLATION_KIND,
   INSTALLATION_PHASE,
