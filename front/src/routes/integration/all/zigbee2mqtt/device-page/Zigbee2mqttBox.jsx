@@ -17,7 +17,7 @@ import { kitStyle, MobilePill, MobileNotice } from '../../../../../components/mo
 import { MobileDeviceItem, BatteryPill } from '../../../../../components/integration/mobile';
 import { DEVICE_HEALTH } from '../utils/deviceHealth';
 
-// How a device that is gone or silent shows (docs/specs/mobile-pages/integration-devices.md, E)
+// How a device that is gone or silent shows (utils/deviceHealth.js)
 const HEALTH_DISPLAY = {
   [DEVICE_HEALTH.MISSING]: { tone: 'danger', icon: 'x-circle', notice: 'missingNotice' },
   [DEVICE_HEALTH.SILENT]: { tone: 'danger', icon: 'wifi-off', notice: 'silentNotice' },

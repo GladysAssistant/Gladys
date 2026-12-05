@@ -1,6 +1,6 @@
 import { DEVICE_FEATURE_CATEGORIES, DEVICE_FEATURE_TYPES } from '../../../../../../../server/utils/constants';
 
-// What the list of devices tells about a Gladys device (docs/specs/mobile-pages/integration-devices.md, E)
+// What the list of devices tells about a Gladys device
 const DEVICE_HEALTH = {
   // Zigbee2mqtt no longer knows it: it left the Zigbee network
   MISSING: 'missing',

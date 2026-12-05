@@ -52,7 +52,6 @@ function createActions(store) {
           discoveredMap[d.external_id] = d;
         });
         // Kept beside the devices, not in them: a save replaces a device with what the server answers
-        // (docs/specs/mobile-pages/integration-devices.md, E)
         const z2mExternalIds = getZ2mExternalIds(discoveredDevices, zigbee2mqttStatus && zigbee2mqttStatus.deviceCount);
         const deviceHealth = {};
 
