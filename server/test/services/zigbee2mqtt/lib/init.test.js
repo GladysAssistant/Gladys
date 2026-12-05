@@ -749,7 +749,7 @@ describe('zigbee2mqtt init', () => {
     // PREPARE
     zigbee2mqttManager.getConfiguration.resolves({ z2mDriverPath: '/dev/ttyUSB0', mqttPassword: 'mqttPassword' });
     zigbee2mqttManager.pullMissingImages.callsFake(async (failures) => {
-      failures['koenkk/zigbee2mqtt:2.14.2'] = new Error('docker fail pull');
+      failures['koenkk/zigbee2mqtt:2.14.4'] = new Error('docker fail pull');
       throw new Error('docker fail pull');
     });
     let failuresKnownByInstallers;
@@ -759,7 +759,7 @@ describe('zigbee2mqtt init', () => {
     // EXECUTE
     await zigbee2mqttManager.init();
     // ASSERT
-    expect(failuresKnownByInstallers).to.deep.equal(['koenkk/zigbee2mqtt:2.14.2']);
+    expect(failuresKnownByInstallers).to.deep.equal(['koenkk/zigbee2mqtt:2.14.4']);
     expect(zigbee2mqttManager.imagePullFailures).to.deep.equal({});
   });
 
@@ -1019,7 +1019,7 @@ describe('zigbee2mqtt init', () => {
       zigbee2mqttManager.configureContainer = fake.resolves({ configChanged: false, adapterChanged: false });
       Object.assign(gladys.system, {
         // Only the new Zigbee2mqtt image is missing, and cannot be downloaded (no Internet, disk full)
-        imageExists: fake((image) => Promise.resolve(image !== 'koenkk/zigbee2mqtt:2.14.2')),
+        imageExists: fake((image) => Promise.resolve(image !== 'koenkk/zigbee2mqtt:2.14.4')),
         pull: fake.rejects(new Error('docker fail pull')),
         removeContainer: fake.resolves(null),
         inspectContainer: fake.resolves({
@@ -1175,7 +1175,7 @@ describe('zigbee2mqtt init', () => {
           ),
         ),
         // Only the new Zigbee2mqtt image is missing
-        imageExists: fake((image) => Promise.resolve(image !== 'koenkk/zigbee2mqtt:2.14.2' || newImagePulled)),
+        imageExists: fake((image) => Promise.resolve(image !== 'koenkk/zigbee2mqtt:2.14.4' || newImagePulled)),
         pull: fake(async () => {
           newImagePulled = true;
           return [];

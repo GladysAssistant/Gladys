@@ -28,32 +28,9 @@ function createActions(store) {
           tpLinkDevicesMap,
           getTpLinkDevicesStatus: RequestStatus.Success
         });
-        actions.getTpLinkNewDevices(store.getState());
       } catch (e) {
         store.setState({
           getTpLinkDevicesStatus: RequestStatus.Error
-        });
-      }
-    },
-    async getTpLinkNewDevices(state) {
-      store.setState({
-        getTpLinkNewDevicesStatus: RequestStatus.Getting
-      });
-      try {
-        const tpLinkNewDevices = await state.httpClient.get('/api/v1/service/tp-link/scan');
-        const tpLinkNewDevicesFiltered = tpLinkNewDevices.filter(device => {
-          if (!state.tpLinkDevicesMap) {
-            return true;
-          }
-          return !state.tpLinkDevicesMap.has(device.external_id);
-        });
-        store.setState({
-          tpLinkNewDevices: tpLinkNewDevicesFiltered,
-          getTpLinkNewDevicesStatus: RequestStatus.Success
-        });
-      } catch (e) {
-        store.setState({
-          getTpLinkNewDevicesStatus: RequestStatus.Error
         });
       }
     },
@@ -65,22 +42,6 @@ function createActions(store) {
         }
       });
       store.setState(newState);
-    },
-    async createDevice(state, device) {
-      store.setState({
-        getTpLinkCreateDeviceStatus: RequestStatus.Getting
-      });
-      try {
-        await state.httpClient.post('/api/v1/device', stripDeviceStatesForSave(device));
-        store.setState({
-          getTpLinkCreateDeviceStatus: RequestStatus.Success
-        });
-        actions.getTpLinkDevices(store.getState());
-      } catch (e) {
-        store.setState({
-          getTpLinkCreateDeviceStatus: RequestStatus.Error
-        });
-      }
     },
     updateDeviceProperty(state, index, property, value) {
       const newState = update(state, {
