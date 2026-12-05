@@ -1,22 +1,21 @@
-const { MATTER_NODE_STATUS, MATTER_NODE_UNAVAILABLE_GRACE_MS, MATTER_UNAVAILABLE_REASONS } = require('./constants');
+const { MATTER_NODE_STATUS, MATTER_UNAVAILABLE_REASONS } = require('./constants');
 
 /**
- * @description Tells if a node is available: connected, or reconnecting for less than the grace delay
- * (a renewed subscription or a short glitch must not make its devices blink "unavailable").
- * @param {object} nodeStatus - The status of the node ({ status, since }).
- * @param {number} [now] - The current time, in ms.
+ * @description Tells if a node is available when its status changes: connected, or reconnecting
+ * right after it was connected (a renewed subscription or a short glitch must not make its devices
+ * blink "unavailable"; the grace delay ends that). A node which starts reconnecting (matter.js
+ * creates every node in that state) or comes back from an outage is unavailable until it answers.
+ * @param {string} status - The new status of the node.
+ * @param {string} [previousStatus] - Its status before, if any.
  * @returns {boolean} True when the node is available.
  * @example
- * isNodeAvailable({ status: 'reconnecting', since: new Date() }); // true
+ * isNodeAvailable('reconnecting', 'connected'); // true
  */
-function isNodeAvailable(nodeStatus, now = Date.now()) {
-  if (nodeStatus.status === MATTER_NODE_STATUS.CONNECTED) {
+function isNodeAvailable(status, previousStatus) {
+  if (status === MATTER_NODE_STATUS.CONNECTED) {
     return true;
   }
-  return (
-    nodeStatus.status === MATTER_NODE_STATUS.RECONNECTING &&
-    now - nodeStatus.since.getTime() < MATTER_NODE_UNAVAILABLE_GRACE_MS
-  );
+  return status === MATTER_NODE_STATUS.RECONNECTING && previousStatus === MATTER_NODE_STATUS.CONNECTED;
 }
 
 /**

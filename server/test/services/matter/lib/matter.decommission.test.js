@@ -36,6 +36,9 @@ describe('Matter.decommission', () => {
       device: {
         destroy: fake.resolves(null),
       },
+      variable: {
+        setValue: fake.resolves(null),
+      },
     };
     const MatterMain = {};
     const ProjectChipMatter = {};
@@ -58,6 +61,7 @@ describe('Matter.decommission', () => {
     matterHandler.nodeStatuses.set('1234', { status: 'connected', since: new Date(), available: true });
     matterHandler.unreachableDevicePaths.set('1234', new Set(['1:child_endpoint:3']));
     matterHandler.lastContacts.set('1234', new Date());
+    matterHandler.lastContacts.set('1235', new Date('2026-11-24T10:00:00.000Z'));
     const result = await matterHandler.decommission(1234n);
     expect(result).to.deep.equal({ forced: false, deleted_devices: [], failed_devices: [] });
     expect(matterHandler.devices).to.have.lengthOf(0);
@@ -67,7 +71,14 @@ describe('Matter.decommission', () => {
     expect(matterHandler.watchedNodes.size).to.equal(0);
     expect(matterHandler.nodeStatuses.size).to.equal(0);
     expect(matterHandler.unreachableDevicePaths.size).to.equal(0);
-    expect(matterHandler.lastContacts.size).to.equal(0);
+    expect(Array.from(matterHandler.lastContacts.keys())).to.deep.equal(['1235']);
+    // and its last contact is forgotten in the saved ones too
+    assert.calledOnceWithExactly(
+      gladys.variable.setValue,
+      'MATTER_LAST_CONTACTS',
+      JSON.stringify({ 1235: '2026-11-24T10:00:00.000Z' }),
+      'service-1',
+    );
     assert.notCalled(matterHandler.commissioningController.removeNode);
     assert.notCalled(gladys.device.destroy);
   });

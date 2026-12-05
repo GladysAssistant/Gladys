@@ -54,7 +54,7 @@ const PairedDevice = ({ item, addDeviceToGladys, replaceGladysDevice }) => {
           fields={{ count: (device.features || []).length }}
         />
       }
-      pills={<UnavailablePill availability={availability} />}
+      pills={availability && availability.available === false ? <UnavailablePill availability={availability} /> : null}
       status={
         (isNodeIdChanged || isUpdate) && (
           <MobilePill tone="accent">

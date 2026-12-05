@@ -42,7 +42,9 @@ describe('Matter.stop', () => {
     matterHandler.unreachableDevicePaths.set('1234', new Set(['1:child_endpoint:3']));
     matterHandler.bridgedDevices.set('1234', new Map([['1:child_endpoint:3', 'Lamp']]));
     matterHandler.lastContacts.set('1234', new Date('2026-11-24T10:00:00.000Z'));
+    matterHandler.startSavingLastContacts();
     await matterHandler.stop();
+    expect(matterHandler.lastContactsSaveInterval).to.equal(null);
     // the last contacts are saved, and kept for when the controller starts again
     assert.calledOnceWithExactly(
       matterHandler.gladys.variable.setValue,

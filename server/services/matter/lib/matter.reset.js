@@ -36,6 +36,7 @@ async function reset() {
   this.nodesMap = new Map();
   this.stateChangeListeners = new Set();
   this.lastContacts = new Map();
+  this.lastContactsChanged = false;
 
   logger.info('Matter: integration reset complete');
 }

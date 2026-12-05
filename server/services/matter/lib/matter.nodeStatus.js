@@ -5,6 +5,7 @@ const {
   MATTER_NODE_STATUS,
   MATTER_NODE_STATUS_BY_STATE,
   MATTER_NODE_UNAVAILABLE_GRACE_MS,
+  MATTER_LAST_CONTACTS_SAVE_INTERVAL_MS,
   MATTER_NODE_STATE_CONNECTED,
 } = require('../utils/constants');
 const { isNodeAvailable } = require('../utils/getMatterAvailability');
@@ -78,8 +79,8 @@ function notifyNodeStatus(nodeId) {
 }
 
 /**
- * @description Records a new connection state of a node. A reconnecting node stays available for a
- * grace delay, then becomes unavailable if it did not come back.
+ * @description Records a new connection state of a node. A connected node which starts reconnecting
+ * stays available for a grace delay, then becomes unavailable if it did not come back.
  * @param {bigint|string} nodeId - The node ID.
  * @param {number} state - The NodeStates value given by matter.js.
  * @example
@@ -95,17 +96,18 @@ function setNodeStatus(nodeId, state) {
   const now = new Date();
   if (status === MATTER_NODE_STATUS.CONNECTED) {
     this.lastContacts.set(key, now);
+    this.lastContactsChanged = true;
   } else if (previous && previous.status === MATTER_NODE_STATUS.CONNECTED) {
     // the node is lost: its last contact must survive a restart of Gladys
     this.saveLastContacts();
   }
-  const nodeStatus = { status, since: now };
-  nodeStatus.available = isNodeAvailable(nodeStatus, now.getTime());
+  const nodeStatus = { status, since: now, available: isNodeAvailable(status, previous && previous.status) };
   this.nodeStatuses.set(key, nodeStatus);
 
   clearTimeout(this.nodeStatusTimers.get(key));
   this.nodeStatusTimers.delete(key);
-  if (status === MATTER_NODE_STATUS.RECONNECTING) {
+  // the grace delay of a reconnection
+  if (status === MATTER_NODE_STATUS.RECONNECTING && nodeStatus.available) {
     this.nodeStatusTimers.set(
       key,
       setTimeout(() => {
@@ -133,14 +135,16 @@ function touchNode(nodeId) {
   const key = nodeId.toString();
   if (this.nodeStatuses.has(key)) {
     this.lastContacts.set(key, new Date());
+    this.lastContactsChanged = true;
   }
 }
 
 /**
  * @description Saves the last contact of each node, so that a node lost before Gladys restarts still
- * shows when it was last heard of. Written when a node is lost and when the controller stops, never
+ * shows when it was last heard of. Written when a node is lost, when a node is decommissioned, when
+ * the controller stops, and every few minutes when a contact moved (startSavingLastContacts), never
  * on each contact.
- * @returns {Promise} Resolves once saved; a failure is only logged.
+ * @returns {Promise} Resolves once saved; a failure is only logged, and saved again later.
  * @example
  * await matterHandler.saveLastContacts();
  */
@@ -149,26 +153,60 @@ async function saveLastContacts() {
   this.lastContacts.forEach((date, key) => {
     lastContacts[key] = date.toISOString();
   });
+  // a contact received while saving is saved the next time
+  this.lastContactsChanged = false;
   try {
     await this.gladys.variable.setValue(VARIABLES.MATTER_LAST_CONTACTS, JSON.stringify(lastContacts), this.serviceId);
   } catch (e) {
+    this.lastContactsChanged = true;
     logger.warn(`Matter: Unable to save the last contact of the nodes: ${e}`);
   }
 }
 
 /**
- * @description Reads the last contact of each node saved before Gladys restarted.
+ * @description Saves the last contacts every few minutes when one of them moved: a stop of Gladys
+ * does not stop the services, so the save of the controller stop is not enough.
+ * @example
+ * matterHandler.startSavingLastContacts();
+ */
+function startSavingLastContacts() {
+  this.stopSavingLastContacts();
+  this.lastContactsSaveInterval = setInterval(() => {
+    if (this.lastContactsChanged) {
+      this.saveLastContacts();
+    }
+  }, MATTER_LAST_CONTACTS_SAVE_INTERVAL_MS);
+  // never what keeps the process alive
+  this.lastContactsSaveInterval.unref();
+}
+
+/**
+ * @description Stops the periodic save of the last contacts.
+ * @example
+ * matterHandler.stopSavingLastContacts();
+ */
+function stopSavingLastContacts() {
+  clearInterval(this.lastContactsSaveInterval);
+  this.lastContactsSaveInterval = null;
+}
+
+/**
+ * @description Reads the last contact of each node saved before Gladys restarted. Only the nodes
+ * still commissioned are kept: a node removed meanwhile is forgotten.
  * @example
  * await matterHandler.loadLastContacts();
  */
 async function loadLastContacts() {
   try {
+    const commissionedNodeIds = new Set(
+      this.commissioningController.getCommissionedNodesDetails().map((nodeDetail) => nodeDetail.nodeId.toString()),
+    );
     const saved = JSON.parse(
       (await this.gladys.variable.getValue(VARIABLES.MATTER_LAST_CONTACTS, this.serviceId)) || '{}',
     );
     Object.keys(saved).forEach((key) => {
       const date = new Date(saved[key]);
-      if (!this.lastContacts.has(key) && !Number.isNaN(date.getTime())) {
+      if (commissionedNodeIds.has(key) && !this.lastContacts.has(key) && !Number.isNaN(date.getTime())) {
         this.lastContacts.set(key, date);
       }
     });
@@ -235,6 +273,8 @@ module.exports = {
   setNodeStatus,
   touchNode,
   saveLastContacts,
+  startSavingLastContacts,
+  stopSavingLastContacts,
   loadLastContacts,
   setDeviceReachability,
   clearNodeStatuses,

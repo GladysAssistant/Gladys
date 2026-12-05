@@ -41,6 +41,8 @@ async function decommission(nodeId, { gladysDeviceSelectors = [] } = {}) {
   this.nodesMap.delete(nodeId);
   this.unwatchNode(nodeId);
   this.clearNodeStatuses(nodeId);
+  // its last contact may have been saved when it left the fabric: it is forgotten there too
+  await this.saveLastContacts();
   const externalIdPrefix = getNodeExternalIdPrefix(nodeId);
   this.devices = this.devices.filter((device) => !device.external_id.startsWith(externalIdPrefix));
 

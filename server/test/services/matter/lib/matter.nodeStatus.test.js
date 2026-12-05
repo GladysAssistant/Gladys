@@ -27,9 +27,13 @@ describe('Matter.nodeStatus', () => {
       },
     };
     matterHandler = new MatterHandler(gladys, {}, {}, 'service-1');
+    matterHandler.commissioningController = {
+      getCommissionedNodesDetails: fake.returns([{ nodeId: 1234n }, { nodeId: 1236n }]),
+    };
   });
 
   afterEach(() => {
+    matterHandler.stopSavingLastContacts();
     clock.restore();
     sinon.reset();
   });
@@ -77,15 +81,17 @@ describe('Matter.nodeStatus', () => {
   });
 
   it('should not make a node unavailable when it came back during the grace delay', async () => {
+    matterHandler.setNodeStatus(1234n, 0);
     matterHandler.setNodeStatus(1234n, 2);
     await clock.tickAsync(10000);
     matterHandler.setNodeStatus(1234n, 0);
     await clock.tickAsync(30000);
-    assert.calledTwice(gladys.event.emit);
+    assert.calledThrice(gladys.event.emit);
     expect(lastPayload()).to.deep.include({ status: 'connected', available: true });
   });
 
   it('should not make a node unavailable when its reconnection was replaced by another one', async () => {
+    matterHandler.setNodeStatus(1234n, 0);
     matterHandler.setNodeStatus(1234n, 2);
     const timer = matterHandler.nodeStatusTimers.get('1234');
     // a reconnection started again: the former timer is not the current one anymore
@@ -93,7 +99,21 @@ describe('Matter.nodeStatus', () => {
     matterHandler.nodeStatusTimers.delete('1234');
     clock.runToLast();
     expect(timer).to.not.equal(undefined);
-    assert.calledOnce(gladys.event.emit);
+    assert.calledTwice(gladys.event.emit);
+  });
+
+  it('should give no grace delay to a node which was not connected', async () => {
+    // matter.js creates every node reconnecting: an unplugged node is not announced as available
+    matterHandler.setNodeStatus(1234n, 2);
+    expect(lastPayload()).to.deep.include({ status: 'reconnecting', available: false });
+    expect(matterHandler.nodeStatusTimers.size).to.equal(0);
+    // nor a node coming back from an outage
+    matterHandler.setNodeStatus(1235n, 1);
+    matterHandler.setNodeStatus(1235n, 2);
+    expect(lastPayload()).to.deep.include({ node_id: '1235', status: 'reconnecting', available: false });
+    expect(matterHandler.nodeStatusTimers.size).to.equal(0);
+    await clock.tickAsync(30000);
+    assert.calledThrice(gladys.event.emit);
   });
 
   it('should make an offline node unavailable at once, and an unknown state counts as offline', () => {
@@ -155,6 +175,7 @@ describe('Matter.nodeStatus', () => {
 
   it('should save the last contacts, and only log a failure', async () => {
     matterHandler.lastContacts.set('1234', new Date('2026-11-24T10:00:00.000Z'));
+    matterHandler.lastContactsChanged = true;
     await matterHandler.saveLastContacts();
     sinon.assert.calledOnceWithExactly(
       gladys.variable.setValue,
@@ -162,13 +183,57 @@ describe('Matter.nodeStatus', () => {
       JSON.stringify({ 1234: '2026-11-24T10:00:00.000Z' }),
       'service-1',
     );
+    expect(matterHandler.lastContactsChanged).to.equal(false);
     gladys.variable.setValue = fake.rejects(new Error('database locked'));
     await matterHandler.saveLastContacts();
+    // saved again later
+    expect(matterHandler.lastContactsChanged).to.equal(true);
+  });
+
+  it('should save the last contacts every few minutes, only when one moved', async () => {
+    matterHandler.startSavingLastContacts();
+    // nothing moved
+    await clock.tickAsync(5 * 60 * 1000);
+    assert.notCalled(gladys.variable.setValue);
+    matterHandler.setNodeStatus(1234n, 0);
+    await clock.tickAsync(60 * 1000);
+    matterHandler.touchNode(1234n);
+    await clock.tickAsync(4 * 60 * 1000);
+    sinon.assert.calledOnceWithExactly(
+      gladys.variable.setValue,
+      'MATTER_LAST_CONTACTS',
+      JSON.stringify({ 1234: '2026-11-24T10:06:00.000Z' }),
+      'service-1',
+    );
+    // nothing moved since
+    await clock.tickAsync(5 * 60 * 1000);
+    assert.calledOnce(gladys.variable.setValue);
+    // started again (the controller restarts each night): one interval only
+    matterHandler.startSavingLastContacts();
+    matterHandler.startSavingLastContacts();
+    matterHandler.touchNode(1234n);
+    await clock.tickAsync(5 * 60 * 1000);
+    assert.calledTwice(gladys.variable.setValue);
+    matterHandler.stopSavingLastContacts();
+    matterHandler.touchNode(1234n);
+    await clock.tickAsync(10 * 60 * 1000);
+    assert.calledTwice(gladys.variable.setValue);
   });
 
   it('should read the last contacts saved before Gladys restarted', async () => {
+    matterHandler.commissioningController.getCommissionedNodesDetails = fake.returns([
+      { nodeId: 1234n },
+      { nodeId: 1235n },
+      { nodeId: 1236n },
+    ]);
     gladys.variable.getValue = fake.resolves(
-      JSON.stringify({ 1234: '2026-11-20T08:00:00.000Z', 1235: 'not a date', 1236: '2026-11-21T08:00:00.000Z' }),
+      JSON.stringify({
+        1234: '2026-11-20T08:00:00.000Z',
+        1235: 'not a date',
+        1236: '2026-11-21T08:00:00.000Z',
+        // a node removed meanwhile
+        1237: '2026-11-21T08:00:00.000Z',
+      }),
     );
     // a contact already known since the controller started wins
     matterHandler.lastContacts.set('1236', new Date('2026-11-24T10:00:00.000Z'));
@@ -195,6 +260,8 @@ describe('Matter.nodeStatus', () => {
   });
 
   it('should forget the status of one node, or of all nodes', async () => {
+    matterHandler.setNodeStatus(1234n, 0);
+    matterHandler.setNodeStatus(1235n, 0);
     matterHandler.setNodeStatus(1234n, 2);
     matterHandler.setNodeStatus(1235n, 2);
     matterHandler.setDeviceReachability(1234n, '1:child_endpoint:3', false);

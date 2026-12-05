@@ -8,9 +8,10 @@ import { formatManualPairingCode } from './matterUtils';
 import style from './style.css';
 
 /**
- * @description Shares a node with another ecosystem (server/services/matter/docs/specs/matter.md): Gladys opens a
+ * @description Shares a node with another ecosystem (docs/specs/matter.md): Gladys opens a
  * commissioning window on the node, and this sheet shows the QR code and the manual code the
- * other app asks for, until the window closes.
+ * other app asks for, until the window closes. The countdown starts when the answer is received,
+ * from the duration of the window: the clock of the browser may differ from the one of Gladys.
  */
 class MatterShareSheet extends Component {
   state = {
@@ -39,6 +40,7 @@ class MatterShareSheet extends Component {
       this.setState({ qrCodeDataUrl: null, remainingSeconds: 0 });
       return;
     }
+    this.deadline = Date.now() + share.duration_seconds * 1000;
     this.tick();
     this.countdown = setInterval(this.tick, 1000);
     try {
@@ -50,7 +52,7 @@ class MatterShareSheet extends Component {
   };
 
   tick = () => {
-    const remainingSeconds = Math.max(0, Math.round((new Date(this.props.share.expires_at) - Date.now()) / 1000));
+    const remainingSeconds = Math.max(0, Math.round((this.deadline - Date.now()) / 1000));
     this.setState({ remainingSeconds });
     if (remainingSeconds === 0) {
       clearInterval(this.countdown);

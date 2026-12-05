@@ -58,6 +58,60 @@ describe('Matter.identifyNode', () => {
     await chaiAssert.isRejected(matterHandler.identifyNode(1234n), BadParameters);
   });
 
+  describe('on a bridge', () => {
+    let lamps;
+
+    beforeEach(() => {
+      const lamp = (number) => ({
+        number,
+        clusterClient: { identify: fake.resolves(null) },
+        getClusterClientById(id) {
+          return id === Identify.Complete.id ? this.clusterClient : undefined;
+        },
+        // matter.js gives no child endpoint list for a leaf
+        getChildEndpoints: () => undefined,
+      });
+      lamps = [lamp(3), lamp(4), lamp(5)];
+      node.getDevices = () => [{ number: 1, getClusterClientById: () => undefined, getChildEndpoints: () => lamps }];
+    });
+
+    it('should skip the bridged devices the bridge can not reach', async () => {
+      matterHandler.unreachableDevicePaths.set('1234', new Set(['1:child_endpoint:4']));
+      const result = await matterHandler.identifyNode(1234n);
+      expect(result).to.deep.equal({ identified_endpoints: 2 });
+      assert.calledOnce(lamps[0].clusterClient.identify);
+      assert.notCalled(lamps[1].clusterClient.identify);
+      assert.calledOnce(lamps[2].clusterClient.identify);
+    });
+
+    it('should count only the endpoints which answered', async () => {
+      lamps[1].clusterClient.identify = fake.rejects(new Error('timeout'));
+      const result = await matterHandler.identifyNode(1234n);
+      expect(result).to.deep.equal({ identified_endpoints: 2 });
+      // every command was sent, the failure did not stop the others
+      lamps.forEach((lamp) => assert.calledOnce(lamp.clusterClient.identify));
+    });
+
+    it('should fail when no endpoint answered', async () => {
+      lamps.forEach((lamp) => {
+        lamp.clusterClient.identify = fake.rejects(new Error('timeout'));
+      });
+      await chaiAssert.isRejected(matterHandler.identifyNode(1234n), 'Matter: Node 1234 could not identify itself');
+    });
+
+    it('should fail when the bridge can reach none of them', async () => {
+      matterHandler.unreachableDevicePaths.set(
+        '1234',
+        new Set(['1:child_endpoint:3', '1:child_endpoint:4', '1:child_endpoint:5']),
+      );
+      await chaiAssert.isRejected(
+        matterHandler.identifyNode(1234n),
+        'Matter: Node 1234 can not reach any of its devices which identify themselves',
+      );
+      lamps.forEach((lamp) => assert.notCalled(lamp.clusterClient.identify));
+    });
+  });
+
   it('should tell when the node is unreachable', async () => {
     node.isConnected = false;
     node.connect = fake.throws(new Error('offline'));

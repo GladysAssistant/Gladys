@@ -24,6 +24,8 @@ const {
   setNodeStatus,
   touchNode,
   saveLastContacts,
+  startSavingLastContacts,
+  stopSavingLastContacts,
   loadLastContacts,
   setDeviceReachability,
   clearNodeStatuses,
@@ -61,6 +63,8 @@ const MatterHandler = function MatterHandler(gladys, MatterMain, ProjectChipMatt
   this.nodeStatusTimers = new Map();
   // last contact of each node, kept when the controller restarts (nightly backup) and saved
   this.lastContacts = new Map();
+  this.lastContactsChanged = false;
+  this.lastContactsSaveInterval = null;
   // Paths of the bridged devices each bridge reports unreachable, and the labels of its bridged devices
   this.unreachableDevicePaths = new Map();
   this.bridgedDevices = new Map();
@@ -92,6 +96,8 @@ MatterHandler.prototype.notifyNodeStatus = notifyNodeStatus;
 MatterHandler.prototype.setNodeStatus = setNodeStatus;
 MatterHandler.prototype.touchNode = touchNode;
 MatterHandler.prototype.saveLastContacts = saveLastContacts;
+MatterHandler.prototype.startSavingLastContacts = startSavingLastContacts;
+MatterHandler.prototype.stopSavingLastContacts = stopSavingLastContacts;
 MatterHandler.prototype.loadLastContacts = loadLastContacts;
 MatterHandler.prototype.setDeviceReachability = setDeviceReachability;
 MatterHandler.prototype.clearNodeStatuses = clearNodeStatuses;

@@ -9,16 +9,19 @@ const {
 
 describe('Matter.getMatterAvailability', () => {
   it('should say a connected node is available', () => {
-    expect(isNodeAvailable({ status: 'connected', since: new Date() })).to.equal(true);
+    expect(isNodeAvailable('connected')).to.equal(true);
+    expect(isNodeAvailable('connected', 'disconnected')).to.equal(true);
   });
-  it('should keep a reconnecting node available during the grace delay only', () => {
-    const since = new Date('2026-11-24T10:00:00.000Z');
-    expect(isNodeAvailable({ status: 'reconnecting', since }, since.getTime() + 29999)).to.equal(true);
-    expect(isNodeAvailable({ status: 'reconnecting', since }, since.getTime() + 30000)).to.equal(false);
+  it('should keep available a node which starts reconnecting after it was connected only', () => {
+    expect(isNodeAvailable('reconnecting', 'connected')).to.equal(true);
+    // matter.js creates every node reconnecting
+    expect(isNodeAvailable('reconnecting')).to.equal(false);
+    expect(isNodeAvailable('reconnecting', 'disconnected')).to.equal(false);
+    expect(isNodeAvailable('reconnecting', 'waiting-for-discovery')).to.equal(false);
   });
   it('should say an offline node is unavailable', () => {
-    expect(isNodeAvailable({ status: 'disconnected', since: new Date() })).to.equal(false);
-    expect(isNodeAvailable({ status: 'waiting-for-discovery', since: new Date() })).to.equal(false);
+    expect(isNodeAvailable('disconnected', 'connected')).to.equal(false);
+    expect(isNodeAvailable('waiting-for-discovery', 'connected')).to.equal(false);
   });
   it('should tell the devices of a bridged device', () => {
     expect(isDevicePathUnder('1:child_endpoint:3', '1:child_endpoint:3')).to.equal(true);

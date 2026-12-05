@@ -372,10 +372,13 @@ describe('Matter.init', () => {
 
   afterEach(() => {
     process.env.MATTER_FOLDER_PATH = previousMatterPath;
+    matterHandler.stopSavingLastContacts();
   });
 
   it('should initialize matter service successfully', async () => {
     await matterHandler.init();
+    // the last contacts are saved every few minutes from now on
+    expect(matterHandler.lastContactsSaveInterval).to.not.equal(null);
     // Wait for background refreshDevices() to complete
     await matterHandler.refreshDevicesPromise;
     expect(matterHandler.devices).to.have.lengthOf(2);

@@ -16,8 +16,12 @@ import {
 import MatterShareSheet from './MatterShareSheet';
 import { NodeStatusPill } from './MatterNodeList';
 import { UnavailableReason } from './MatterAvailability';
-import { getNetworkIcon, getNodeDisplayName, getDeviceAvailability } from './matterUtils';
+import { getNetworkIcon, getNodeDisplayName, getDeviceAvailability, getLatestContact } from './matterUtils';
 import style from './style.css';
+
+// While the sheet stays open on an available node, its details (last contact, signal) are read again
+// this often: a contact alone sends no WebSocket message
+const DETAILS_REFRESH_MS = 60 * 1000;
 
 const SIGNAL_TONES = {
   excellent: 'success',
@@ -43,9 +47,10 @@ const InformationRow = ({ title, value, mono, dataCy }) =>
   ) : null;
 
 /**
- * @description The sheet of a Matter node (server/services/matter/docs/specs/matter.md): its status
+ * @description The sheet of a Matter node (docs/specs/matter.md): its status
  * and last contact, the appliance (firmware…), its network and signal, the controllers which have
- * access to it, its devices, and the actions: identify, share with another ecosystem, remove.
+ * access to it, its devices, and the actions: identify, share with another ecosystem, remove. The
+ * details are read again every minute while it stays open on an available node.
  */
 class MatterNodeSheet extends Component {
   state = {
@@ -73,6 +78,13 @@ class MatterNodeSheet extends Component {
     if (this.props.nodeId && (opened || (this.props.open && previousProps.nodeId !== this.props.nodeId))) {
       this.loadDetails();
     }
+    if (!this.props.open && previousProps.open) {
+      clearInterval(this.refreshTimer);
+    }
+  }
+
+  componentWillUnmount() {
+    clearInterval(this.refreshTimer);
   }
 
   // Every opening of the sheet (another node, or the same one again) is a new selection: an answer
@@ -97,6 +109,8 @@ class MatterNodeSheet extends Component {
       shareOpen: false,
       confirmRemove: false
     });
+    clearInterval(this.refreshTimer);
+    this.refreshTimer = setInterval(this.refreshDetails, DETAILS_REFRESH_MS);
     try {
       const details = await this.props.httpClient.get(`/api/v1/service/matter/node/${nodeId}`);
       if (this.isCurrent(selection)) {
@@ -107,6 +121,28 @@ class MatterNodeSheet extends Component {
       if (this.isCurrent(selection)) {
         this.setState({ loading: false, error: getErrorMessage(e) || true });
       }
+    }
+  };
+
+  // Read the details again without a loader; on a failure the ones shown stay
+  refreshDetails = async () => {
+    const { selection } = this;
+    const { open, node, nodeId, httpClient } = this.props;
+    const { details } = this.state;
+    const status = node || details;
+    if (!open || !details || this.refreshing || !status || status.available === false) {
+      return;
+    }
+    this.refreshing = true;
+    try {
+      const freshDetails = await httpClient.get(`/api/v1/service/matter/node/${nodeId}`);
+      if (this.isCurrent(selection) && this.props.open) {
+        this.setState({ details: freshDetails });
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      this.refreshing = false;
     }
   };
 
@@ -353,6 +389,8 @@ class MatterNodeSheet extends Component {
     const isAdmin = user && user.role === 'admin';
     // the status follows the node list, kept live by the WebSocket; the rest comes from the sheet
     const status = node || details;
+    // a contact alone sends no message: the details read by the sheet may know a more recent one
+    const lastContact = status && getLatestContact([status.last_contact, details && details.last_contact]);
     const title = status ? getNodeDisplayName(status, dictionary) : '';
     const linkedDevices = (node && node.gladys_devices) || [];
     const language = user && user.language;
@@ -398,8 +436,8 @@ class MatterNodeSheet extends Component {
                 <MobileRow
                   title={<Text id="integration.matter.node.lastContact" />}
                   value={
-                    status.last_contact ? (
-                      <RelativeTime datetime={status.last_contact} language={language} futureDisabled />
+                    lastContact ? (
+                      <RelativeTime datetime={lastContact} language={language} futureDisabled />
                     ) : (
                       <Text id="integration.matter.node.never" />
                     )

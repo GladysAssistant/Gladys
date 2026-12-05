@@ -25,9 +25,13 @@ const MATTER_NODE_STATUS_BY_STATE = [
   MATTER_NODE_STATUS.WAITING_FOR_DISCOVERY,
 ];
 
-// A node which reconnects (a subscription renewed, a short network glitch) stays available this long,
-// so that its devices do not blink "unavailable" for a few seconds
+// A connected node which starts reconnecting (a subscription renewed, a short network glitch) stays
+// available this long, so that its devices do not blink "unavailable" for a few seconds
 const MATTER_NODE_UNAVAILABLE_GRACE_MS = 30000;
+
+// The last contact of the nodes moves on every report: it is saved at most this often (when it moved),
+// so that it survives a stop of Gladys, which does not stop the services
+const MATTER_LAST_CONTACTS_SAVE_INTERVAL_MS = 5 * 60 * 1000;
 
 // Why a Matter device is unavailable
 const MATTER_UNAVAILABLE_REASONS = {
@@ -50,6 +54,7 @@ module.exports = {
   MATTER_NODE_STATUS,
   MATTER_NODE_STATUS_BY_STATE,
   MATTER_NODE_UNAVAILABLE_GRACE_MS,
+  MATTER_LAST_CONTACTS_SAVE_INTERVAL_MS,
   MATTER_UNAVAILABLE_REASONS,
   MATTER_NODE_READ_TIMEOUT_MS,
   MATTER_IDENTIFY_DURATION_SECONDS,

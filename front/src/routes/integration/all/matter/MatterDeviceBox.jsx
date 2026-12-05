@@ -148,7 +148,9 @@ class MatterDeviceBox extends Component {
       <MobileDeviceItem
         device={device}
         houses={housesWithRooms}
-        pills={<UnavailablePill availability={availability} />}
+        pills={
+          availability && availability.available === false ? <UnavailablePill availability={availability} /> : null
+        }
         notices={[
           availability && availability.available === false && (
             <MobileNotice
