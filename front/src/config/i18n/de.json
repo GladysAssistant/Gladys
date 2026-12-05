@@ -130,6 +130,43 @@
       "askAdmin": "Kalender gelangen über Integrationen vom Typ „Kalender“ in Gladys. Bitte einen Administrator dieser Gladys-Instanz, eine zu installieren, und aktiviere sie dann für dein Konto.",
       "browseCatalog": "Kalender-Integrationen ansehen",
       "sharedCalendars": "Ein anderes Mitglied des Haushalts kann auch einen seiner Kalender freigeben: Er erscheint dann hier."
+    },
+    "legend": {
+      "label": "Kalender",
+      "me": "Ich",
+      "unknownOwner": "Anderes Mitglied",
+      "shared": "Mit dem Haushalt geteilt",
+      "only": "Nur",
+      "onlyTitle": "Nur diesen Kalender anzeigen",
+      "showAll": "Alle anzeigen",
+      "collapse": "Legende einklappen",
+      "expand": "Legende ausklappen",
+      "hint": "Klicken Sie auf einen Kalender, um ihn auszublenden, doppelklicken Sie, um nur ihn anzuzeigen.",
+      "hintTouch": "Tippen Sie auf einen Kalender, um ihn auszublenden, lange drücken, um nur ihn anzuzeigen.",
+      "hiddenCount": {
+        "one": "1 Kalender ausgeblendet",
+        "other": "{{count}} Kalender ausgeblendet"
+      }
+    },
+    "eventDetails": {
+      "dayCount": {
+        "one": "1 Tag",
+        "other": "{{count}} Tage"
+      },
+      "inProgress": "Läuft · endet {{relative}}",
+      "ended": "Beendet"
+    },
+    "dayView": {
+      "inProgress": "Läuft"
+    },
+    "agendaView": {
+      "tomorrow": "Morgen",
+      "allDay": "Ganztägig",
+      "until": "Bis {{date}}",
+      "dayOf": "Tag {{day}}/{{total}}",
+      "endsIn": "endet {{relative}}",
+      "nothingOnDay": "Nichts geplant am {{date}}",
+      "nothingFromTo": "Nichts geplant vom {{start}} bis {{end}}"
     }
   },
   "device": {

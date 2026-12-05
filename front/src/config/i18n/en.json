@@ -130,6 +130,43 @@
       "askAdmin": "Calendars come into Gladys through integrations of the \"calendar\" type. Ask an administrator of this Gladys instance to install one, then enable it for your account.",
       "browseCatalog": "Browse calendar integrations",
       "sharedCalendars": "Another member of the household can also share one of their calendars: it will then show up here."
+    },
+    "legend": {
+      "label": "Calendars",
+      "me": "Me",
+      "unknownOwner": "Other member",
+      "shared": "Shared with the household",
+      "only": "Only",
+      "onlyTitle": "Show only this calendar",
+      "showAll": "Show all",
+      "collapse": "Collapse the legend",
+      "expand": "Expand the legend",
+      "hint": "Click a calendar to hide it, double-click to keep it alone.",
+      "hintTouch": "Tap a calendar to hide it, long-press to keep it alone.",
+      "hiddenCount": {
+        "one": "1 calendar hidden",
+        "other": "{{count}} calendars hidden"
+      }
+    },
+    "eventDetails": {
+      "dayCount": {
+        "one": "1 day",
+        "other": "{{count}} days"
+      },
+      "inProgress": "In progress · ends {{relative}}",
+      "ended": "Ended"
+    },
+    "dayView": {
+      "inProgress": "In progress"
+    },
+    "agendaView": {
+      "tomorrow": "Tomorrow",
+      "allDay": "All day",
+      "until": "Until {{date}}",
+      "dayOf": "day {{day}}/{{total}}",
+      "endsIn": "ends {{relative}}",
+      "nothingOnDay": "Nothing planned on {{date}}",
+      "nothingFromTo": "Nothing planned from {{start}} to {{end}}"
     }
   },
   "device": {
