@@ -132,7 +132,7 @@ describe('Matter settings', () => {
       .find('[data-cy=matter-node-status]')
       .should('contain', i18n.integration.matter.node.status.connected);
     // a node without a name is named after its id, and is offline
-    cy.contains('[data-cy=matter-node-row]', 'Node 2')
+    cy.contains('[data-cy=matter-node-row]', i18n.integration.matter.node.unnamed.replace('{{nodeId}}', '2'))
       .find('[data-cy=matter-node-status]')
       .should('contain', i18n.integration.matter.node.status.offline);
     // the cluster tree is in expert mode only

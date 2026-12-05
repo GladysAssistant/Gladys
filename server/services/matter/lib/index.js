@@ -65,6 +65,8 @@ const MatterHandler = function MatterHandler(gladys, MatterMain, ProjectChipMatt
   this.lastContacts = new Map();
   this.lastContactsChanged = false;
   this.lastContactsSaveInterval = null;
+  // the save running, the next one waits for it
+  this.lastContactsSavePromise = null;
   // Paths of the bridged devices each bridge reports unreachable, and the labels of its bridged devices
   this.unreachableDevicePaths = new Map();
   this.bridgedDevices = new Map();

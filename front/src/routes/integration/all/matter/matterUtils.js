@@ -39,6 +39,16 @@ export const buildNodesStatus = nodes =>
   );
 
 /**
+ * @description The most recent of several last contacts (ISO strings or dates), null when none is known.
+ * @param {Array} dates - The last contacts.
+ * @returns {string|Date|null} The most recent one.
+ * @example
+ * getLatestContact(['2026-11-24T10:00:00.000Z', null]); // '2026-11-24T10:00:00.000Z'
+ */
+export const getLatestContact = dates =>
+  dates.filter(Boolean).reduce((latest, date) => (!latest || new Date(date) > new Date(latest) ? date : latest), null);
+
+/**
  * @description The status of the nodes, with the one a WebSocket message brings.
  * @param {Map} nodesStatus - The current status of the nodes.
  * @param {object} payload - The payload of `matter.node-status-changed`.
@@ -52,7 +62,8 @@ export const applyNodeStatus = (nodesStatus, payload) => {
   updated.set(payload.node_id, {
     status: payload.status,
     available: payload.available,
-    last_contact: payload.last_contact || (previous && previous.last_contact),
+    // a message replayed after a newer answer must not move the last contact back
+    last_contact: getLatestContact([payload.last_contact, previous && previous.last_contact]),
     unreachable_device_paths: payload.unreachable_device_paths || []
   });
   return updated;
@@ -74,7 +85,7 @@ export const applyNodeStatusToNodes = (nodes, payload) =>
           ...node,
           status: payload.status,
           available: payload.available,
-          last_contact: payload.last_contact || node.last_contact,
+          last_contact: getLatestContact([payload.last_contact, node.last_contact]),
           unreachable_device_paths: payload.unreachable_device_paths || []
         }
       : node
@@ -225,16 +236,6 @@ export const keepFeatureNames = (pairedFeatures, findExistingFeature, dictionary
     return { ...feature, name: existingFeature ? existingFeature.name : suggestedNames[index] };
   });
 };
-
-/**
- * @description The most recent of several last contacts (ISO strings or dates), null when none is known.
- * @param {Array} dates - The last contacts.
- * @returns {string|Date|null} The most recent one.
- * @example
- * getLatestContact(['2026-11-24T10:00:00.000Z', null]); // '2026-11-24T10:00:00.000Z'
- */
-export const getLatestContact = dates =>
-  dates.filter(Boolean).reduce((latest, date) => (!latest || new Date(date) > new Date(latest) ? date : latest), null);
 
 // How the status of a node is shown: a reconnecting node stays "reconnecting" during the grace
 // delay of the server, then is offline (docs/specs/matter.md)

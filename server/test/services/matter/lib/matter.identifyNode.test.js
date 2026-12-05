@@ -84,6 +84,18 @@ describe('Matter.identifyNode', () => {
       assert.calledOnce(lamps[2].clusterClient.identify);
     });
 
+    it('should skip a bridged device the bridge reports unreachable while the node connects', async () => {
+      node.isConnected = false;
+      node.events = { stateChanged: { on: fake(), off: fake() } };
+      node.connect = () => {
+        matterHandler.unreachableDevicePaths.set('1234', new Set(['1:child_endpoint:4']));
+        node.isConnected = true;
+      };
+      const result = await matterHandler.identifyNode(1234n);
+      expect(result).to.deep.equal({ identified_endpoints: 2 });
+      assert.notCalled(lamps[1].clusterClient.identify);
+    });
+
     it('should count only the endpoints which answered', async () => {
       lamps[1].clusterClient.identify = fake.rejects(new Error('timeout'));
       const result = await matterHandler.identifyNode(1234n);

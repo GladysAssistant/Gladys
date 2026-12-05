@@ -93,8 +93,13 @@ class MatterNodeSheet extends Component {
 
   isCurrent = selection => selection === this.selection;
 
+  // Every Share is a new attempt, and closing the share sheet or selecting another node ends it: an
+  // answer to an earlier attempt is ignored
+  shareAttempt = 0;
+
   loadDetails = async () => {
     this.selection += 1;
+    this.shareAttempt += 1;
     const selection = this.selection;
     const { nodeId } = this.props;
     this.setState({
@@ -163,16 +168,17 @@ class MatterNodeSheet extends Component {
   };
 
   share = async () => {
-    const { selection } = this;
+    this.shareAttempt += 1;
+    const attempt = this.shareAttempt;
     this.setState({ shareOpen: true, shareLoading: true, share: null, shareError: null });
     try {
       const share = await this.props.httpClient.post(`/api/v1/service/matter/node/${this.props.nodeId}/share`);
-      if (this.isCurrent(selection)) {
+      if (attempt === this.shareAttempt) {
         this.setState({ share, shareLoading: false });
       }
     } catch (e) {
       console.error(e);
-      if (this.isCurrent(selection)) {
+      if (attempt === this.shareAttempt) {
         // the generic notice shows even when Gladys gives no message
         this.setState({ shareLoading: false, shareError: getErrorMessage(e) || true });
       }
@@ -180,7 +186,8 @@ class MatterNodeSheet extends Component {
   };
 
   closeShare = () => {
-    this.setState({ shareOpen: false });
+    this.shareAttempt += 1;
+    this.setState({ shareOpen: false, shareLoading: false });
   };
 
   askRemove = () => {

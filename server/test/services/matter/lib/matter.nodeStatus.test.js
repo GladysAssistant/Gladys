@@ -190,6 +190,30 @@ describe('Matter.nodeStatus', () => {
     expect(matterHandler.lastContactsChanged).to.equal(true);
   });
 
+  it('should save the last contacts one after the other', async () => {
+    let endFirstSave;
+    gladys.variable.setValue = sinon.stub();
+    gladys.variable.setValue.onFirstCall().returns(
+      new Promise((resolve) => {
+        endFirstSave = resolve;
+      }),
+    );
+    gladys.variable.setValue.onSecondCall().resolves(null);
+    matterHandler.lastContacts.set('1234', new Date('2026-11-24T10:00:00.000Z'));
+    const firstSave = matterHandler.saveLastContacts();
+    matterHandler.lastContacts.set('1235', new Date('2026-11-24T10:00:01.000Z'));
+    const secondSave = matterHandler.saveLastContacts();
+    await clock.tickAsync(0);
+    // the second write waits for the first one: two writes at once could create the variable twice
+    assert.calledOnce(gladys.variable.setValue);
+    endFirstSave(null);
+    await Promise.all([firstSave, secondSave]);
+    assert.calledTwice(gladys.variable.setValue);
+    expect(gladys.variable.setValue.secondCall.args[1]).to.equal(
+      JSON.stringify({ 1234: '2026-11-24T10:00:00.000Z', 1235: '2026-11-24T10:00:01.000Z' }),
+    );
+  });
+
   it('should save the last contacts every few minutes, only when one moved', async () => {
     matterHandler.startSavingLastContacts();
     // nothing moved

@@ -144,23 +144,31 @@ function touchNode(nodeId) {
  * shows when it was last heard of. Written when a node is lost, when a node is decommissioned, when
  * the controller stops, and every few minutes when a contact moved (startSavingLastContacts), never
  * on each contact.
+ * The saves run one after the other: two writes at the same time could create the variable twice.
  * @returns {Promise} Resolves once saved; a failure is only logged, and saved again later.
  * @example
  * await matterHandler.saveLastContacts();
  */
 async function saveLastContacts() {
-  const lastContacts = {};
-  this.lastContacts.forEach((date, key) => {
-    lastContacts[key] = date.toISOString();
-  });
-  // a contact received while saving is saved the next time
-  this.lastContactsChanged = false;
-  try {
-    await this.gladys.variable.setValue(VARIABLES.MATTER_LAST_CONTACTS, JSON.stringify(lastContacts), this.serviceId);
-  } catch (e) {
-    this.lastContactsChanged = true;
-    logger.warn(`Matter: Unable to save the last contact of the nodes: ${e}`);
-  }
+  const previousSave = this.lastContactsSavePromise;
+  const save = (async () => {
+    // never rejects: a failure is caught below
+    await previousSave;
+    const lastContacts = {};
+    this.lastContacts.forEach((date, key) => {
+      lastContacts[key] = date.toISOString();
+    });
+    // a contact received while saving is saved the next time
+    this.lastContactsChanged = false;
+    try {
+      await this.gladys.variable.setValue(VARIABLES.MATTER_LAST_CONTACTS, JSON.stringify(lastContacts), this.serviceId);
+    } catch (e) {
+      this.lastContactsChanged = true;
+      logger.warn(`Matter: Unable to save the last contact of the nodes: ${e}`);
+    }
+  })();
+  this.lastContactsSavePromise = save;
+  return save;
 }
 
 /**
