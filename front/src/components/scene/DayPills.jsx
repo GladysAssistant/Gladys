@@ -1,20 +1,8 @@
 import get from 'get-value';
 
 import withIntlAsProp from '../../utils/withIntlAsProp';
+import { WEEK_DAYS as DAYS, getShortDayNames } from '../../utils/weekDays';
 import style from './DayPills.css';
-
-const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-// 2024-01-01 was a Monday: the short names of the days come from the language of the user
-const MONDAY = Date.UTC(2024, 0, 1);
-
-const getShortNames = language => {
-  try {
-    const formatter = new Intl.DateTimeFormat(language || 'en', { weekday: 'short', timeZone: 'UTC' });
-    return DAYS.map((day, index) => formatter.format(new Date(MONDAY + index * 24 * 60 * 60 * 1000)).replace('.', ''));
-  } catch (e) {
-    return null;
-  }
-};
 
 /**
  * @description The days of the week as seven toggles, for a phone: a multi-select of seven
@@ -30,7 +18,7 @@ const getShortNames = language => {
  */
 const DayPills = ({ value, onChange, intl, language }) => {
   const selected = Array.isArray(value) ? value : [];
-  const shortNames = getShortNames(language);
+  const shortNames = getShortDayNames(language);
   const toggle = day => () => {
     const next = selected.includes(day) ? selected.filter(item => item !== day) : selected.concat([day]);
     onChange(DAYS.filter(item => next.includes(item)));

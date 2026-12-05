@@ -12,9 +12,13 @@ export const isBlockAction = action =>
 const colorClassOf = color => editStyle[COLOR_CLASS[color] || 'typePickerIconGray'];
 
 // Conditions whose summary is the condition itself ("Between 06:00 and 20:00", "Living room sensor
-// (Temperature) < 19"): their type label would add nothing. The summary of any other condition
-// needs its type to be understood ("If the house is empty · My house").
-const CONDITIONS_READ_BY_THEIR_SUMMARY = [ACTIONS.CONDITION.ONLY_CONTINUE_IF, ACTIONS.CONDITION.CHECK_TIME];
+// (Temperature) < 19", "We are inside a time range"): their type label would add nothing. The
+// summary of any other condition needs its type to be understood ("If the house is empty · My house").
+const CONDITIONS_READ_BY_THEIR_SUMMARY = [
+  ACTIONS.CONDITION.ONLY_CONTINUE_IF,
+  ACTIONS.CONDITION.CHECK_TIME,
+  ACTIONS.CONDITION.IN_TIME_RANGE
+];
 
 // How one condition reads in the header row of its if/while block: what it checks, not only its
 // type, so the block can be read without opening it
@@ -45,19 +49,22 @@ export const getActionRowInfo = (action, path, context) => {
       ? getSceneDeclarationTitle(sceneIntegrations, SCENE_DECLARATION_KINDS.action, action, language)
       : null;
   const title = declarationTitle || get(dictionary, `editScene.actions.${action.type}`) || action.type;
-  let summary = getActionSummary(action, dictionary, deviceFeatures, thermostatSchedules, names);
+  let summary = getActionSummary(action, dictionary, deviceFeatures, thermostatSchedules, names, language);
+  // a block is read through its conditions, combined with an AND as in the block's sheet: its
+  // header row shows one line per condition, so none of them is cut away (conditionLines), and
+  // the places that only have room for one line join them (summary)
+  let conditionLines;
   if (isBlockAction(action)) {
-    // a block is read through its conditions, combined with an AND as in the block's sheet
     const conditions = Array.isArray(action.if) ? action.if : [];
     const and = get(dictionary, 'editScene.conditionAndText') || 'AND';
+    conditionLines = conditions.map(condition => getBlockConditionText(condition, context));
     summary =
-      conditions.length > 0
-        ? conditions.map(condition => getBlockConditionText(condition, context)).join(` ${and} `)
-        : get(dictionary, 'editScene.mobile.noCondition');
+      conditionLines.length > 0 ? conditionLines.join(` ${and} `) : get(dictionary, 'editScene.mobile.noCondition');
   }
   return {
     title,
     summary,
+    conditionLines: conditionLines && conditionLines.length > 1 ? conditionLines : undefined,
     icon: ACTION_ICON[action.type] || 'fe fe-box',
     colorClass: colorClassOf(ACTION_COLOR[action.type])
   };
@@ -79,7 +86,7 @@ export const getTriggerRowInfo = (trigger, context) => {
       : null;
   return {
     title: declarationTitle || get(dictionary, `editScene.triggers.${trigger.type}`) || trigger.type,
-    summary: getTriggerSummary(trigger, dictionary, deviceFeatures, names),
+    summary: getTriggerSummary(trigger, dictionary, deviceFeatures, names, language),
     icon: TRIGGER_ICON[trigger.type] || 'fe fe-box',
     colorClass: colorClassOf(TRIGGER_COLOR[trigger.type])
   };

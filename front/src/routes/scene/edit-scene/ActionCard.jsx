@@ -92,7 +92,8 @@ const ActionCard = ({ children, ...props }) => {
         props.intl.dictionary,
         props.deviceFeatures,
         props.thermostatSchedules,
-        props.names
+        props.names,
+        get(props, 'user.language') || 'en'
       )
     : null;
   // an action declared by an external integration is titled by its manifest
