@@ -81,6 +81,28 @@ describe('EdfTempoService', () => {
     expect(gladys.gateway.getEdfTempoHistorical.firstCall.args[0]).to.equal('2022-12-07');
     expect(gladys.energyContract.publishCalendarEntries.callCount).to.equal(0);
   });
+  it("should publish tomorrow's colour, which the history does not hold yet", async () => {
+    const gladys = buildGladys();
+    gladys.gateway.getEdfTempo = fake.resolves({ today: 'red', tomorrow: 'white' });
+    const edfTempoService = EdfTempoService(gladys, SERVICE_ID);
+    await edfTempoService.publishTempoCalendar();
+    // 2022-12-09 06:23 in Paris: tomorrow is the 10th
+    expect(gladys.energyContract.publishCalendarEntries.firstCall.args[1]).to.deep.equal([
+      { date: '2022-12-08', value: 'blue' },
+      { date: '2022-12-09', value: 'red' },
+      { date: '2022-12-10', value: 'white' },
+    ]);
+  });
+  it("should still publish the history when tomorrow's colour cannot be read", async () => {
+    const gladys = buildGladys();
+    gladys.gateway.getEdfTempo = fake.rejects(new Error('RTE unavailable'));
+    const edfTempoService = EdfTempoService(gladys, SERVICE_ID);
+    await edfTempoService.publishTempoCalendar();
+    expect(gladys.energyContract.publishCalendarEntries.firstCall.args[1]).to.deep.equal([
+      { date: '2022-12-08', value: 'blue' },
+      { date: '2022-12-09', value: 'red' },
+    ]);
+  });
   it('should start even when the calendar cannot be published', async () => {
     const gladys = buildGladys();
     gladys.energyContract.declareCalendar = fake.rejects(new Error('db down'));
