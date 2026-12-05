@@ -172,6 +172,16 @@ const FRENCH = {
   'Dinner with Pepper': 'Dîner avec Pepper',
   'Sprint review': 'Revue de sprint',
   'Swimming pool': 'Piscine',
+  'Public holidays': 'Jours fériés',
+  Personal: 'Personnel',
+  'Morning run': 'Footing',
+  'Board meeting': "Conseil d'administration",
+  'Quarterly results': 'Résultats trimestriels',
+  'Design review': 'Revue de design',
+  'Suit fitting': "Essayage de l'armure",
+  'Mark 85, last adjustments': 'Mark 85, derniers réglages',
+  'Business trip': "Voyage d'affaires",
+  'Bank holiday': 'Jour férié',
 
   // --- Community integration ---------------------------------------------
   'Reads the production of your solar inverter.': 'Lit la production de votre onduleur solaire.',
