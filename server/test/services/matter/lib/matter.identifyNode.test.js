@@ -96,6 +96,22 @@ describe('Matter.identifyNode', () => {
       assert.notCalled(lamps[1].clusterClient.identify);
     });
 
+    it('should reconnect a bridge whose devices were all marked unreachable before it went offline', async () => {
+      matterHandler.unreachableDevicePaths.set(
+        '1234',
+        new Set(['1:child_endpoint:3', '1:child_endpoint:4', '1:child_endpoint:5']),
+      );
+      node.isConnected = false;
+      node.events = { stateChanged: { on: fake(), off: fake() } };
+      node.connect = () => {
+        // once reconnected, the bridge reports the lamps reachable again
+        matterHandler.unreachableDevicePaths.set('1234', new Set());
+        node.isConnected = true;
+      };
+      const result = await matterHandler.identifyNode(1234n);
+      expect(result).to.deep.equal({ identified_endpoints: 3 });
+    });
+
     it('should count only the endpoints which answered', async () => {
       lamps[1].clusterClient.identify = fake.rejects(new Error('timeout'));
       const result = await matterHandler.identifyNode(1234n);

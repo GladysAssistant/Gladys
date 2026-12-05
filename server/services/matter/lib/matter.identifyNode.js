@@ -46,23 +46,18 @@ async function identifyNode(nodeId, { seconds = MATTER_IDENTIFY_DURATION_SECONDS
   if (allTargets.length === 0) {
     throw new BadParameters(`Matter node ${nodeId} can not identify itself`);
   }
-  // the bridge may report a device unreachable while the node connects: checked before and after
-  const getReachableTargets = () => {
-    const unreachableDevicePaths = Array.from(this.unreachableDevicePaths.get(nodeId.toString()) || []);
-    const targets = allTargets.filter(
-      ({ devicePath }) => !unreachableDevicePaths.some((bridgedPath) => isDevicePathUnder(devicePath, bridgedPath)),
-    );
-    if (targets.length === 0) {
-      throw new Error(`Matter: Node ${nodeId} can not reach any of its devices which identify themselves`);
-    }
-    return targets;
-  };
-  getReachableTargets();
   const isConnected = await ensureNodeConnected(node, { nodeId });
   if (!isConnected) {
     throw new Error(`Matter: Node ${nodeId} is unreachable, it can not identify itself`);
   }
-  const targets = getReachableTargets();
+  // read once connected: a bridge reconnecting reports again which devices it reaches
+  const unreachableDevicePaths = Array.from(this.unreachableDevicePaths.get(nodeId.toString()) || []);
+  const targets = allTargets.filter(
+    ({ devicePath }) => !unreachableDevicePaths.some((bridgedPath) => isDevicePathUnder(devicePath, bridgedPath)),
+  );
+  if (targets.length === 0) {
+    throw new Error(`Matter: Node ${nodeId} can not reach any of its devices which identify themselves`);
+  }
   logger.info(`Matter: Node ${nodeId} identifies itself for ${seconds} seconds`);
   const answers = await Promise.map(targets, async ({ devicePath, clusterClient }) => {
     try {
