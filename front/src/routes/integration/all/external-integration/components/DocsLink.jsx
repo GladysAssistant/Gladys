@@ -22,7 +22,9 @@ class DocsLink extends Component {
   };
 
   open = async () => {
-    this.setState({ modalOpened: true, status: RequestStatus.Getting });
+    // nothing from a previous opening: the props may have changed since (another
+    // integration, another language), and a failed load must not show it
+    this.setState({ modalOpened: true, status: RequestStatus.Getting, html: null, resolvedUrl: null });
     try {
       const [markedModule, dompurifyModule, docs] = await Promise.all([
         import('marked'),
@@ -33,7 +35,9 @@ class DocsLink extends Component {
         })
       ]);
       const html = this.buildHtml(markedModule.marked, dompurifyModule.default, docs.content, docs.url);
-      this.setState({ html, status: RequestStatus.Success });
+      // the URL the server resolved from the store index: the footer link opens
+      // the documentation itself even when the caller only knows a fallback
+      this.setState({ html, resolvedUrl: docs.url, status: RequestStatus.Success });
     } catch (e) {
       console.error(e);
       this.setState({ status: RequestStatus.Error });
@@ -65,7 +69,7 @@ class DocsLink extends Component {
     this.setState({ modalOpened: false });
   };
 
-  render({ docsUrl, labelId, linkClass }, { modalOpened, status, html }) {
+  render({ docsUrl, labelId, linkClass }, { modalOpened, status, html, resolvedUrl }) {
     return (
       <span>
         <a href={docsUrl} target="_blank" rel="noopener noreferrer" class={linkClass} onClick={this.handleOpen}>
@@ -93,7 +97,7 @@ class DocsLink extends Component {
               </div>
             </div>
             <div class="card-footer text-right">
-              <a href={docsUrl} target="_blank" rel="noopener noreferrer" class="small">
+              <a href={resolvedUrl || docsUrl} target="_blank" rel="noopener noreferrer" class="small">
                 <i class="fe fe-external-link mr-1" />
                 <Text id="integration.externalIntegration.docs.openRawLink" />
               </a>

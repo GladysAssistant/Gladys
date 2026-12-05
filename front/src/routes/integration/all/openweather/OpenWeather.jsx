@@ -21,7 +21,7 @@ const OpenWeatherPage = ({ children, ...props }) => (
       </DeviceConfigurationLink>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="openWeather" />
     <div class="card">
       <div class="card-body">
         <div

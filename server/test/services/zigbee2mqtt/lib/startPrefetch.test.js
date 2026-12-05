@@ -12,7 +12,7 @@ const mqttContainerDescriptor = require('../../../../services/zigbee2mqtt/docker
 
 const serviceId = 'f87b7af2-ca8e-44fc-b754-444354b42fee';
 
-const Z2M_IMAGE = 'koenkk/zigbee2mqtt:2.14.2';
+const Z2M_IMAGE = 'koenkk/zigbee2mqtt:2.14.4';
 const MQTT_IMAGE = 'eclipse-mosquitto:2.0.15';
 
 // Until the background work is over

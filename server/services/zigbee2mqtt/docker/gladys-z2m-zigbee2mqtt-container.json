@@ -1,6 +1,6 @@
 {
   "name": "gladys-z2m-zigbee2mqtt",
-  "Image": "koenkk/zigbee2mqtt:2.14.2",
+  "Image": "koenkk/zigbee2mqtt:2.14.4",
   "Labels": {
     "io.gladysassistant.service": "zigbee2mqtt"
   },

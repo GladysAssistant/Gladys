@@ -1225,7 +1225,7 @@
       "local": "Local",
       "external": "Comunidad",
       "native": "Nativa",
-      "deprecated": "Próximamente obsoleta",
+      "deprecated": "Obsoleta",
       "new": "Nueva",
       "installed": "Instalada"
     },
@@ -1721,10 +1721,7 @@
     "free-mobile": {
       "title": "Free Mobile",
       "description": "Envíe SMS desde Gladys utilizando Free Mobile.",
-      "deprecatedWarning": {
-        "title": "Integración próximamente obsoleta",
-        "description": "Esta integración incorporada se eliminará en una futura versión de Gladys. Se reemplaza por la integración de la comunidad <b>Free Mobile SMS</b>, que ofrece las mismas funciones y seguirá manteniéndose. Vaya al <a href=\"/dashboard/integration/notifications\">catálogo de integraciones</a> para instalarla, y luego introduzca sus credenciales de Free Mobile en la sección <b>Mi cuenta</b> de la pestaña <b>Configuración</b> de esa integración; cada usuario de Gladys completa las suyas. En sus escenas, la acción <b>Enviar SMS</b> sigue utilizando esta integración incorporada: sustitúyala por una acción <b>Enviar mensaje</b> dirigida al canal Free Mobile SMS y al usuario de Gladys cuya cuenta esté configurada."
-      },
+      "migrationSteps": "Tras instalarla, introduzca sus credenciales de Free Mobile en la sección <b>Mi cuenta</b> de la pestaña <b>Configuración</b> de la nueva integración; cada usuario de Gladys completa las suyas. En sus escenas, la acción <b>Enviar SMS</b> todavía utiliza esta integración incorporada: sustitúyala por una acción <b>Enviar mensaje</b> dirigida al canal Free Mobile SMS y al usuario de Gladys cuya cuenta esté configurada.",
       "documentation": "Documentación de Free Mobile",
       "introduction": "Este complemento le permite enviar SMS a su teléfono móvil Free a través del servicio de notificaciones proporcionado por Free. Introduzca a continuación su ID de cliente y la clave de identificación, que puede encontrar en el sitio web de <a href=\"https://mobile.free.fr\"> FreeMobile</a>.",
       "username": "ID de cliente de Free Mobile",
@@ -2848,7 +2845,7 @@
         "productKeyLabel": "Clave del producto",
         "createGithubIssue": "Sugerir este dispositivo",
         "createGithubIssuePartial": "Sugerir nuevas funciones",
-        "githubIssueLocalPrepInfo": "Para incluir toda la información local en la incidencia, primero puede ejecutar <strong>Búsqueda local automática</strong> desde la página de descubrimiento para enriquecer todos los dispositivos con sus datos locales.<br />Luego cambie el dispositivo al modo local si es necesario, complete la IP y el protocolo, y ejecute correctamente un <strong>Sondeo de DPS local</strong> antes de hacer clic en el botón de sugerencia.",
+        "githubIssueLocalPrepInfo": "Para incluir toda la información local en la incidencia, cambie el dispositivo al modo local si es necesario, complete la IP y el protocolo, y ejecute correctamente un <strong>Sondeo de DPS local</strong> antes de hacer clic en el botón de sugerencia.",
         "githubIssueInfo": "Se enviará un informe con los detalles del dispositivo. Los datos sensibles (clave local e IP) se ocultan.",
         "githubIssuePayloadCopied": "Detalles de la incidencia copiados al portapapeles. Péguelos en el cuerpo de la incidencia de GitHub.",
         "githubIssuePayloadInfo": "Los detalles de la incidencia son demasiado largos para la URL. Copie el contenido siguiente y péguelo en el cuerpo de la incidencia de GitHub.",
@@ -3606,9 +3603,10 @@
       "title": "Xiaomi Home",
       "description": "Controle dispositivos domésticos Xiaomi con el hub oficial",
       "deprecatedWarning": {
-        "title": "Integración obsoleta",
-        "description": "Esta integración depende del modo de desarrollador de las pasarelas Xiaomi/Aqara antiguas, que ya no está disponible en los modelos y versiones de aplicación recientes. Ya no se mantiene para hardware nuevo. Los productos Xiaomi compatibles se admitirán a través de <a href=\"/dashboard/integration/device/matter\">Matter</a>. Si ya tiene una pasarela configurada en modo de desarrollador, es posible que siga funcionando."
+        "title": "Integración obsoleta: migre sus dispositivos",
+        "description": "Esta integración incorporada está <b>obsoleta</b> y <b>se eliminará de Gladys a principios de 2027</b>. Depende del modo de desarrollador de las pasarelas Xiaomi/Aqara antiguas, que ya no existe en los modelos y versiones de aplicación recientes. No espere a que deje de funcionar: empareje sus sensores Xiaomi/Aqara directamente con <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, o utilice <a href=\"/dashboard/integration/device/matter\">Matter</a> para los productos compatibles, y luego haga clic en <b>Migrar</b> en cada uno de sus dispositivos para conservar su historial, sus escenas y sus paneles."
       },
+      "deviceAdditionClosed": "Empareje sus nuevos sensores Xiaomi/Aqara directamente con <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, o utilice <a href=\"/dashboard/integration/device/matter\">Matter</a> para los productos compatibles.",
       "deviceTab": "Dispositivos",
       "documentation": "Documentación de Xiaomi",
       "device": {
@@ -4104,7 +4102,7 @@
         "title": "Dispositivos Nuki en Gladys",
         "search": "Buscar dispositivos",
         "updates": "Comprobar actualizaciones",
-        "noDeviceFound": "No se encontró ningún dispositivo Nuki. Puede añadir dispositivos con las siguientes acciones:",
+        "noDeviceFound": "No se encontró ningún dispositivo Nuki.",
         "protocolLabel": "Protocolo",
         "protocolMQTT": "MQTT",
         "protocolHTTP": "HTTP",
@@ -4129,7 +4127,7 @@
       },
       "setup": {
         "title": "Configuración de Nuki",
-        "nukiDescription": "Para controlar sus dispositivos a través de NukiWeb, Gladys debe estar conectado a Internet y usted debe obtener un token de API. Siga estos pasos:<br><br>1. Si todavía no tiene una cuenta de Nuki Web, cree una siguiendo <a href=\"https://help.nuki.io/hc/en-us/articles/360016485718-Activer-et-désactiver-un-compte-Nuki-Web\" target=\"_blank\" rel=\"noopener noreferrer\">estas instrucciones</a> y luego vaya al <a href=\"https://web.nuki.io/\" target=\"_blank\" rel=\"noopener noreferrer\">sitio web de NukiWeb</a><br>2. Vaya al <a href=\"https://web.nuki.io/#/pages/web-api\" target=\"_blank\" rel=\"noopener noreferrer\">menú de API</a> y luego haga clic en \"Generate API token\" para obtener su token de API<br>3. Introduzca su token de API a continuación (nota: no es la clave OAuth2, sino el token de API creado anteriormente)<br>4. Realice una búsqueda en <a href=\"/dashboard/integration/device/nuki/http\">Descubrimiento web</a> para añadir sus dispositivos<br><br>⚠️ Nota: esta configuración es <u>opcional</u> si su instalación está configurada con MQTT.<br>Al utilizar este modo, el estado de la cerradura solo se actualizará una vez por minuto (por ejemplo, si se produce un cambio a través de otra aplicación). ",
+        "nukiDescription": "Para controlar sus dispositivos a través de NukiWeb, Gladys debe estar conectado a Internet y usted debe obtener un token de API. Siga estos pasos:<br><br>1. Si todavía no tiene una cuenta de Nuki Web, cree una siguiendo <a href=\"https://help.nuki.io/hc/en-us/articles/360016485718-Activer-et-désactiver-un-compte-Nuki-Web\" target=\"_blank\" rel=\"noopener noreferrer\">estas instrucciones</a> y luego vaya al <a href=\"https://web.nuki.io/\" target=\"_blank\" rel=\"noopener noreferrer\">sitio web de NukiWeb</a><br>2. Vaya al <a href=\"https://web.nuki.io/#/pages/web-api\" target=\"_blank\" rel=\"noopener noreferrer\">menú de API</a> y luego haga clic en \"Generate API token\" para obtener su token de API<br>3. Introduzca su token de API a continuación (nota: no es la clave OAuth2, sino el token de API creado anteriormente)<br><br>⚠️ Nota: esta configuración es <u>opcional</u> si su instalación está configurada con MQTT.<br>Al utilizar este modo, el estado de la cerradura solo se actualizará una vez por minuto (por ejemplo, si se produce un cambio a través de otra aplicación). ",
         "apiKeyLabel": "Token de API",
         "apiKeyPlaceholder": "Introduzca su token de API de Nuki Web",
         "saveLabel": "Guardar configuración",
@@ -4380,7 +4378,18 @@
     "backToIntegrations": "Volver a las integraciones",
     "menuScrollLeft": "Desplazar el menú a la izquierda",
     "menuScrollRight": "Desplazar el menú a la derecha",
-    "deprecationWarning": "Esta integración incorporada quedará pronto <b>obsoleta</b> en favor de una integración externa de la comunidad equivalente. Ambas versiones coexistirán en el catálogo durante la transición; puede seguir utilizando esta por ahora.",
+    "deprecationWarning": {
+      "title": "Integración obsoleta: migre a la nueva integración",
+      "description": "Esta integración incorporada está <b>obsoleta</b>: ya no evoluciona y <b>se eliminará de Gladys a principios de 2027</b>. Se reemplaza por una integración externa mantenida por la comunidad, que cubre sus funciones y sigue mejorándose. No espere: instale la nueva integración ahora y deje de usar esta.",
+      "migrateDevices": "Una vez instalada la nueva integración y añadidos allí sus dispositivos, vuelva aquí y haga clic en <b>Migrar</b> en cada dispositivo de esta integración incorporada: su historial, sus escenas y sus paneles se transfieren al nuevo dispositivo.",
+      "installButton": "Instalar la nueva integración",
+      "documentationLink": "Leer la documentación de la nueva integración"
+    },
+    "deviceAdditionClosed": {
+      "title": "Ya no se pueden añadir dispositivos",
+      "description": "Esta integración está obsoleta y se eliminará de Gladys a principios de 2027: ya no se pueden añadir dispositivos. Sus dispositivos existentes siguen funcionando hasta que los migre.",
+      "replacement": "Añada sus nuevos dispositivos en la integración que la reemplaza."
+    },
     "thermostat": {
       "title": "Termostato",
       "description": "Crea termostatos virtuales o programa los que ya tienes",
@@ -4717,8 +4726,8 @@
         "explanationText": "Para insertar una variable, escriba \"{{\". Una variable procede de una casilla situada antes de esta, como \"Establecer una variable\" u \"Obtener valor del dispositivo\", o del activador de la escena cuando este transmite información."
       },
       "smsSend": {
-        "deprecatedTitle": "Acción próximamente obsoleta",
-        "deprecatedDescription": "Esta acción utiliza la integración incorporada de Free Mobile, que se eliminará en una futura versión de Gladys. Instale la integración de la comunidad <b>Free Mobile SMS</b>, introduzca sus credenciales de Free Mobile en la sección <b>Mi cuenta</b> de la pestaña <b>Configuración</b> de esa integración, y luego sustituya esta acción por una acción <b>Enviar mensaje</b> dirigida al canal Free Mobile SMS y al usuario de Gladys cuya cuenta esté configurada.",
+        "deprecatedTitle": "Acción obsoleta",
+        "deprecatedDescription": "Esta acción utiliza la integración incorporada de Free Mobile, que se eliminará de Gladys a principios de 2027. Instale la integración de la comunidad <b>Free Mobile SMS</b>, introduzca sus credenciales de Free Mobile en la sección <b>Mi cuenta</b> de la pestaña <b>Configuración</b> de esa integración, y luego sustituya esta acción por una acción <b>Enviar mensaje</b> dirigida al canal Free Mobile SMS y al usuario de Gladys cuya cuenta esté configurada.",
         "textLabel": "Mensaje",
         "explanationText": "Para insertar una variable en el texto, pulse \"{{\". Una variable procede de una casilla situada antes de esta, como \"Establecer una variable\" u \"Obtener valor del dispositivo\", o del activador de la escena cuando este transmite información.",
         "messagePlaceholder": "Mi mensaje"
@@ -5518,7 +5527,7 @@
     },
     "searchActionsPlaceholder": "Buscar una acción…",
     "searchTriggersPlaceholder": "Buscar un activador…",
-    "deprecatedActionBadge": "Próximamente obsoleto",
+    "deprecatedActionBadge": "Obsoleto",
     "noResultsFound": "Sin resultados",
     "whenSectionTitle": "Cuando",
     "whenSectionSubtitle": "la escena se inicia en cuanto ocurre cualquiera de estos eventos",
@@ -8301,7 +8310,25 @@
     "emptyStateMessage": "¡Envíeme un mensaje!",
     "messagePlaceholder": "Escriba su mensaje...",
     "sendingInProgress": "Enviando...",
-    "typingInProgress": "Escribiendo...",
+    "aiThinking": {
+      "label": "Gladys está pensando",
+      "elapsedSeconds": "{{seconds}} s",
+      "elapsedMinutes": "{{minutes}} min {{seconds}} s",
+      "phrases": {
+        "thinking": "Pensando…",
+        "pondering": "Reflexionando…",
+        "gatheringThoughts": "Reuniendo mis ideas…",
+        "warmingUpNeurons": "Calentando mis neuronas…",
+        "mullingItOver": "Dándole vueltas…",
+        "connectingDots": "Atando cabos…",
+        "weighingOptions": "Sopesando los pros y los contras…",
+        "gearsTurning": "Los engranajes están girando…",
+        "bestAnswer": "Buscando la mejor respuesta…",
+        "crunching": "Cavilando…",
+        "tidyingIdeas": "Poniendo orden en mis ideas…",
+        "touringHouse": "Recorriendo la casa en mi cabeza…"
+      }
+    },
     "gladysAlt": "Gladys",
     "toolCall": {
       "statusUsed": "Utilizado",

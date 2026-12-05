@@ -1,6 +1,5 @@
 import { Text, Localizer } from 'preact-i18n';
 import cx from 'classnames';
-import { Link } from 'preact-router/match';
 
 import DeviceBox from './DeviceBox';
 import EmptyState from '../EmptyState';
@@ -32,11 +31,6 @@ const DeviceTab = ({
             searchPlaceHolder={<Text id="device.searchPlaceHolder" />}
           />
         </Localizer>
-        <Link href="/dashboard/integration/device/broadlink/edit">
-          <button class="btn btn-outline-primary ml-2">
-            <Text id="integration.broadlink.device.newButton" /> <i class="fe fe-plus" />
-          </button>
-        </Link>
       </div>
     </div>
     <div class="card-body">

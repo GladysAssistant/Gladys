@@ -31,7 +31,7 @@ const NodeRedPage = ({ children, user }) => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="nodeRed" />
     {children}
   </IntegrationSubPageLayout>
 );

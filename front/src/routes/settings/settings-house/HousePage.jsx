@@ -44,7 +44,7 @@ const DesktopHousePage = ({ children, ...props }) => {
               <CardFilter
                 changeOrderDir={props.changeOrderDir}
                 orderValue={props.getHousesOrderDir}
-                search={props.debouncedSearch}
+                search={props.search}
                 searchValue={props.housesSearch}
                 searchPlaceHolder={<Text id="housesSettings.searchPlaceholder" />}
               />
