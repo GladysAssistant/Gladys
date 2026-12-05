@@ -1,7 +1,6 @@
 import { Component } from 'preact';
 import { connect } from 'unistore/preact';
 import cx from 'classnames';
-import uuid from 'uuid';
 
 import { RequestStatus } from '../../../../../utils/consts';
 
@@ -14,6 +13,7 @@ import RemoteCreation from './RemoteCreation';
 
 import { PARAMS } from '../../../../../../../server/services/broadlink/lib/utils/broadlink.constants';
 import UpdateDevice from '../../../../../components/device/UpdateDevice';
+import DeviceAdditionClosed from '../../../../../components/integration/DeviceAdditionClosed';
 
 const BROADLINK_PAGE_PATH = '/dashboard/integration/device/broadlink';
 
@@ -32,27 +32,26 @@ class BroadlinkDeviceSetupPage extends Component {
     let loading = RequestStatus.Success;
     let isRemote;
 
-    if (deviceSelector) {
-      try {
-        const options = { service: 'broadlink' };
-        device = await this.props.httpClient.get(`/api/v1/device/${deviceSelector}`, options);
+    // deprecated integration: a new remote can no longer be created, only an
+    // existing one edited (docs/specs/device-migration.md)
+    if (!deviceSelector) {
+      return;
+    }
 
-        const peripheralParam = device.params.find(param => param.name === PARAMS.PERIPHERAL);
-        if (peripheralParam) {
-          peripheral = peripheralParam.value;
-        }
+    try {
+      const options = { service: 'broadlink' };
+      device = await this.props.httpClient.get(`/api/v1/device/${deviceSelector}`, options);
 
-        const remoteType = device.params.find(param => param.name === PARAMS.PERIPHERAL);
-        isRemote = !!remoteType;
-      } catch (e) {
-        // Device not found
-        loading = RequestStatus.Error;
+      const peripheralParam = device.params.find(param => param.name === PARAMS.PERIPHERAL);
+      if (peripheralParam) {
+        peripheral = peripheralParam.value;
       }
-    } else {
-      isRemote = true;
-      device = {
-        id: uuid.v4()
-      };
+
+      const remoteType = device.params.find(param => param.name === PARAMS.PERIPHERAL);
+      isRemote = !!remoteType;
+    } catch (e) {
+      // Device not found
+      loading = RequestStatus.Error;
     }
 
     if (loading === RequestStatus.Success) {
@@ -70,6 +69,13 @@ class BroadlinkDeviceSetupPage extends Component {
   }
 
   render(props, { loading, device, peripheral, isRemote }) {
+    if (!props.deviceSelector) {
+      return (
+        <BroadlinkPage user={props.user}>
+          <DeviceAdditionClosed integration="broadlink" />
+        </BroadlinkPage>
+      );
+    }
     return (
       <BroadlinkPage user={props.user}>
         <div

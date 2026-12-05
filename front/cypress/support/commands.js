@@ -201,6 +201,15 @@ Cypress.Commands.add('sendWebSocket', payload => {
     .forEach(ws => ws.onmessage({ data: JSON.stringify(payload) }));
 });
 
+// The Gladys websocket closes on its own (Gladys restarts, the network drops): the session
+// reconnects as it does after a real loss.
+Cypress.Commands.add('dropWebSocket', () => {
+  const websocketUrl = Cypress.env('websocketUrl');
+  cypressWebSockets
+    .filter(ws => ws.url && ws.url.startsWith(websocketUrl) && typeof ws.onclose === 'function')
+    .forEach(ws => ws.onclose({ code: 1006, reason: '' }));
+});
+
 // Until the app listens on the Gladys websocket: for a message pushed while the
 // requests of the page are still waiting for their answer.
 Cypress.Commands.add('waitForWebSocket', () => {
