@@ -40,8 +40,13 @@ function getDefaultHouseName(state) {
 }
 
 function createActions(store) {
+  // Only the answer of the last list request is shown: the list asked for when the page opens can
+  // come back after the search typed meanwhile, and would bring back the houses it hides.
+  let lastHousesRequest = 0;
   const actions = {
     async getHouses(state) {
+      lastHousesRequest += 1;
+      const request = lastHousesRequest;
       store.setState({
         housesGetStatus: RequestStatus.Getting
       });
@@ -55,22 +60,31 @@ function createActions(store) {
           params.search = state.housesSearch;
         }
         const houses = await state.httpClient.get(`/api/v1/house`, params);
+        if (request !== lastHousesRequest) {
+          return;
+        }
         sortRoomsInHouses(houses);
         store.setState({
           houses,
           housesGetStatus: RequestStatus.Success
         });
       } catch (e) {
+        if (request !== lastHousesRequest) {
+          return;
+        }
         store.setState({
           housesGetStatus: RequestStatus.Error
         });
       }
     },
-    async search(state, e) {
+    // The field holds what is typed at once, only the request waits for the typing to pause: the
+    // field is bound to the store, so if the search waited too, a render meanwhile (the houses
+    // loaded) would put the field back to the previous search and lose what was typed.
+    search(state, e) {
       store.setState({
         housesSearch: e.target.value
       });
-      await actions.getHouses(store.getState());
+      debouncedGetHouses();
     },
     async changeOrderDir(state, e) {
       store.setState({
@@ -350,7 +364,7 @@ function createActions(store) {
       }
     }
   };
-  actions.debouncedSearch = debounce(actions.search, 200);
+  const debouncedGetHouses = debounce(() => actions.getHouses(store.getState()), 200);
   return actions;
 }
 

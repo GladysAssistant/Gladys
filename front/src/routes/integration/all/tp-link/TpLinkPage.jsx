@@ -31,7 +31,7 @@ const TpLinkPage = ({ children, user }) => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="tpLink" />
     {children}
   </IntegrationSubPageLayout>
 );

@@ -45,7 +45,7 @@ const TasmotaPage = ({ children, user }) => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="tasmota" />
     {children}
   </IntegrationSubPageLayout>
 );

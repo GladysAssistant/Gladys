@@ -3,6 +3,7 @@ import cx from 'classnames';
 import { RequestStatus } from '../../../../utils/consts';
 import DeviceConfigurationLink from '../../../../components/documentation/DeviceConfigurationLink';
 import IntegrationSubPageLayout from '../../../../components/integration/IntegrationSubPageLayout';
+import DeprecationWarning from '../../../../components/integration/DeprecationWarning';
 
 const FreeMobilePage = ({ children, ...props }) => (
   <IntegrationSubPageLayout
@@ -21,12 +22,11 @@ const FreeMobilePage = ({ children, ...props }) => (
       </DeviceConfigurationLink>
     }
   >
-    <div class="alert alert-warning mb-4">
-      <h4 class="alert-title">
-        <Text id="integration.free-mobile.deprecatedWarning.title" />
-      </h4>
-      <MarkupText id="integration.free-mobile.deprecatedWarning.description" />
-    </div>
+    <DeprecationWarning integration="free-mobile">
+      <p class="mb-2">
+        <MarkupText id="integration.free-mobile.migrationSteps" />
+      </p>
+    </DeprecationWarning>
     <div class="card">
       <div class="card-body">
         <div
