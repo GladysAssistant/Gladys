@@ -38,7 +38,7 @@ const PhilipsHuePage = ({ children, user }) => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="philipsHue" />
     {children}
   </IntegrationSubPageLayout>
 );

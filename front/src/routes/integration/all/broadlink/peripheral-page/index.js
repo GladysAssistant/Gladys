@@ -1,25 +1,13 @@
-import { Component } from 'preact';
 import { connect } from 'unistore/preact';
-import actions from './actions';
 import BroadlinkPage from '../BroadlinkPage';
-import PeripheralTab from './PeripheralTab';
+import DeviceAdditionClosed from '../../../../../components/integration/DeviceAdditionClosed';
 
-class BroadlinkDevicePage extends Component {
-  componentWillMount() {
-    this.props.getHouses();
-    this.props.getBroadlinkPeripherals();
-  }
+// Deprecated integration: no new device can be added here any more, the tab
+// says so and links to the replacement (docs/specs/device-migration.md)
+const BroadlinkPeripheralPage = props => (
+  <BroadlinkPage user={props.user}>
+    <DeviceAdditionClosed integration="broadlink" />
+  </BroadlinkPage>
+);
 
-  render(props, {}) {
-    return (
-      <BroadlinkPage user={props.user}>
-        <PeripheralTab {...props} />
-      </BroadlinkPage>
-    );
-  }
-}
-
-export default connect(
-  'session,user,broadlinkPeripherals,getBroadlinkPeripheralsStatus,housesWithRooms',
-  actions
-)(BroadlinkDevicePage);
+export default connect('user', {})(BroadlinkPeripheralPage);

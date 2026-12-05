@@ -62,6 +62,13 @@ function createActions(store) {
   const actionsExternalIntegrationUpdates = createActionsExternalIntegrationUpdates(store);
 
   const actions = {
+    // message.ai-thinking: sent by Gladys once when the AI starts working on an
+    // answer, once when it is done
+    setGladysThinkingStatus(state, payload) {
+      store.setState({
+        gladysIsThinking: Boolean(payload && payload.thinking)
+      });
+    },
     handleRoute(state, e) {
       store.setState({
         currentUrl: e.url,
