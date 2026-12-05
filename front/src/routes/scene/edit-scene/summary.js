@@ -163,6 +163,28 @@ const listLegacySwitchNames = (selectors, dictionary, deviceFeatures) => {
   return truncate(names.join(', '));
 };
 
+// The time limits of a time condition read as a sentence: "Between 06:00 and 20:00", "After 06:00",
+// "Before 20:00". A range crossing midnight ("Between 23:00 and 08:00") reads right too: the server
+// then accepts a time after the first limit or before the second one.
+const formatTimeLimits = (after, before, dictionary) => {
+  let key = null;
+  if (after && before) {
+    key = 'betweenSummary';
+  } else if (after) {
+    key = 'afterSummary';
+  } else if (before) {
+    key = 'beforeSummary';
+  }
+  if (key === null) {
+    return null;
+  }
+  const template = get(dictionary, `editScene.actionsCard.checkTime.${key}`);
+  if (!template) {
+    return [after, before].filter(Boolean).join('–');
+  }
+  return template.replace('{{after}}', after).replace('{{before}}', before);
+};
+
 // Builds a short human-readable summary of a configured action, displayed when
 // its card is collapsed. Returns null when there is nothing meaningful to show:
 // the card then only displays the action type label. deviceFeatures maps a
@@ -340,7 +362,7 @@ const getActionSummary = (action, dictionary, deviceFeatures, thermostatSchedule
             .map(day => get(dictionary, `editScene.triggersCard.scheduledTrigger.daysOfTheWeek.${day}`) || day)
             .join(', ')
         : null;
-      return joinParts([action.after ? `≥ ${action.after}` : null, action.before ? `≤ ${action.before}` : null, days]);
+      return joinParts([formatTimeLimits(action.after, action.before, dictionary), days]);
     }
     default:
       return null;

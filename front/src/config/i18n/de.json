@@ -4844,7 +4844,10 @@
         "description": "Die Szene wird nur fortgesetzt, wenn die aktuelle Uhrzeit außerhalb der ausgewählten Tage liegt. Wenn ein Feld leer gelassen wird, wird es nicht berücksichtigt.",
         "beforeLabel": "Vor",
         "afterLabel": "Nach",
-        "daysOfTheWeekLabel": "Wochentage"
+        "daysOfTheWeekLabel": "Wochentage",
+        "betweenSummary": "Zwischen {{after}} und {{before}}",
+        "afterSummary": "Nach {{after}}",
+        "beforeSummary": "Vor {{before}}"
       },
       "userPresence": {
         "userLabel": "Benutzer",

@@ -11,6 +11,24 @@ export const isBlockAction = action =>
 
 const colorClassOf = color => editStyle[COLOR_CLASS[color] || 'typePickerIconGray'];
 
+// Conditions whose summary is the condition itself ("Between 06:00 and 20:00", "Living room sensor
+// (Temperature) < 19"): their type label would add nothing. The summary of any other condition
+// needs its type to be understood ("If the house is empty · My house").
+const CONDITIONS_READ_BY_THEIR_SUMMARY = [ACTIONS.CONDITION.ONLY_CONTINUE_IF, ACTIONS.CONDITION.CHECK_TIME];
+
+// How one condition reads in the header row of its if/while block: what it checks, not only its
+// type, so the block can be read without opening it
+const getBlockConditionText = (condition, context) => {
+  if (!condition || !condition.type) {
+    return get(context.dictionary, 'editScene.newCondition');
+  }
+  const { title, summary } = getActionRowInfo(condition, '', context);
+  if (!summary) {
+    return title;
+  }
+  return CONDITIONS_READ_BY_THEIR_SUMMARY.includes(condition.type) ? summary : `${title} · ${summary}`;
+};
+
 // What a row of the mobile timeline shows for a step (docs/specs/scene-editor-mobile.md, E.3)
 export const getActionRowInfo = (action, path, context) => {
   const { dictionary, deviceFeatures, thermostatSchedules, names, sceneIntegrations, language } = context;
@@ -29,17 +47,12 @@ export const getActionRowInfo = (action, path, context) => {
   const title = declarationTitle || get(dictionary, `editScene.actions.${action.type}`) || action.type;
   let summary = getActionSummary(action, dictionary, deviceFeatures, thermostatSchedules, names);
   if (isBlockAction(action)) {
-    // a block is read through its conditions
+    // a block is read through its conditions, combined with an AND as in the block's sheet
     const conditions = Array.isArray(action.if) ? action.if : [];
+    const and = get(dictionary, 'editScene.conditionAndText') || 'AND';
     summary =
       conditions.length > 0
-        ? conditions
-            .map(condition =>
-              condition.type
-                ? get(dictionary, `editScene.actions.${condition.type}`)
-                : get(dictionary, 'editScene.newCondition')
-            )
-            .join(' · ')
+        ? conditions.map(condition => getBlockConditionText(condition, context)).join(` ${and} `)
         : get(dictionary, 'editScene.mobile.noCondition');
   }
   return {
