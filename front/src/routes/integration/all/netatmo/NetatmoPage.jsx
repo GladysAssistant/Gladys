@@ -45,7 +45,7 @@ const NetatmoPage = props => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="netatmo" />
     {props.children}
   </IntegrationSubPageLayout>
 );

@@ -1,0 +1,83 @@
+name: Install the dependencies
+description: >-
+  Restores the installed node_modules from the cache, installs them when the cache misses, then saves them.
+  The cache key and paths are defined here only: a cache is only found with the same key AND the same paths,
+  so every workflow that reads or writes these caches goes through this action.
+
+# Where the caches come from: a pull request can only read the caches of its own runs and the caches created
+# on master, and a merge queue build only the ones created on master. They are created on master by
+# .github/workflows/dependencies-cache.yml; without it, the first run of every pull request and every merge
+# queue build installed everything again.
+
+inputs:
+  set:
+    description: >-
+      "server": server/node_modules and the node_modules of every service (the server postinstall installs
+      them). "cypress": the root, the front and the server with its services, plus the Cypress binary.
+    required: true
+  lookup-only:
+    description: >-
+      "true": when the cache exists, download nothing and install nothing (the job on master only makes sure
+      that the cache exists).
+    default: 'false'
+
+outputs:
+  cache-hit:
+    description: '"true" when the cache was found'
+    value: ${{ steps.restore.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    # Computed once, before the install: hashFiles('**/package-lock.json') would also hash the lockfiles that
+    # some packages ship in node_modules. The trees contain native addons built for the running node, so its
+    # version is part of the key.
+    - name: 🔑 Compute the cache key
+      id: cache
+      shell: bash
+      env:
+        SET: ${{ inputs.set }}
+        LOCKFILES_HASH: ${{ inputs.set == 'server' && hashFiles('server/**/package-lock.json') || hashFiles('**/package-lock.json') }}
+      run: |
+        case "$SET" in
+          server) paths=(server/node_modules 'server/services/*/node_modules') ;;
+          cypress) paths=(node_modules front/node_modules server/node_modules 'server/services/*/node_modules' '~/.cache/Cypress') ;;
+          *) echo "::error::Unknown dependency set \"$SET\": server or cypress"; exit 1 ;;
+        esac
+        echo "key=$SET-deps-v1-$RUNNER_OS-node$(node --version)-$LOCKFILES_HASH" >> "$GITHUB_OUTPUT"
+        { echo 'paths<<EOF'; printf '%s\n' "${paths[@]}"; echo 'EOF'; } >> "$GITHUB_OUTPUT"
+    - name: 💾 Restore the dependencies
+      id: restore
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.cache.outputs.paths }}
+        key: ${{ steps.cache.outputs.key }}
+        lookup-only: ${{ inputs.lookup-only }}
+    # Builds the native addons on a miss, and the server runs sqlite3 and openssl (Gladys Plus backups) in the
+    # tests: only skipped by a lookup that found the cache.
+    - name: 💽 Install the system dependencies
+      if: inputs.lookup-only != 'true' || steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        sudo apt update
+        sudo apt-get install -y libudev-dev sqlite3 openssl python-is-python3
+    - name: 📦 Install the NPM dependencies
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        SET: ${{ inputs.set }}
+      run: |
+        if [ "$SET" = server ]; then
+          sudo npm install typescript node-gyp -g
+          cd server && npm ci
+        else
+          npm ci && npm run install-server:dev
+        fi
+    # Saved right after the install, so a failing test does not lose it. Not from the merge queue: each build
+    # has its own branch, that no other run can read.
+    - name: 💾 Save the dependencies
+      if: steps.restore.outputs.cache-hit != 'true' && github.event_name != 'merge_group'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ steps.cache.outputs.paths }}
+        key: ${{ steps.cache.outputs.key }}

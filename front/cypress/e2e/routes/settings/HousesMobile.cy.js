@@ -38,6 +38,20 @@ describe('Houses on a phone', () => {
 
   const roomRow = name => cy.contains('[data-cy=house-room-row]', name);
 
+  // The list asked for when the page opens is held until the test lets it go, and the clock of the
+  // page stands still: the search waits for the typing to pause, the test says when it has.
+  const holdFirstHouses = () => {
+    let release;
+    const firstHouses = new Promise(resolve => {
+      release = resolve;
+    });
+    cy.intercept({ method: 'GET', pathname: '/api/v1/house' }, req => (req.query.search ? undefined : firstHouses)).as(
+      'houses'
+    );
+    cy.clock();
+    return () => release();
+  };
+
   before(() => {
     cy.login();
     deleteHouse(houseSelector);
@@ -319,6 +333,33 @@ describe('Houses on a phone', () => {
     cy.get('[data-cy=houses-mobile]').should('be.visible');
     cy.get('[data-cy=houses-toast]').i18n('housesSettings.mobile.houseDeleted');
     cy.contains('[data-cy=house-row]', newHouseName).should('not.exist');
+  });
+
+  it('should keep what is typed in the search when the houses load meanwhile', () => {
+    const releaseFirstHouses = holdFirstHouses();
+    visitHouses();
+    cy.get('[data-cy=houses-search]').type('Phone ');
+    cy.then(releaseFirstHouses);
+    cy.wait('@houses');
+    cy.get('[data-cy=house-row]').should('have.length.greaterThan', 1);
+    cy.get('[data-cy=houses-search]').type('House');
+    cy.tick(250);
+    cy.get('[data-cy=houses-search]').should('have.value', houseName);
+    cy.get('[data-cy=house-row]').should('have.length', 1);
+  });
+
+  it('should not let the houses asked for first come back over a search', () => {
+    const releaseFirstHouses = holdFirstHouses();
+    visitHouses();
+    cy.get('[data-cy=houses-search]').type(houseName);
+    cy.tick(250);
+    cy.get('[data-cy=house-row]').should('have.length', 1);
+    cy.then(releaseFirstHouses);
+    cy.wait('@houses');
+    // an answer left aside changes nothing on screen: there is nothing to wait for but time
+    // eslint-disable-next-line cypress/no-unnecessary-waiting
+    cy.wait(1000);
+    cy.get('[data-cy=house-row]').should('have.length', 1);
   });
 
   it('should know the rooms of the houses a search hides', () => {
