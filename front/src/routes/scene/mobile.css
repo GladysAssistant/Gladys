@@ -173,6 +173,14 @@
   overflow-wrap: anywhere;
 }
 
+/* the header of an if/while block: one line per condition, each joined by the AND of the block */
+.rowConditionAnd {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #2f5bd8;
+}
+
 .rowChevron {
   flex-shrink: 0;
   color: #8b93a1;

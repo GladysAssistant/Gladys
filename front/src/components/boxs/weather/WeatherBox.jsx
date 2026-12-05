@@ -337,9 +337,9 @@ class WeatherBoxComponent extends Component {
                     centered in its 64x64 viewBox and its padding is far from
                     uniform: measured over the bundled set, the top edge runs
                     from y=8 (clear-day's sun rays) to y=18.5 (tornado), and
-                    the bottom from y=45.5 (tornado) to y=59.5 (freezing-fog),
-                    before the rain/hail `animateTransform` pushes drops another
-                    10 to 18 units down. Any single inset that trims the roomy
+                    the bottom from y=45.5 (tornado) to y=59.5 (freezing-fog).
+                    The icons are static on purpose (see the README of
+                    assets/weather, #3461). Any single inset that trims the roomy
                     icons decapitates the tall ones, so the size bump below is
                     the fix and the padding stays symmetric with the hourly and
                     daily rows. */}

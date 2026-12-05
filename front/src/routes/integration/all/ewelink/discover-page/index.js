@@ -1,26 +1,13 @@
-import { Component } from 'preact';
 import { connect } from 'unistore/preact';
-import actions from '../actions';
 import EweLinkPage from '../EweLinkPage';
-import DiscoverTab from './DiscoverTab';
+import DeviceAdditionClosed from '../../../../../components/integration/DeviceAdditionClosed';
 
-class EweLinkIntegration extends Component {
-  async componentWillMount() {
-    this.props.getDiscoveredEweLinkDevices();
-    this.props.getHouses();
-    this.props.getIntegrationByName('ewelink');
-  }
+// Deprecated integration: no new device can be added here any more, the tab
+// says so and links to the replacement (docs/specs/device-migration.md)
+const EweLinkDiscoverPage = props => (
+  <EweLinkPage user={props.user}>
+    <DeviceAdditionClosed integration="eWeLink" />
+  </EweLinkPage>
+);
 
-  render(props) {
-    return (
-      <EweLinkPage user={props.user}>
-        <DiscoverTab {...props} />
-      </EweLinkPage>
-    );
-  }
-}
-
-export default connect(
-  'user,session,httpClient,housesWithRooms,discoveredDevices,loading,errorLoading',
-  actions
-)(EweLinkIntegration);
+export default connect('user', {})(EweLinkDiscoverPage);

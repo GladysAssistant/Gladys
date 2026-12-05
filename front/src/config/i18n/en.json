@@ -438,6 +438,7 @@
     "editDashboardTitle": "Edit dashboard",
     "editDashboardDeleteButton": "Delete",
     "editDashboardCancelButton": "Cancel",
+    "editDashboardDiscardButton": "Discard",
     "editDashboardDeleteText": "Are you sure you want to delete this dashboard?",
     "toggleDefineTabletMode": "Tablet Mode",
     "closeDefineTabletMode": "Close",
@@ -474,7 +475,7 @@
     "editDashboardAddSectionButton": "Add a section",
     "editDashboardBoxNotEmpty": "You cannot delete this column as it contains widgets.",
     "editDashboardMyDashboards": "My dashboards",
-    "editDashboardExplanation": "This is your real dashboard: tap a widget to edit it, use the + buttons to add widgets, columns or sections. Drag widgets to move them — on a phone, use the arrows, “Move to…” or the Reorganize mode.",
+    "editDashboardExplanation": "This is your real dashboard: tap a widget to edit it — on a phone, the first tap selects it and shows its buttons (arrows, “Move to…”, settings, + to add a widget next to it). The + buttons also add columns and sections; on a computer, drag widgets to move them.",
     "editorDashboardSettingsButton": "Dashboard settings",
     "editorDashboardSettings": "Dashboard settings",
     "editorMoveSectionUp": "Move the section up",
@@ -756,7 +757,20 @@
         "previousPeriod": "Previous period",
         "nextPeriod": "Next period",
         "currentPeriod": "Live",
-        "backToNow": "Back to now"
+        "backToNow": "Back to now",
+        "expand": "Enlarge the chart",
+        "zoomHint": "Drag on the chart to zoom in",
+        "zoomHintTouch": "Pinch the chart to zoom in",
+        "resetZoom": "Reset zoom",
+        "series": "Series",
+        "showSeries": "Show this series",
+        "hideSeries": "Hide this series",
+        "stats": {
+          "min": "Min",
+          "avg": "Avg",
+          "max": "Max",
+          "last": "Last"
+        }
       },
       "sun": {
         "editHouseLabel": "Select a house. I will use its latitude/longitude to compute the sun position.",
@@ -1211,7 +1225,7 @@
       "local": "Local",
       "external": "Community",
       "native": "Native",
-      "deprecated": "Soon deprecated",
+      "deprecated": "Deprecated",
       "new": "New",
       "installed": "Installed"
     },
@@ -1707,10 +1721,7 @@
     "free-mobile": {
       "title": "Free Mobile",
       "description": "Send SMS from Gladys using Free Mobile.",
-      "deprecatedWarning": {
-        "title": "Integration soon deprecated",
-        "description": "This built-in integration will be removed in a future version of Gladys. It is replaced by the community integration <b>Free Mobile SMS</b>, which offers the same features and will keep being maintained. Head to the <a href=\"/dashboard/integration/notifications\">integration catalog</a> to install it, then enter your Free Mobile credentials in the <b>My account</b> section of the <b>Configuration</b> tab of that integration — each Gladys user fills in their own. In your scenes, the <b>Send SMS</b> action keeps using this built-in integration: replace it with a <b>Send Message</b> action targeting the Free Mobile SMS channel and the Gladys user whose account is configured."
-      },
+      "migrationSteps": "After installing it, enter your Free Mobile credentials in the <b>My account</b> section of the <b>Configuration</b> tab of the new integration — each Gladys user fills in their own. In your scenes, the <b>Send SMS</b> action still uses this built-in integration: replace it with a <b>Send Message</b> action targeting the Free Mobile SMS channel and the Gladys user whose account is configured.",
       "documentation": "Free Mobile Documentation",
       "introduction": "This plugin allows you to send SMS to your Free cell phone via the notification service provided by Free. Enter your customer ID and the identification key below, which you can find on the <a href=\"https://mobile.free.fr\"> FreeMobile</a> website.",
       "username": "Free Mobile Customer ID",
@@ -2390,6 +2401,7 @@
             "restart": "Restart",
             "stop": "Stop",
             "interface": "Zigbee2MQTT interface",
+            "interfaceHint": "The interface asks for a password? Reload the page, or copy it from the advanced settings.",
             "changeKey": "Change",
             "disconnect": "Disconnect",
             "connect": "Connect",
@@ -2424,7 +2436,10 @@
               "title": "Zigbee2MQTT interface",
               "port": "Port",
               "help": "Changing the port restarts Zigbee2MQTT; its data is kept.",
-              "open": "Open the interface"
+              "open": "Open the interface",
+              "password": "Interface password",
+              "passwordHelp": "Gladys opens the interface without asking you for this password. If the interface asks for it anyway (the first time in this browser), reload the page. From a bookmark or another device, paste this password.",
+              "passwordHelpNoLink": "The Zigbee2MQTT interface asks for this password when it is opened from the local network: paste it there."
             },
             "broker": {
               "title": "Connection to the MQTT broker"
@@ -2471,10 +2486,11 @@
         "hideExistingDevices": "Hide already added devices",
         "noDeviceDiscovered": "No new device in the network. To add one, click “Pair a device”.",
         "noNewDevice": "No new device found.",
+        "noNewSupportedDevice": "No new device supported by Zigbee2MQTT.",
         "serverNoResponse": "Gladys server is not available.",
         "serverNoResponseWebSocker": "Gladys server is not available. Please refresh the page.",
-        "deviceNotHandled": "Device not handled yet, please contact us to help us connect it in Gladys!",
-        "createGithubIssue": "Suggest this device",
+        "deviceNotHandled": "Zigbee2MQTT knows this device, but Gladys cannot use any of its features yet. Suggest it on the forum!",
+        "suggestDevice": "Suggest this device",
         "addToGladys": "Add to Gladys"
       },
       "noDeviceFound": "No Zigbee2MQTT device found.",
@@ -2523,17 +2539,18 @@
           "joined": "Joined",
           "interview": "Identification",
           "ready": "Ready",
-          "unsupported": "Not supported"
+          "unsupported": "Not supported",
+          "generic": "Generic features"
         },
         "stepStates": {
           "done": "(done)",
           "running": "(in progress)",
           "failed": "(failed)",
           "warning": "(not supported)",
+          "partial": "(partial support)",
           "todo": "(to come)"
         },
         "preparing": "Getting the device ready…",
-        "unsupportedText": "Zigbee2MQTT does not support this model: Gladys cannot add it.",
         "failedText": "The identification failed. Bring the device closer to the dongle or to a mains-powered device, then put it in pairing mode again.",
         "leftText": "The device left the network before its identification ended. Put it in pairing mode again.",
         "add": "Add to Gladys",
@@ -2546,6 +2563,31 @@
           "one": "1 ready device is not added yet: it stays here until you add it.",
           "other": "{{count}} ready devices are not added yet: they stay here until you add them."
         }
+      },
+      "support": {
+        "genericBadge": "Generic features",
+        "genericText": "Zigbee2MQTT does not know this model: these features are deduced from what the device declares. Some may be missing or not work.",
+        "modelIdLabel": "Model ID",
+        "manufacturerLabel": "Manufacturer",
+        "confirmTitle": "Add with generic features?",
+        "confirmText": "Zigbee2MQTT does not know this model. Gladys will create the features Zigbee2MQTT deduced from what the device declares: some may be missing or not work. Add it anyway?",
+        "confirmAdd": "Add",
+        "unsupportedText": "Zigbee2MQTT does not know this model and found nothing Gladys can control on it.",
+        "askZigbee2mqtt": "Ask Zigbee2MQTT to support it",
+        "copyInformation": "Copy the information",
+        "copied": "Copied",
+        "copyRefused": "The browser refused the copy: select the text below and copy it.",
+        "interviewFailed": "Identification failed",
+        "unknownModel": "Unknown to Zigbee2MQTT",
+        "sectionTitle": "Not supported by Zigbee2MQTT ({{count}})",
+        "sectionText": "Devices Zigbee2MQTT does not support or could not identify: some can be added with generic features, others can be reported or must be paired again.",
+        "sectionAddable": {
+          "one": "1 can be added with generic features.",
+          "other": "{{count}} can be added with generic features."
+        },
+        "forumTitle": "Zigbee2MQTT: support for {{model}}",
+        "forumCut": "(cut: the exposes are too long for a link)",
+        "onlySecondary": "Gladys only uses the battery or the signal of this device. Suggest it on the forum so that it gets its features!"
       }
     },
     "nodeRed": {
@@ -2796,7 +2838,7 @@
         "productKeyLabel": "Product Key",
         "createGithubIssue": "Suggest this device",
         "createGithubIssuePartial": "Suggest new functions",
-        "githubIssueLocalPrepInfo": "To include all local information in the issue, you can first run <strong>Local auto scan</strong> from the discovery page to enrich all devices with their local data.<br />Then switch the device to local mode if needed, fill in the IP and protocol, and run a successful <strong>Poll local DPS</strong> before clicking the suggestion button.",
+        "githubIssueLocalPrepInfo": "To include all local information in the issue, switch the device to local mode if needed, fill in the IP and protocol, and run a successful <strong>Poll local DPS</strong> before clicking the suggestion button.",
         "githubIssueInfo": "A report will be sent with the device details. Sensitive data (local key and IP) is masked.",
         "githubIssuePayloadCopied": "Issue details copied to clipboard. Paste them into the GitHub issue body.",
         "githubIssuePayloadInfo": "The issue details are too long for the URL. Copy the content below and paste it into the GitHub issue body.",
@@ -3554,9 +3596,10 @@
       "title": "Xiaomi Home",
       "description": "Control Xiaomi home devices with the official hub",
       "deprecatedWarning": {
-        "title": "Deprecated integration",
-        "description": "This integration relies on developer mode on legacy Xiaomi/Aqara gateways, which is no longer available on recent models and app versions. It is no longer maintained for new hardware. Compatible Xiaomi products will be supported via <a href=\"/dashboard/integration/device/matter\">Matter</a>. If you already have a gateway configured in developer mode, it may continue to work."
+        "title": "Deprecated integration: migrate your devices",
+        "description": "This built-in integration is <b>deprecated</b> and <b>will be removed from Gladys in early 2027</b>. It relies on developer mode on legacy Xiaomi/Aqara gateways, which no longer exists on recent models and app versions. Don't wait for it to stop working: pair your Xiaomi/Aqara sensors directly with <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, or use <a href=\"/dashboard/integration/device/matter\">Matter</a> for compatible products, then click <b>Migrate</b> on each of your devices to keep their history, your scenes and your dashboards."
       },
+      "deviceAdditionClosed": "Pair your new Xiaomi/Aqara sensors directly with <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, or use <a href=\"/dashboard/integration/device/matter\">Matter</a> for compatible products.",
       "deviceTab": "Devices",
       "documentation": "Xiaomi documentation",
       "device": {
@@ -4052,7 +4095,7 @@
         "title": "Nuki Devices in Gladys",
         "search": "Search Devices",
         "updates": "Check for Updates",
-        "noDeviceFound": "No Nuki device found. You can add devices with the following actions:",
+        "noDeviceFound": "No Nuki device found.",
         "protocolLabel": "Protocol",
         "protocolMQTT": "MQTT",
         "protocolHTTP": "HTTP",
@@ -4077,7 +4120,7 @@
       },
       "setup": {
         "title": "Nuki Setup",
-        "nukiDescription": "To control your devices via NukiWeb, Gladys must be connected to the internet and you need to obtain an API token. Follow these steps:<br><br>1. If you don’t have a Nuki Web account yet, create one by following <a href=\"https://help.nuki.io/hc/en-us/articles/360016485718-Activer-et-désactiver-un-compte-Nuki-Web\" target=\"_blank\" rel=\"noopener noreferrer\">these instructions</a> and then go to the <a href=\"https://web.nuki.io/\" target=\"_blank\" rel=\"noopener noreferrer\">NukiWeb website</a><br>2. Go to the <a href=\"https://web.nuki.io/#/pages/web-api\" target=\"_blank\" rel=\"noopener noreferrer\">API menu</a>, then click on “Generate API token” to get your API token<br>3. Enter your API token below (Note: this is not the OAuth2 key, but the API token created earlier)<br>4. Perform a search in <a href=\"/dashboard/integration/device/nuki/http\">Web Discovery</a> to add your devices<br><br>⚠️ Note: This configuration is <u>optional</u> if your setup is configured with MQTT.<br>When using this mode, the lock status will only be updated once per minute (e.g., if a change occurs through another application). ",
+        "nukiDescription": "To control your devices via NukiWeb, Gladys must be connected to the internet and you need to obtain an API token. Follow these steps:<br><br>1. If you don’t have a Nuki Web account yet, create one by following <a href=\"https://help.nuki.io/hc/en-us/articles/360016485718-Activer-et-désactiver-un-compte-Nuki-Web\" target=\"_blank\" rel=\"noopener noreferrer\">these instructions</a> and then go to the <a href=\"https://web.nuki.io/\" target=\"_blank\" rel=\"noopener noreferrer\">NukiWeb website</a><br>2. Go to the <a href=\"https://web.nuki.io/#/pages/web-api\" target=\"_blank\" rel=\"noopener noreferrer\">API menu</a>, then click on “Generate API token” to get your API token<br>3. Enter your API token below (Note: this is not the OAuth2 key, but the API token created earlier)<br><br>⚠️ Note: This configuration is <u>optional</u> if your setup is configured with MQTT.<br>When using this mode, the lock status will only be updated once per minute (e.g., if a change occurs through another application). ",
         "apiKeyLabel": "API token",
         "apiKeyPlaceholder": "Enter your Nuki Web API token",
         "saveLabel": "Save Configuration",
@@ -4459,7 +4502,18 @@
     "backToIntegrations": "Back to integrations",
     "menuScrollLeft": "Scroll menu left",
     "menuScrollRight": "Scroll menu right",
-    "deprecationWarning": "This built-in integration will soon be <b>deprecated</b> in favor of an equivalent community external integration. Both versions will co-exist in the catalog during the transition — you can keep using this one for now.",
+    "deprecationWarning": {
+      "title": "Deprecated integration: migrate to the new integration",
+      "description": "This built-in integration is <b>deprecated</b>: it no longer evolves and <b>will be removed from Gladys in early 2027</b>. It is replaced by a community-maintained external integration that covers its features and keeps being improved. Don't wait: install the new integration now and stop using this one.",
+      "migrateDevices": "Once the new integration is installed and your devices are added to it, come back here and click <b>Migrate</b> on each device of this built-in integration: their history, your scenes and your dashboards are moved to the new device.",
+      "installButton": "Install the new integration",
+      "documentationLink": "Read the new integration's documentation"
+    },
+    "deviceAdditionClosed": {
+      "title": "Adding new devices is closed",
+      "description": "This integration is deprecated and will be removed from Gladys in early 2027: new devices can no longer be added to it. Your existing devices keep working until you migrate them.",
+      "replacement": "Add your new devices in the integration that replaces it."
+    },
     "thermostat": {
       "title": "Thermostat",
       "description": "Create virtual thermostats, or programme the ones you already have",
@@ -4764,7 +4818,7 @@
         "hours": "hours",
         "valueTypeSimple": "Simple",
         "valueTypeComputed": "Computed",
-        "computedExplanationText": "Instead of a fixed value, you can enter here a calculation based on a scene variable. To inject a variable in the text, press '{{'. To set a variable value, you need to define a variable before this action."
+        "computedExplanationText": "Instead of a fixed value, you can enter here a calculation based on a scene variable. To inject a variable in the text, press '{{'. A variable comes from a box placed before this one, such as 'Set a variable' or 'Get device value', or from the trigger of the scene when it passes information on."
       },
       "messageSend": {
         "userLabel": "User",
@@ -4777,14 +4831,14 @@
         "serviceIntegrationInternal": "built-in integration",
         "textLabel": "Message",
         "textPlaceholder": "Message text",
-        "explanationText": "To inject a variable in the text, press '{{'. To set a variable value, you need to use a 'Set a variable' or 'Get device value' box before this one."
+        "explanationText": "To inject a variable in the text, press '{{'. A variable comes from a box placed before this one, such as 'Set a variable' or 'Get device value', or from the trigger of the scene when it passes information on."
       },
       "messageCameraSend": {
         "userLabel": "User",
         "cameraLabel": "Camera",
         "textLabel": "Message",
         "textPlaceholder": "Message text",
-        "explanationText": "To inject a variable in the text, press '{{'. To set a variable value, you need to use a 'Set a variable' or 'Get device value' box before this one."
+        "explanationText": "To inject a variable in the text, press '{{'. A variable comes from a box placed before this one, such as 'Set a variable' or 'Get device value', or from the trigger of the scene when it passes information on."
       },
       "askAi": {
         "description": "This action will send a message to the AI via Gladys Plus and will reply to you with a message. If you attach a camera image, the AI will be able to see what is on the image and even take action accordingly.",
@@ -4793,13 +4847,13 @@
         "cameraLabel": "Attach a camera image (optional)",
         "textLabel": "My question for the AI",
         "textPlaceholder": "Message text",
-        "explanationText": "To insert a variable, type '{{'. To set a variable value, you need to use a 'Set a variable' or 'Get device value' box before this one."
+        "explanationText": "To insert a variable, type '{{'. A variable comes from a box placed before this one, such as 'Set a variable' or 'Get device value', or from the trigger of the scene when it passes information on."
       },
       "smsSend": {
-        "deprecatedTitle": "Action soon deprecated",
-        "deprecatedDescription": "This action uses the built-in Free Mobile integration, which will be removed in a future version of Gladys. Install the community integration <b>Free Mobile SMS</b>, enter your Free Mobile credentials in the <b>My account</b> section of the <b>Configuration</b> tab of that integration, then replace this action with a <b>Send Message</b> action targeting the Free Mobile SMS channel and the Gladys user whose account is configured.",
+        "deprecatedTitle": "Deprecated action",
+        "deprecatedDescription": "This action uses the built-in Free Mobile integration, which will be removed from Gladys in early 2027. Install the community integration <b>Free Mobile SMS</b>, enter your Free Mobile credentials in the <b>My account</b> section of the <b>Configuration</b> tab of that integration, then replace this action with a <b>Send Message</b> action targeting the Free Mobile SMS channel and the Gladys user whose account is configured.",
         "textLabel": "Message",
-        "explanationText": "To inject a variable in the text, press '{{'. To set a variable value, you need to use a 'Set a variable' or 'Get device value' box before this one.",
+        "explanationText": "To inject a variable in the text, press '{{'. A variable comes from a box placed before this one, such as 'Set a variable' or 'Get device value', or from the trigger of the scene when it passes information on.",
         "messagePlaceholder": "My message"
       },
       "turnOnLights": {
@@ -4846,9 +4900,9 @@
         "namePlaceholder": "Ex: waiting time",
         "valueTypeText": "Text",
         "valueTypeComputed": "Computed",
-        "textExplanationText": "Enter here the value of the variable. To inject another variable in the text, press '{{'.",
+        "textExplanationText": "Enter here the value of the variable. To inject another variable in the text, press '{{': it can come from a box placed before this one, or from the trigger of the scene when it passes information on.",
         "textPlaceholder": "Value of the variable",
-        "computedExplanationText": "Enter here a calculation, its result will be stored in the variable. To inject a variable in the calculation, press '{{'.",
+        "computedExplanationText": "Enter here a calculation, its result will be stored in the variable. To inject a variable in the calculation, press '{{': it can come from a box placed before this one, or from the trigger of the scene when it passes information on.",
         "computedPlaceholder": "Ex: 2 * 3"
       },
       "getDate": {
@@ -4868,8 +4922,8 @@
         "useCustomValue": "Enter a custom value",
         "useValueList": "Choose from the list of values",
         "valueTypeComputed": "Computed",
-        "computedExplanationText": "Instead of a fixed value, you can enter here a calculation based on a scene variable. To inject a variable in the text, press '{{'. To set a variable value, you need to use a 'Set a variable' or 'Get device value' box before this one.",
-        "textExplanationText": "Enter here the text to send to your device. To inject a scene variable in the text, press '{{'. To set a variable value, you need to use a 'Set a variable' or 'Get device value' box before this one."
+        "computedExplanationText": "Instead of a fixed value, you can enter here a calculation based on a scene variable. To inject a variable in the text, press '{{'. A variable comes from a box placed before this one, such as 'Set a variable' or 'Get device value', or from the trigger of the scene when it passes information on.",
+        "textExplanationText": "Enter here the text to send to your device. To inject a scene variable in the text, press '{{'. A variable comes from a box placed before this one, such as 'Set a variable' or 'Get device value', or from the trigger of the scene when it passes information on."
       },
       "onlyContinueIf": {
         "variableLabel": "Device or variable",
@@ -4883,7 +4937,7 @@
         "useCustomValue": "Enter a custom value",
         "useValueList": "Choose from the list of values",
         "logicExplanationText": "The conditions in this box are combined with an OR: the box is satisfied as soon as one of them is met. To make an AND, add several \"Condition on variables\" boxes: they will then all have to be satisfied.",
-        "explanationText": "Choose what to compare: the current state of a device, read when the scene reaches this box, or a variable set by a 'Set a variable' or 'Get device value' box placed before this one. As the value, enter a fixed value or a calculation based on a scene variable: press '{{' to inject one."
+        "explanationText": "Choose what to compare: the current state of a device, read when the scene reaches this box, or a variable set by a 'Set a variable' or 'Get device value' box placed before this one. As the value, enter a fixed value or a calculation based on a scene variable: press '{{' to inject one, whether it comes from a box placed before this one or from the trigger of the scene."
       },
       "conditionIfThenElse": {
         "conditions": "Conditions",
@@ -4921,7 +4975,10 @@
         "description": "The scene will continue only if current time is between the selected limits, in the selected days. If a field is left empty, it'll not be taken into account.",
         "beforeLabel": "Before",
         "afterLabel": "After",
-        "daysOfTheWeekLabel": "Weekdays"
+        "daysOfTheWeekLabel": "Weekdays",
+        "betweenSummary": "Between {{after}} and {{before}}",
+        "afterSummary": "After {{after}}",
+        "beforeSummary": "Before {{before}}"
       },
       "userPresence": {
         "userLabel": "User",
@@ -4955,7 +5012,7 @@
         "headersValuePlaceholder": "Value",
         "responseData": "Response",
         "tryButton": "Try request",
-        "variablesExplanation": "To inject a variable defined in a \"Set a variable\" or \"Get device value\" action, type \"{{\". This variable will be injected only during scene execution, not when clicking on \"Try request\" below.",
+        "variablesExplanation": "To inject a variable, type \"{{\". A variable comes from an action placed before this one, such as \"Set a variable\" or \"Get device value\", or from the trigger of the scene when it passes information on. Variables are injected only during scene execution, not when clicking on \"Try request\" below.",
         "requestError": "An error happened while making the request. Are you sure parameters are right?"
       },
       "scene": {
@@ -5032,7 +5089,7 @@
         "topic": "Topic",
         "topicPlaceholder": "gladys/my-topic",
         "messageLabel": "Message",
-        "variablesExplanation": "To inject a variable in the text, press '{{'. To set a variable value, you need to use a 'Set a variable' or 'Get device value' box before this one.",
+        "variablesExplanation": "To inject a variable in the text, press '{{'. A variable comes from a box placed before this one, such as 'Set a variable' or 'Get device value', or from the trigger of the scene when it passes information on.",
         "messagePlaceholder": "My message"
       },
       "zigbee2mqttMessage": {
@@ -5040,7 +5097,7 @@
         "topicPlaceholder": "zigbee2mqtt/my-device/set",
         "topicExplanation": "The topic is published as-is: you must write the full MQTT topic, including the 'zigbee2mqtt/' prefix (for example 'zigbee2mqtt/my-device/set').",
         "messageLabel": "Message",
-        "variablesExplanation": "To inject a variable in the text, press '{{'. To set a variable value, you need to use a 'Set a variable' or 'Get device value' box before this one.",
+        "variablesExplanation": "To inject a variable in the text, press '{{'. A variable comes from a box placed before this one, such as 'Set a variable' or 'Get device value', or from the trigger of the scene when it passes information on.",
         "messagePlaceholder": "My message"
       },
       "playMedia": {
@@ -5063,9 +5120,9 @@
         "volumeLabel": "Volume",
         "valueTypeSimple": "Simple",
         "valueTypeComputed": "Computed",
-        "computedExplanationText": "Instead of a fixed volume, you can enter here a calculation based on a scene variable, for example to speak quieter at night. To inject a variable, type '{{'. To set a variable value, you need to use a 'Set a variable' or 'Get device value' box before this one.",
+        "computedExplanationText": "Instead of a fixed volume, you can enter here a calculation based on a scene variable, for example to speak quieter at night. To inject a variable, type '{{'. A variable comes from a box placed before this one, such as 'Set a variable' or 'Get device value', or from the trigger of the scene when it passes information on.",
         "textLabel": "Message to speak on the speaker",
-        "variablesExplanation": "To inject a variable, type '{{'. To set a variable value, you need to use a 'Set a variable' or 'Get device value' box before this one."
+        "variablesExplanation": "To inject a variable, type '{{'. A variable comes from a box placed before this one, such as 'Set a variable' or 'Get device value', or from the trigger of the scene when it passes information on."
       },
       "energyCurrentPrice": {
         "description": "The scene will continue only if the current price per kWh of the contract active on the selected meter meets the condition below. Without an active contract, the scene stops.",
@@ -5287,6 +5344,12 @@
       "device": {
         "get-value": {
           "last_value": "Device last value"
+        },
+        "newState": {
+          "deviceName": "Trigger device name",
+          "deviceFeatureName": "Trigger feature name",
+          "lastValue": "Trigger new value",
+          "previousValue": "Trigger previous value"
         }
       },
       "calendar": {
@@ -5591,7 +5654,7 @@
     },
     "searchActionsPlaceholder": "Search for an action…",
     "searchTriggersPlaceholder": "Search for a trigger…",
-    "deprecatedActionBadge": "Soon deprecated",
+    "deprecatedActionBadge": "Deprecated",
     "noResultsFound": "No results",
     "whenSectionTitle": "When",
     "whenSectionSubtitle": "the scene starts as soon as any one of these events occurs",
@@ -6709,7 +6772,7 @@
     "networkError": "Network Error: Are you sure your Gladys instance is connected to the internet?",
     "gatewayNoInstanceFound": "No Instance found. You need to first connect your instance to Gladys.",
     "gatewayAccessBilling": "To access billing, click here.",
-    "unknownError": "An unknown error occurred. Please contact us for more information.",
+    "unknownError": "An unknown error occurred. Please try again later.",
     "twoFactorCodeLabel": "Two Factor code",
     "twoFactorCodePlaceholder": "6 digits code",
     "loginTwoFactorButtonText": "Finalize Login",
@@ -8374,7 +8437,25 @@
     "emptyStateMessage": "Send me a message!",
     "messagePlaceholder": "Type your message...",
     "sendingInProgress": "Sending...",
-    "typingInProgress": "Typing...",
+    "aiThinking": {
+      "label": "Gladys is thinking",
+      "elapsedSeconds": "{{seconds}}s",
+      "elapsedMinutes": "{{minutes}}m {{seconds}}s",
+      "phrases": {
+        "thinking": "Thinking…",
+        "pondering": "Pondering…",
+        "gatheringThoughts": "Gathering my thoughts…",
+        "warmingUpNeurons": "Warming up my neurons…",
+        "mullingItOver": "Mulling it over…",
+        "connectingDots": "Connecting the dots…",
+        "weighingOptions": "Weighing the pros and cons…",
+        "gearsTurning": "The gears are turning…",
+        "bestAnswer": "Looking for the best answer…",
+        "crunching": "Crunching away…",
+        "tidyingIdeas": "Putting my ideas in order…",
+        "touringHouse": "Touring the house in my head…"
+      }
+    },
     "gladysAlt": "Gladys",
     "toolCall": {
       "statusUsed": "Used",
@@ -8586,7 +8667,7 @@
     "noInstanceFoundStepComeBack": "Come back to this page, then click on the button below.",
     "noInstanceFoundRetryButton": "I connected my instance, try again",
     "noInstanceFoundTutorialLink": "Need a step-by-step guide with screenshots? <a href=\"https://gladysassistant.com/docs/plus/connect-gladys-plus/\" target=\"_blank\" rel=\"noopener noreferrer\">Check out the tutorial in our documentation</a>.",
-    "noInstanceFoundNote": "Already completed this step in the past? It sometimes needs to be done again, for example when your two-factor authentication (2FA) was reset: simply log in again in the \"Gladys Plus\" tab of your instance. Need help? Contact us at <a href=\"mailto:hello@gladysassistant.com\">hello@gladysassistant.com</a>.",
+    "noInstanceFoundNote": "Already completed this step in the past? It sometimes needs to be done again, for example when your two-factor authentication (2FA) was reset: simply log in again in the \"Gladys Plus\" tab of your instance.",
     "error": "An error occurred. Is your user accepted locally in your Gladys instance?",
     "keysChangedTitle": "Your access needs to be authorized again",
     "keysChangedIntro": "Your Gladys Plus encryption keys have changed since your Gladys instance authorized them. This is expected after resetting your Gladys Plus password (\"Forgot password\"): new keys are generated. For security, your instance refuses any key it has not validated itself. Nothing is broken: you just need to authorize your user again, from your home.",
@@ -8666,13 +8747,13 @@
     "title": "Gladys Assistant",
     "alreadyHaveAccount": "Already have an account?",
     "signin": "Sign in",
-    "supportText": "Support at hello@gladysassistant.com",
     "createAccount": "Create your Gladys Plus account",
     "emailAlreadyExistError": "An account with that email already exist",
     "browserNotCompatibleError": "Sorry, your browser is not compatible with the Gladys Gateway. Your browser should support the WebCrypto API.",
     "tokenError": "You have to subscribe to the Gladys Community Package on Gladys website first!",
-    "unknownError": "An unknown error occurred. Please retry later or contact me at hello@gladysassistant.com to understand what happened.",
-    "invalidInvitationError": "We cannot retrieve your invitation. Maybe it was already used or it has expired! Please contact us at hello@gladysassistant.com."
+    "unknownError": "An unknown error occurred. Please try again later.",
+    "invalidInvitationError": "This invitation link is invalid, already used or was cancelled. If you already created your account, simply sign in. Otherwise, ask the person who invited you to send you a new invitation.",
+    "invitationUnreachableError": "Could not reach Gladys Plus to retrieve your invitation. Check your connection and reload the page: your invitation may still be valid."
   },
   "gatewaySubscribe": {
     "registerGladysPlus": "Register to Gladys Plus",
@@ -8861,7 +8942,10 @@
     },
     "validate": "Done",
     "title": "Choose devices",
-    "sameKindHint": "Only the devices of the same type are listed: they share one condition."
+    "sameKindHint": "Only the devices of the same type are listed: they share one condition.",
+    "suggestions": "Suggestions",
+    "lightRow": "Light",
+    "lightDetails": "Pick the controls of {{name}} one by one"
   },
   "devicePickerField": {
     "title": "Choose devices",
@@ -8873,5 +8957,60 @@
     "empty": "No device selected.",
     "remove": "Remove {{name}}",
     "notFound": "Device not found"
+  },
+  "quickEdit": {
+    "addMenuTitle": "Add to the dashboard",
+    "addDevice": "Add a device",
+    "addDeviceHint": "To an existing widget or a new one",
+    "addWidget": "Add a widget",
+    "addWidgetHint": "Weather, scenes, camera, chart…",
+    "editLayout": "Edit the layout",
+    "editLayoutHint": "Sections, columns, order of the widgets",
+    "addDevices": "Add devices",
+    "addDevicesTo": "Add to “{{name}}”",
+    "editDevices": "Rename, reorder",
+    "editDevicesHint": "The devices of this widget",
+    "widgetSettings": "Edit the widget",
+    "moveWidget": "Move",
+    "removeWidget": "Remove from the dashboard",
+    "add": "Add",
+    "next": "Next",
+    "undo": "Undo",
+    "addedOne": "{{name}} added to “{{widget}}”",
+    "addedMany": {
+      "one": "1 device added to “{{widget}}”",
+      "other": "{{count}} devices added to “{{widget}}”"
+    },
+    "addedNewWidget": {
+      "one": "{{name}} added to the dashboard",
+      "other": "{{count}} devices added to the dashboard"
+    },
+    "widgetUpdated": "“{{name}}” updated",
+    "widgetRemoved": "“{{name}}” removed from the dashboard",
+    "changedError": "This dashboard was changed elsewhere meanwhile: reload the page, then try again.",
+    "saveError": "Saving failed. Check the connection to Gladys, then try again.",
+    "loadError": "The devices could not be loaded. Check the connection to Gladys."
+  },
+  "addToDashboard": {
+    "title": "Where to add it?",
+    "button": "Add to a dashboard",
+    "existingWidgets": "To an existing widget",
+    "newWidget": "In a new widget",
+    "top": "At the top of the dashboard",
+    "topHint": "Before “{{name}}”",
+    "bottom": "At the bottom of the dashboard",
+    "bottomHint": "After “{{name}}”",
+    "emptyDashboard": "The dashboard is empty",
+    "devicesCount": {
+      "one": "1 device",
+      "other": "{{count}} devices"
+    },
+    "alreadyThere": "Already in this widget",
+    "noDashboard": "No dashboard yet: create one from the home page.",
+    "loadError": "The dashboards could not be loaded. Check the connection to Gladys.",
+    "saveError": "Saving failed. Check the connection to Gladys, then try again.",
+    "changedError": "This dashboard was changed elsewhere meanwhile: reload the page, then try again.",
+    "addedTo": "Added to “{{name}}”",
+    "see": "See"
   }
 }

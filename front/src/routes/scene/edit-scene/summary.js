@@ -9,6 +9,7 @@ import {
 import { isWildcardValue } from './sceneIntegrations';
 import getDeviceFeatureValueOptions from '../../../utils/deviceFeatureValueOptions';
 import { getDeviceFeatureName } from '../../../utils/device';
+import { WEEK_DAYS, getShortDayNames } from '../../../utils/weekDays';
 
 const truncate = (text, maxLength = 60) => {
   if (typeof text !== 'string') {
@@ -163,6 +164,65 @@ const listLegacySwitchNames = (selectors, dictionary, deviceFeatures) => {
   return truncate(names.join(', '));
 };
 
+// The days of a schedule, short: "Mon → Fri", "Sat, Sun", "Every day". Three days or more in a row
+// read as a range, never cut at the end of a line. The names are the ones of the day toggles
+// (DayPills), in the language of the user.
+const formatDays = (days, dictionary, language) => {
+  if (!Array.isArray(days) || days.length === 0) {
+    return null;
+  }
+  const known = WEEK_DAYS.filter(day => days.includes(day));
+  const unknown = days.filter(day => !WEEK_DAYS.includes(day));
+  if (known.length === WEEK_DAYS.length && unknown.length === 0) {
+    return get(dictionary, 'editScene.triggersCard.scheduledTrigger.everyDay') || WEEK_DAYS.join(', ');
+  }
+  const shortNames = getShortDayNames(language);
+  const nameOfDay = index => {
+    if (!shortNames) {
+      return get(dictionary, `editScene.triggersCard.scheduledTrigger.daysOfTheWeek.${WEEK_DAYS[index]}`);
+    }
+    return shortNames[index].charAt(0).toUpperCase() + shortNames[index].slice(1);
+  };
+  const runs = [];
+  known.forEach(day => {
+    const index = WEEK_DAYS.indexOf(day);
+    const run = runs[runs.length - 1];
+    if (run && run[run.length - 1] === index - 1) {
+      run.push(index);
+    } else {
+      runs.push([index]);
+    }
+  });
+  const parts = runs.reduce(
+    (all, run) =>
+      run.length >= 3
+        ? all.concat([`${nameOfDay(run[0])}\u00a0→\u00a0${nameOfDay(run[run.length - 1])}`])
+        : all.concat(run.map(nameOfDay)),
+    []
+  );
+  return parts.concat(unknown).join(', ');
+};
+
+// The time limits of a time condition read as a sentence: "Between 06:00 and 20:00", "After 06:00",
+// "Before 20:00". A range crossing midnight ("Between 23:00 and 08:00") reads right too: the server
+// then accepts a time after the first limit or before the second one.
+const formatTimeLimits = (after, before, dictionary) => {
+  let key = null;
+  if (after && before) {
+    key = 'betweenSummary';
+  } else if (after) {
+    key = 'afterSummary';
+  } else if (before) {
+    key = 'beforeSummary';
+  }
+  if (key === null) {
+    return null;
+  }
+  const fallbacks = { betweenSummary: `${after}–${before}`, afterSummary: `> ${after}`, beforeSummary: `< ${before}` };
+  const template = get(dictionary, `editScene.actionsCard.checkTime.${key}`);
+  return template ? template.replace('{{after}}', after).replace('{{before}}', before) : fallbacks[key];
+};
+
 // Builds a short human-readable summary of a configured action, displayed when
 // its card is collapsed. Returns null when there is nothing meaningful to show:
 // the card then only displays the action type label. deviceFeatures maps a
@@ -171,7 +231,8 @@ const listLegacySwitchNames = (selectors, dictionary, deviceFeatures) => {
 // other selectors stand for (users, houses, scenes, calendars, areas) and the
 // variables of the scene (variables, triggersVariables): a summary never shows
 // an identifier when its name is known (docs/specs/scene-editor-mobile.md, C.1).
-const getActionSummary = (action, dictionary, deviceFeatures, thermostatSchedules, names) => {
+// language is the one of the user, for the short names of the days.
+const getActionSummary = (action, dictionary, deviceFeatures, thermostatSchedules, names, language) => {
   if (!action || !action.type) {
     return null;
   }
@@ -283,10 +344,18 @@ const getActionSummary = (action, dictionary, deviceFeatures, thermostatSchedule
       const subject = comparesDeviceFeature
         ? getFeatureLabel(first.device_feature, dictionary, deviceFeatures)
         : getVariableLabel(first.variable, names);
-      const firstText = [subject, formatOperator(first.operator), value]
-        .filter(part => part !== null && part !== undefined && part !== '')
-        .join(' ');
-      return joinParts([truncate(firstText), action.conditions.length > 1 ? `+${action.conditions.length - 1}` : null]);
+      const firstText = truncate(
+        [subject, formatOperator(first.operator), value]
+          .filter(part => part !== null && part !== undefined && part !== '')
+          .join(' ')
+      );
+      // the conditions of the step are combined with an OR: "+1" alone would read as one more AND
+      const others = action.conditions.length - 1;
+      if (others === 0) {
+        return firstText;
+      }
+      const orText = get(dictionary, 'editScene.actionsCard.onlyContinueIf.orText') || 'OR';
+      return firstText ? `${firstText} ${orText} +${others}` : `+${others}`;
     }
     case ACTIONS.CALENDAR.IS_EVENT_RUNNING:
       return joinParts([listNames(names, 'calendars', action.calendars), truncate(action.calendar_event_name)]);
@@ -334,31 +403,29 @@ const getActionSummary = (action, dictionary, deviceFeatures, thermostatSchedule
           ? `${formatOperator(action.operator)} ${action.value}`
           : null
       ]);
-    case ACTIONS.CONDITION.CHECK_TIME: {
-      const days = Array.isArray(action.days_of_the_week)
-        ? action.days_of_the_week
-            .map(day => get(dictionary, `editScene.triggersCard.scheduledTrigger.daysOfTheWeek.${day}`) || day)
-            .join(', ')
-        : null;
-      return joinParts([action.after ? `≥ ${action.after}` : null, action.before ? `≤ ${action.before}` : null, days]);
-    }
+    case ACTIONS.CONDITION.CHECK_TIME:
+      return joinParts([
+        formatTimeLimits(action.after, action.before, dictionary),
+        formatDays(action.days_of_the_week, dictionary, language)
+      ]);
+    case ACTIONS.CONDITION.IN_TIME_RANGE:
+      // inside or outside the ranges: the two check opposite things
+      return (
+        get(dictionary, `editScene.actionsCard.inTimeRange.${action.in_range === false ? 'outOfRange' : 'inRange'}`) ||
+        null
+      );
     default:
       return null;
   }
 };
 
 // Builds a short human-readable summary of a configured trigger, displayed when
-// its card is collapsed. deviceFeatures and names: as for getActionSummary.
-const getTriggerSummary = (trigger, dictionary, deviceFeatures, names) => {
+// its card is collapsed. deviceFeatures, names and language: as for getActionSummary.
+const getTriggerSummary = (trigger, dictionary, deviceFeatures, names, language) => {
   if (!trigger || !trigger.type) {
     return null;
   }
-  const translateDays = days =>
-    Array.isArray(days)
-      ? days
-          .map(day => get(dictionary, `editScene.triggersCard.scheduledTrigger.daysOfTheWeek.${day}`) || day)
-          .join(', ')
-      : null;
+  const translateDays = days => formatDays(days, dictionary, language);
   switch (trigger.type) {
     case EVENTS.DEVICE.NEW_STATE: {
       let selectors = [];
