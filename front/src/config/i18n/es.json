@@ -130,6 +130,34 @@
       "askAdmin": "Los calendarios llegan a Gladys a través de integraciones de tipo «calendario». Pida a un administrador de esta instancia de Gladys que instale una y luego actívela para su cuenta.",
       "browseCatalog": "Ver las integraciones de calendario",
       "sharedCalendars": "Otro miembro del hogar también puede compartir uno de sus calendarios: aparecerá entonces aquí."
+    },
+    "legend": {
+      "label": "Calendarios",
+      "me": "Yo",
+      "unknownOwner": "Otro miembro",
+      "shared": "Compartido con el hogar",
+      "only": "Solo",
+      "onlyTitle": "Mostrar solo este calendario",
+      "showAll": "Mostrar todos",
+      "collapse": "Contraer la leyenda",
+      "expand": "Mostrar la leyenda",
+      "hint": "Haga clic en un calendario para ocultarlo, doble clic para mostrar solo ese.",
+      "hintTouch": "Toque un calendario para ocultarlo, mantenga pulsado para mostrar solo ese.",
+      "hiddenCount": {
+        "one": "1 calendario oculto",
+        "other": "{{count}} calendarios ocultos"
+      }
+    },
+    "eventDetails": {
+      "dayCount": {
+        "one": "1 día",
+        "other": "{{count}} días"
+      },
+      "inProgress": "En curso · termina {{relative}}",
+      "ended": "Terminado"
+    },
+    "dayView": {
+      "inProgress": "En curso"
     }
   },
   "device": {
