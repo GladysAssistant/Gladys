@@ -12,8 +12,58 @@ import DeviceFeatures from '../../../../../components/device/view/DeviceFeatures
 import BatteryLevelFeature from '../../../../../components/device/view/BatteryLevelFeature';
 import logoZigbee2mqtt from '../../../../../assets/integrations/logos/logo_zigbee2mqtt.png';
 import DeleteDeviceButton from '../../../../../components/device/DeleteDeviceButton';
-import { kitStyle } from '../../../../../components/mobile';
+import RelativeTime from '../../../../../components/device/RelativeTime';
+import { kitStyle, MobilePill, MobileNotice } from '../../../../../components/mobile';
 import { MobileDeviceItem, BatteryPill } from '../../../../../components/integration/mobile';
+import { DEVICE_HEALTH } from '../utils/deviceHealth';
+
+// How a device that is gone or silent shows (utils/deviceHealth.js)
+const HEALTH_DISPLAY = {
+  [DEVICE_HEALTH.MISSING]: { tone: 'danger', icon: 'x-circle', notice: 'missingNotice' },
+  [DEVICE_HEALTH.SILENT]: { tone: 'danger', icon: 'wifi-off', notice: 'silentNotice' },
+  [DEVICE_HEALTH.SILENT_REMOTE]: { tone: 'warning', icon: 'wifi-off', notice: 'silentRemoteNotice' }
+};
+
+const HealthLabel = ({ health, language }) =>
+  health.status === DEVICE_HEALTH.MISSING ? (
+    <Text id="integration.zigbee2mqtt.device.health.missingPill" />
+  ) : (
+    <span>
+      <Text id="integration.zigbee2mqtt.device.health.lastSeenPill" />{' '}
+      <RelativeTime datetime={health.lastSeen} language={language} futureDisabled />
+    </span>
+  );
+
+const HealthNoticeText = ({ health }) => (
+  <Text id={`integration.zigbee2mqtt.device.health.${HEALTH_DISPLAY[health.status].notice}`} />
+);
+
+const HealthPill = ({ health, language }) => (
+  <MobilePill tone={HEALTH_DISPLAY[health.status].tone} data-cy="z2m-device-health">
+    <i class={`fe fe-${HEALTH_DISPLAY[health.status].icon}`} aria-hidden="true" />
+    <HealthLabel health={health} language={language} />
+  </MobilePill>
+);
+
+const HealthNotice = ({ health }) => (
+  <MobileNotice
+    tone={HEALTH_DISPLAY[health.status].tone}
+    icon={HEALTH_DISPLAY[health.status].tone === 'danger' ? 'alert-circle' : 'alert-triangle'}
+    data-cy="z2m-device-health-notice"
+  >
+    <HealthNoticeText health={health} />
+  </MobileNotice>
+);
+
+// On a wider screen: a tag in the header of the card, before the battery, and the notice at the top of its body
+const HealthTag = ({ health, language }) => (
+  <div class={`tag tag-${HEALTH_DISPLAY[health.status].tone}`} data-cy="z2m-device-health">
+    <HealthLabel health={health} language={language} />
+    <span class="tag-addon">
+      <i class={`fe fe-${HEALTH_DISPLAY[health.status].icon}`} />
+    </span>
+  </div>
+);
 
 class Zigbee2mqttBox extends Component {
   updateName = e => {
@@ -112,15 +162,25 @@ class Zigbee2mqttBox extends Component {
 
   render(props, { loading, saveError, deleteError, tooMuchStatesError, statesNumber }) {
     const { batteryLevel } = this.getDeviceProperty();
+    const { health } = props;
 
     // On a phone: a row and its sheet, fed by the handlers of the card
     // (docs/specs/mobile-pages/integration-devices.md)
     if (props.isMobile) {
+      const pills =
+        health || batteryLevel
+          ? [
+              health && <HealthPill health={health} language={props.language} />,
+              batteryLevel && <BatteryPill level={batteryLevel} />
+            ]
+          : null;
       return (
         <MobileDeviceItem
           device={props.device}
           houses={props.houses}
-          pills={batteryLevel ? <BatteryPill level={batteryLevel} /> : null}
+          iconTone={health ? HEALTH_DISPLAY[health.status].tone : undefined}
+          pills={pills}
+          notices={health && <HealthNotice health={health} />}
           onNameChange={this.updateName}
           onRoomChange={this.updateRoom}
           namePlaceholderId="integration.zigbee2mqtt.namePlaceholder"
@@ -168,11 +228,12 @@ class Zigbee2mqttBox extends Component {
     return (
       <div class="col-md-6">
         <div class="card">
-          <div class="card-header">
+          <div class={cx('card-header', { [style.z2mCardHeaderWrap]: health })}>
             {props.device.name}{' '}
-            {batteryLevel && (
+            {(health || batteryLevel) && (
               <div class="page-options d-flex">
-                <BatteryLevelFeature batteryLevel={batteryLevel} />
+                {health && <HealthTag health={health} language={props.language} />}
+                {batteryLevel && <BatteryLevelFeature batteryLevel={batteryLevel} />}
               </div>
             )}
           </div>
@@ -184,6 +245,11 @@ class Zigbee2mqttBox extends Component {
             <div class="loader" />
             <div class="dimmer-content">
               <div class="card-body">
+                {health && (
+                  <div class={`alert alert-${HEALTH_DISPLAY[health.status].tone}`} data-cy="z2m-device-health-notice">
+                    <HealthNoticeText health={health} />
+                  </div>
+                )}
                 {saveError && (
                   <div class="alert alert-danger">
                     <Text id="integration.zigbee2mqtt.saveError" />
