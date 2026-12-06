@@ -6,7 +6,7 @@ const { hasUsefulDefinition } = require('../utils/support');
 const WITH_DEVICE = [PAIRING_STATUS.READY, PAIRING_STATUS.GENERIC, PAIRING_STATUS.UNSUPPORTED];
 
 /**
- * @description The status of a device whose interview ended well (docs/specs/zigbee2mqtt-pairing.md, C.2): ready when
+ * @description The status of a device whose interview ended well (zigbee2mqtt/docs/pairing.md, C.2): ready when
  * Zigbee2mqtt supports it, generic when the definition it generated gives a useful feature, else unsupported.
  * @param {object} data - The device: `supported`, `definition`, `ieee_address`.
  * @returns {string} A PAIRING_STATUS.
@@ -21,7 +21,7 @@ function getInterviewedStatus(data) {
 }
 
 /**
- * @description The status a `bridge/event` of Zigbee2mqtt gives to a device (docs/specs/zigbee2mqtt-pairing.md, C.2).
+ * @description The status a `bridge/event` of Zigbee2mqtt gives to a device (zigbee2mqtt/docs/pairing.md, C.2).
  * @param {string} type - Type of the event.
  * @param {object} data - Data of the event.
  * @returns {string|null} A PAIRING_STATUS, or null for an event that changes none.
@@ -49,7 +49,7 @@ function getStatus(type, data) {
 
 /**
  * @description The devices seen joining since joining last opened, in the order they appeared, each with the Gladys
- * device the Discover tab gets once it is ready (docs/specs/zigbee2mqtt-pairing.md, C.1). The Gladys device is read
+ * device the Discover tab gets once it is ready (zigbee2mqtt/docs/pairing.md, C.1). The Gladys device is read
  * now, not kept: the end of the interview and the device list of Zigbee2mqtt come in any order, and a device may have
  * been added to Gladys since.
  * @param {string} [defaultElectricMeterDeviceFeatureId] - Default electric meter device feature ID.

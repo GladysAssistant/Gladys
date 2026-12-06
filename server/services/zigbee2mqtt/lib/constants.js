@@ -64,7 +64,7 @@ const INSTALLATION_STATE = {
   FAILED: 'failed',
 };
 
-// Where a device that joins the network stands (docs/specs/zigbee2mqtt-pairing.md, C)
+// Where a device that joins the network stands (zigbee2mqtt/docs/pairing.md, C)
 const PAIRING_STATUS = {
   JOINED: 'joined',
   INTERVIEWING: 'interviewing',
@@ -75,7 +75,7 @@ const PAIRING_STATUS = {
   LEFT: 'left',
 };
 
-// What Gladys can do with a device of the network (docs/specs/zigbee2mqtt-pairing.md, E.2)
+// What Gladys can do with a device of the network (zigbee2mqtt/docs/pairing.md, E.2)
 const ZIGBEE2MQTT_SUPPORT = {
   NATIVE: 'native',
   GENERIC: 'generic',

@@ -122,7 +122,7 @@ const Coordinator = ({ view, actions }) => {
 };
 
 /**
- * @description The dashboard on a phone (docs/specs/zigbee2mqtt-installation.md, N.5): the state and its action, the
+ * @description The dashboard on a phone (zigbee2mqtt/docs/installation.md, N.5): the state and its action, the
  * coordinator, then restart, stop and the interface as rows, each confirmed when it interrupts the network. Same view
  * and actions as the large screen layout.
  */

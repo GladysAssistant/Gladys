@@ -11,7 +11,7 @@ import PairingScreen from '../setup-page/pairing/PairingScreen';
 class Zigbee2mqttIntegration extends Component {
   state = { pairing: false };
 
-  // "Pair a device": the pairing window (docs/specs/zigbee2mqtt-pairing.md, D.1), back to the list once closed
+  // "Pair a device": the pairing window (zigbee2mqtt/docs/pairing.md, D.1), back to the list once closed
   openPairing = () => this.setState({ pairing: true });
 
   // The devices added from the window are no longer new: the list is read again
