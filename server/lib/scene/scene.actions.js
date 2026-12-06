@@ -292,7 +292,9 @@ const actionsFunc = {
           DEVICE_FEATURE_CATEGORIES.LIGHT,
           DEVICE_FEATURE_TYPES.LIGHT.BINARY,
         );
-        await self.device.setValue(device, deviceFeature, deviceFeature.last_value === 0 ? 1 : 0);
+        // A light which never reported its state (last_value null) is turned on,
+        // like ACTIONS.SWITCH.TOGGLE does
+        await self.device.setValue(device, deviceFeature, deviceFeature.last_value ? 0 : 1);
       } catch (e) {
         logger.warn(e);
       }
