@@ -80,7 +80,7 @@ describe('Zigbee2mqtt setup wizard', () => {
 
     answerPairing();
     cy.get('[data-cy=z2m-wizard-pair]').click();
-    // Step ④ is the pairing window, which asks for joining as it opens (docs/specs/zigbee2mqtt-pairing.md, D): its
+    // Step ④ is the pairing window, which asks for joining as it opens (zigbee2mqtt/docs/pairing.md, D): its
     // behaviors are in Zigbee2MqttPairing.cy.js
     cy.get('[data-cy=z2m-wizard-pair-step] [data-cy=z2m-pairing]').should('exist');
     cy.wait('@permitJoin')

@@ -34,7 +34,7 @@ const ACTION_PATHS = {
 };
 
 /**
- * @description The setup page of a configured installation (docs/specs/zigbee2mqtt-installation.md, N): its state and
+ * @description The setup page of a configured installation (zigbee2mqtt/docs/installation.md, N): its state and
  * the action to take, its coordinator, restart / stop / start, and the advanced settings on a screen of their own. A
  * change of dongle goes through the first step of the wizard. The status and the configuration come from the page.
  */
@@ -99,7 +99,7 @@ class Dashboard extends Component {
     }
   };
 
-  // The pairing window, which asks Zigbee2mqtt to permit joining (docs/specs/zigbee2mqtt-pairing.md, D)
+  // The pairing window, which asks Zigbee2mqtt to permit joining (zigbee2mqtt/docs/pairing.md, D)
   pair = () => this.setState({ screen: SCREEN.PAIR, actionError: null, confirmStop: false });
 
   start = () => this.runAction('start');

@@ -6,7 +6,7 @@ const SAME_WINDOW_TOLERANCE_IN_MS = 5000;
 
 /**
  * @description Whether an end told by Zigbee2mqtt can be compared with the clock of Gladys: the one of an external
- * Zigbee2mqtt whose host clock differs is not (docs/specs/zigbee2mqtt-pairing.md, B.1).
+ * Zigbee2mqtt whose host clock differs is not (zigbee2mqtt/docs/pairing.md, B.1).
  * @param {number} end - Epoch in ms.
  * @returns {boolean} True when it falls within a joining window from now.
  * @example
@@ -31,7 +31,7 @@ function isSameEnd(end, otherEnd) {
 
 /**
  * @description Keep whether joining is allowed and until when, as Zigbee2mqtt tells them (or as Gladys forgets them),
- * and broadcast a change (docs/specs/zigbee2mqtt-pairing.md, B and C.2). A window that opens starts a new pairing
+ * and broadcast a change (zigbee2mqtt/docs/pairing.md, B and C.2). A window that opens starts a new pairing
  * session: the devices seen joining before are forgotten. Not the window Gladys saw open and Zigbee2mqtt has not told
  * closed since, told again once Gladys forgot it (the retained bridge/info replayed after a reconnection or an init),
  * whatever its end says (another clock, none with Zigbee2mqtt 1).

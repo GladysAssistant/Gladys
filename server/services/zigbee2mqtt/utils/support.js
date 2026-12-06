@@ -2,7 +2,7 @@ const { DEVICE_FEATURE_CATEGORIES } = require('../../../utils/constants');
 const { ZIGBEE2MQTT_SUPPORT } = require('../lib/constants');
 const { mapDefinition } = require('./features/mapDefinition');
 
-// What a device has besides what it is: alone, nothing to control or read (docs/specs/zigbee2mqtt-pairing.md, E.1)
+// What a device has besides what it is: alone, nothing to control or read (zigbee2mqtt/docs/pairing.md, E.1)
 const SECONDARY_CATEGORIES = [
   DEVICE_FEATURE_CATEGORIES.BATTERY,
   DEVICE_FEATURE_CATEGORIES.BATTERY_LOW,

@@ -466,7 +466,7 @@ const integrations = {
   'get /api/v1/service/zigbee2mqtt/permit_join': { allowed: false, remainingSeconds: null },
   // The Zigbee2mqtt devices of Gladys: the names the pairing window does not suggest again
   'get /api/v1/service/zigbee2mqtt/device': [],
-  // docs/specs/zigbee2mqtt-pairing.md, C.3: a device ready to add, one in its interview
+  // zigbee2mqtt/docs/pairing.md, C.3: a device ready to add, one in its interview
   'get /api/v1/service/zigbee2mqtt/pairing': [
     {
       ieee_address: '0x00158d0009a1b2c3',
@@ -596,7 +596,7 @@ const integrations = {
         }
       ]
     },
-    // docs/specs/zigbee2mqtt-pairing.md, E: a model Zigbee2mqtt does not know, with generic features, and one with none
+    // zigbee2mqtt/docs/pairing.md, E: a model Zigbee2mqtt does not know, with generic features, and one with none
     {
       model: 'TS0001',
       name: '0xa4c138c0ffee0001',

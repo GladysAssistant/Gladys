@@ -16,7 +16,7 @@ const gladys = {
 const serviceId = 'f87b7af2-ca8e-44fc-b754-444354b42fee';
 
 // A model Zigbee2mqtt does not know, with the generic definition it deduced from its clusters
-// (docs/specs/zigbee2mqtt-pairing.md, E.2): controlled and read like any other once in Gladys
+// (zigbee2mqtt/docs/pairing.md, E.2): controlled and read like any other once in Gladys
 const genericDevice = {
   friendly_name: '0xa4c138000000f00d',
   ieee_address: '0xa4c138000000f00d',

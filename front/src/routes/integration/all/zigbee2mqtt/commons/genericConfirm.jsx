@@ -5,7 +5,7 @@ const S = 'integration.zigbee2mqtt.support';
 
 /**
  * @description The confirmation of a device added with the features Zigbee2mqtt generated
- * (docs/specs/zigbee2mqtt-pairing.md, E.3), shared by the Discover tab and the pairing window.
+ * (zigbee2mqtt/docs/pairing.md, E.3), shared by the Discover tab and the pairing window.
  * @param {object} dictionary - The dictionary of the language of the user.
  * @returns {object} The title, text and label of the confirming button.
  * @example

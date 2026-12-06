@@ -26,11 +26,11 @@ import {
 
 const PAIR = 'integration.zigbee2mqtt.setup.dashboard.actions.pair';
 
-// Pairing is the pairing window (docs/specs/zigbee2mqtt-pairing.md, D.1): not while Zigbee2mqtt does not answer, Gladys
+// Pairing is the pairing window (zigbee2mqtt/docs/pairing.md, D.1): not while Zigbee2mqtt does not answer, Gladys
 // does not reach the broker, or it is not installed
 const canPair = props => Boolean(props.zigbee2mqttConnected && props.gladysConnected) && props.z2mConfigured !== false;
 
-// The devices Zigbee2mqtt supports in the list, the others in a section after it (docs/specs/zigbee2mqtt-pairing.md,
+// The devices Zigbee2mqtt supports in the list, the others in a section after it (zigbee2mqtt/docs/pairing.md,
 // E.5), each with its index in the list of the page, which the actions of its card use
 const splitBySupport = devices => {
   const entries = (devices || []).map((device, index) => ({ device, index }));
