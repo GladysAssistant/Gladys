@@ -44,7 +44,7 @@ Living specifications live in `docs/specs/`. A spec is the **general vision** of
 - a refactor, a performance improvement, tests, logs;
 - a visual or wording adjustment: spacing, color, icon, label, translation, text of an error;
 - a new device, mapping or expose inside an existing integration;
-- a route, a WebSocket message, a variable or a device param of an internal integration (see "What belongs to an internal integration stays in its folder" below);
+- a route, a WebSocket message, a variable or a device param of an internal integration that only its own pages read (see "What belongs to an internal integration stays in its folder" below);
 - anything the spec does not talk about. Do not add a sentence to a spec to record what a fix did: that is what the PR description and the tests are for.
 
 **Edit a spec only when the design itself changes:**
@@ -55,13 +55,13 @@ Living specifications live in `docs/specs/`. A spec is the **general vision** of
 
 Those changes are features, data model or contract changes: they wait for a maintainer anyway (`.github/MAINTAINERS.md`). Then, and only then, the spec changes **in the same diff** as the code, in the file that owns the topic. The rule at the top of each spec says the same thing.
 
-**What belongs to an internal integration stays in its folder.** An internal integration is `server/services/<name>/`, its pages in `front/src/routes/integration/all/<name>/` and its tests in `server/test/services/<name>/`: all open to the core team. Its own routes (`/api/v1/service/<name>/...`, declared in its controller), the WebSocket messages it sends to its own pages, its variables and its device params are read by its own front only: they are not contracts in the sense of `docs/specs/`. A PR that adds or changes one therefore:
+**What belongs to an internal integration stays in its folder.** An internal integration is `server/services/<name>/`, its pages in `front/src/routes/integration/all/<name>/` and its tests in `server/test/services/<name>/`: all open to the core team. A route (`/api/v1/service/<name>/...`, declared in its controller), a WebSocket message, a variable or a device param that only the pages of the integration read is not a contract in the sense of `docs/specs/`. A PR that adds or changes one therefore:
 
 - does not touch `docs/specs/`, not even when a spec there describes that route or that message (the Zigbee2mqtt specs do): the spec is left as it is and one line of the PR description says what moved, the maintainer brings it back in line;
 - writes down what needs to be, if anything, in the folder of the integration (`server/services/<name>/README.md`), next to the code;
 - declares a new WebSocket message type, like any constant of the integration, in the folder of the integration (`server/services/<name>/lib/constants.js` or its equivalent, which the front can import), not in `server/utils/constants.js`, which is maintainers-only.
 
-That is what lets a core member merge it without a maintainer (a new integration or a new dependency still waits for one, see `.github/MAINTAINERS.md`). What leaves the integration is still a contract and follows the rule above: the data model, a device feature category or type, a route or a message of the core, anything another integration or another repository relies on.
+That is what lets a core member merge it without a maintainer (a new integration or a new dependency still waits for one, see `.github/MAINTAINERS.md`). What leaves the integration is still a contract and follows the rule above: the data model, a device feature category or type, a route or a message of the core, and whatever something else than its own pages relies on — a dashboard box or another page of the front, another integration, another repository, a client outside Gladys (the URL of `/api/v1/service/mcp/proxy` is given to the user for their MCP clients). The consumer decides, not the prefix of the route.
 
 **The spec is the reference for the design and the contracts; the code is the reference for the details.** Some existing specs still go down to a label, a size or the order of the rows of a screen. When a fix or a small adjustment moves one of those details, the spec is not edited and there is nothing to report: the maintainer brings the details back in line the next time the spec is reworked. The other way round, do not "fix" the code back to such a detail of the spec unless that is the bug you were asked to fix. If what you find is that the design or a contract written in the spec is itself wrong, it is not a small change any more: change neither, and say it in the PR description — it is a decision for the maintainer. When you hesitate between editing a spec and not editing it, do not edit it.
 

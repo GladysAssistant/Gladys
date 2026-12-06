@@ -6,7 +6,10 @@
 > installation job, the image downloads, the update at start-up, the USB dongle (K), the setup wizard
 > of a first installation (M) and the dashboard of a configured one (N). **Rule: a PR that changes
 > the design or a contract described here modifies this file in the same diff; a bug fix or a small
-> adjustment that changes neither leaves it alone** (see "Feature specs" in `AGENTS.md`).
+> adjustment that changes neither leaves it alone** (see "Feature specs" in `AGENTS.md`). One
+> exception: a route or a WebSocket message of the integration that only its own pages read. A PR
+> that adds or changes one leaves this file alone and says what moved in its description (see "What
+> belongs to an internal integration stays in its folder" in `AGENTS.md`).
 >
 > Status: **implemented** (PR #3351; USB dongle, K: PR #3395; setup wizard, M, stop / start /
 > restart, E.4, and dashboard, N: PR #3402).

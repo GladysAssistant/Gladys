@@ -6,7 +6,10 @@
 > messages and the routes that go with them (B, C), the pairing window of the setup wizard and the
 > dashboard (D) and the devices Zigbee2mqtt does not support (E). **Rule: a PR that changes the
 > design or a contract described here modifies this file in the same diff; a bug fix or a small
-> adjustment that changes neither leaves it alone** (see "Feature specs" in `AGENTS.md`).
+> adjustment that changes neither leaves it alone** (see "Feature specs" in `AGENTS.md`). One
+> exception: a route or a WebSocket message of the integration that only its own pages read. A PR
+> that adds or changes one leaves this file alone and says what moved in its description (see "What
+> belongs to an internal integration stays in its folder" in `AGENTS.md`).
 >
 > Status: B to D **implemented** (#3427); E **implemented** (#3451). The setup wizard and the
 > dashboard themselves are specified in [zigbee2mqtt-installation.md](./zigbee2mqtt-installation.md)
