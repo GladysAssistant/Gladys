@@ -180,7 +180,9 @@ async function listenToStateChange(nodeId, devicePath, device) {
       logger.debug(`Matter: WindowCovering attribute changed to ${value}`);
       this.gladys.event.emit(EVENTS.DEVICE.NEW_STATE, {
         device_feature_external_id: `matter:${nodeId}:${devicePath}:${WindowCovering.Complete.id}:position`,
-        state: value / 100,
+        // Matter lift percent100ths (0 = fully open, 10000 = fully closed) is the
+        // mirror of the gladys position (0 = closed, 100 = open)
+        state: (10000 - value) / 100,
       });
     });
   }

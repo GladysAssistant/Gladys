@@ -199,7 +199,8 @@ describe('Matter.setValue', () => {
     });
 
     await matterHandler.setValue(gladysDevice, gladysFeature, value);
-    assert.calledWith(clusterClient.goToLiftPercentage, { liftPercent100thsValue: 8000 });
+    // gladys position 80 = 80% open = 20% closed in Matter percent100ths
+    assert.calledWith(clusterClient.goToLiftPercentage, { liftPercent100thsValue: 2000 });
   });
   it('should control of a shutter (state)', async () => {
     const gladysDevice = {

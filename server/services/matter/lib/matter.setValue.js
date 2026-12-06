@@ -127,8 +127,10 @@ async function setValue(gladysDevice, gladysFeature, value) {
     const windowCovering = targetDevice.getClusterClientById(WindowCovering.Complete.id);
     // Handle device feature shutter position
     if (gladysFeature.type === DEVICE_FEATURE_TYPES.SHUTTER.POSITION) {
+      // gladys position (0 = closed, 100 = open) is the mirror of the Matter
+      // lift percent100ths (0 = fully open, 10000 = fully closed)
       await windowCovering.goToLiftPercentage({
-        liftPercent100thsValue: value * 100,
+        liftPercent100thsValue: (100 - value) * 100,
       });
     }
     // Handle device feature shutter state

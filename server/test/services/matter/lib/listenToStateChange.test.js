@@ -520,9 +520,10 @@ describe('Matter.listenToStateChange', () => {
       getClusterClientById: (id) => (id === clusterClient.id ? clusterClient : null),
     };
     await matterHandler.listenToStateChange(1234n, '1', device);
+    // 8400 in Matter percent100ths = 84% closed = 16% open in gladys
     assert.calledWith(gladys.event.emit, EVENTS.DEVICE.NEW_STATE, {
       device_feature_external_id: 'matter:1234:1:258:position',
-      state: 84,
+      state: 16,
     });
   });
   it('should listen to state change (LevelControl)', async () => {

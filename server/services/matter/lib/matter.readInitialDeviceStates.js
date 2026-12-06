@@ -126,7 +126,9 @@ async function readInitialDeviceStates(nodeId, devicePath, device) {
   if (windowCover) {
     const value = await safeReadAttribute(() => windowCover.getCurrentPositionLiftPercent100thsAttribute());
     if (value !== undefined) {
-      emitState(`matter:${nodeId}:${devicePath}:${WindowCovering.Complete.id}:position`, value / 100);
+      // Matter lift percent100ths (0 = fully open, 10000 = fully closed) is the
+      // mirror of the gladys position (0 = closed, 100 = open)
+      emitState(`matter:${nodeId}:${devicePath}:${WindowCovering.Complete.id}:position`, (10000 - value) / 100);
     }
   }
 

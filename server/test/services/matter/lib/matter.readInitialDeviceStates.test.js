@@ -91,7 +91,7 @@ describe('Matter.readInitialDeviceStates', () => {
         getMeasuredValueAttribute: fake.resolves(2100),
       },
       [WindowCovering.Complete.id]: {
-        getCurrentPositionLiftPercent100thsAttribute: fake.resolves(5000),
+        getCurrentPositionLiftPercent100thsAttribute: fake.resolves(2000),
       },
       [LevelControl.Complete.id]: {
         getCurrentLevelAttribute: fake.resolves(128),
@@ -194,7 +194,8 @@ describe('Matter.readInitialDeviceStates', () => {
     });
     assert.calledWith(gladys.event.emit, EVENTS.DEVICE.NEW_STATE, {
       device_feature_external_id: `matter:${nodeId}:${devicePath}:${WindowCovering.Complete.id}:position`,
-      state: 50,
+      // 2000 in Matter percent100ths = 20% closed = 80% open in gladys
+      state: 80,
     });
     assert.calledWith(gladys.event.emit, EVENTS.DEVICE.NEW_STATE, {
       device_feature_external_id: `matter:${nodeId}:${devicePath}:${LevelControl.Complete.id}`,
