@@ -1,12 +1,12 @@
 # Matter: readable names, node sheet and unavailable devices
 
-> **Living specification — source of truth.** This document specifies the readable default names
-> Gladys gives to Matter devices (A), the status of the Matter nodes and the unavailable devices
-> (B), the node API (C) and the settings tab of the integration (D). **Rule: a PR that changes the
-> design or a contract described here modifies this file in the same diff; a bug fix or a small
-> adjustment that changes neither leaves it alone** (see "Feature specs" in `AGENTS.md`).
->
-> Status: **implemented** (#3449).
+> **Design document of the Matter integration — source of truth.** It specifies the readable
+> default names Gladys gives to Matter devices (A), the status of the Matter nodes and the
+> unavailable devices (B), the node API (C) and the settings tab of the integration (D). **Rule: a
+> PR that changes the design or a contract described here modifies this file in the same diff; a
+> bug fix or a small adjustment that changes neither leaves it alone.** It lives in the folder of
+> the integration, open to the core team like its code (see "What belongs to an internal
+> integration stays in its folder" in `AGENTS.md`).
 
 ## Context
 
@@ -28,8 +28,8 @@ unavailable state on the dashboard (B.5).
 ### A.1 Naming hints
 
 The server has no i18n: it gives hints, and the front builds the name in the language of the user,
-like the Zigbee2mqtt pairing (`zigbee2mqtt-pairing.md`, D.4). Every paired device of
-`GET /api/v1/service/matter/paired-device` carries:
+like the Zigbee2mqtt pairing (`server/services/zigbee2mqtt/docs/pairing.md`, D.4). Every paired
+device of `GET /api/v1/service/matter/paired-device` carries:
 
 ```json
 "matter_naming": { "product": "Living room plug", "role": "outlet", "index": 2, "count": 2, "alone": false }
@@ -44,8 +44,9 @@ like the Zigbee2mqtt pairing (`zigbee2mqtt-pairing.md`, D.4). Every paired devic
   aggregator, power source) carry none; the electrical sensor only names an endpoint which declares
   nothing more specific.
 - **`alone`**: the product has a single Gladys device.
-- **`index` / `count`**: the rank of the device among the devices of its product sharing its role,
-  and how many share it.
+- **`index` / `count`**: the rank of the device among the devices of its product sharing its role
+  (without a role: the category of its first feature, which the front shows in its place), and how
+  many share it.
 
 The `name` of the paired device stays `Vendor (Product) number`: the fallback of a client that does
 not read the hints.
@@ -66,10 +67,11 @@ saves these names, never the hints.
 
 ### A.3 Updates keep the names
 
-Updating a device already in Gladys, or replacing it with a re-paired one (`energy-hierarchy.md`,
-F, Matter), keeps the name of the device and the names of its features already in Gladys. A
-feature matches by `external_id`, or by the replaced `external_id` on a replacement; only a feature
-new to Gladys gets a suggested name. Devices created before this change are never renamed.
+Updating a device already in Gladys, or replacing it with a re-paired one
+(`docs/specs/energy-hierarchy.md`, F, Matter), keeps the name of the device and the names of its
+features already in Gladys. A feature matches by `external_id`, or by the replaced `external_id`
+on a replacement; only a feature new to Gladys gets a suggested name. Devices created before this
+change are never renamed.
 
 ## B. Node status and unavailable devices
 
@@ -85,10 +87,12 @@ former one is no longer followed. Stopping the controller, a reset or a decommis
 | 0 Connected | `connected` | yes |
 | 2 Reconnecting | `reconnecting` | right after `connected`: yes for 30 s (`MATTER_NODE_UNAVAILABLE_GRACE_MS`), then no; otherwise no |
 | 1 Disconnected | `disconnected` | no |
-| 3 WaitingForDeviceDiscovery | `waiting-for-discovery` | no |
+| 3 WaitingForDeviceDiscovery | `waiting-for-discovery` | right after `reconnecting` during the grace delay: yes until the delay ends; otherwise no |
 
 The grace delay keeps a renewed subscription, or a short glitch, from making the devices blink
-unavailable. It is only for a node that was connected: matter.js creates every node reconnecting,
+unavailable. It keeps running, without starting again, when matter.js stops reconnecting to wait for
+the address of the node (its mDNS record expired during a reboot or a Wi-Fi roaming). It is only for
+a node that was connected: matter.js creates every node reconnecting,
 so a node unplugged for days is unavailable as soon as the controller starts, and a node coming back
 from an outage stays unavailable until it answers.
 
@@ -120,8 +124,8 @@ A Gladys device (`matter:<nodeId>:<devicePath>`) is unavailable:
 
 A command to a device its bridge reports unreachable is refused at once with an "unreachable"
 error, which the command-failure toast of the dashboard shows
-(`dashboard-flexible-layout-and-widgets.md`). A command to an offline node still tries to reconnect
-it for a bounded time.
+(`docs/specs/dashboard-flexible-layout-and-widgets.md`). A command to an offline node still tries to
+reconnect it for a bounded time.
 
 ### B.4 WebSocket
 
@@ -198,13 +202,14 @@ the user through Gladys Plus too.
 
 `status`, `available`, `since`, `last_contact`, plus:
 
-- `live`: whether the node was asked. Live values are only read while the node is connected, each
-  read bounded to 5 s; otherwise the sheet holds what matter.js keeps in cache.
+- `live`: whether the node was asked. Live values are only read while the node is connected, all at
+  once, each read bounded to 5 s; otherwise the sheet holds what matter.js keeps in cache. A client
+  refreshing what it shows reads `GET /node`, which asks nothing to the nodes.
 - `information`: vendor and product (names and ids), label, serial number, unique id, hardware and
   firmware versions.
 - `network`: `type`, `power_source` (`battery`, `mains`, `null`), `rssi` (Wi-Fi: the RSSI of the
-  node; Thread: its best link, the parent first) and `signal_quality` (`excellent` ≥ −60 dBm, `good`
-  ≥ −70, `fair` ≥ −80, `weak` below), `thread_role`, `thread_channel`, and the `ip_addresses` of the
+  node; Thread: its best link, the parent first) and `signal_quality` (`excellent`, `good`, `fair`,
+  `weak`), `thread_role`, `thread_channel`, and the `ip_addresses` of the
   operational interfaces.
 - `controllers`: the fabrics of the node, read without fabric filtering, as `{ fabric_index, label,
   vendor_id, vendor_name, is_gladys }`; `vendor_name` names the main ecosystems by their vendor id.
@@ -216,16 +221,12 @@ the user through Gladys Plus too.
 
 ## D. Front
 
-- **Devices tab.** A device made unavailable by its node or its bridge says so, live, on its card
-  and on its paired card, with the reason. The status of the nodes comes from `GET /node`, then
-  follows `matter.node-status-changed`; a message received while the list loads wins over its
-  answer. On a phone: `mobile-pages/integration-devices.md`, E.
-- **Settings tab.** One row per node: name, product, firmware, network, number of Gladys devices and
-  status (connected; reconnecting during the grace delay; offline). A row opens the sheet of the
-  node, live: its status and last contact (the most recent the page knows; the sheet reads its
-  details again every minute while it stays open on an available node), the appliance, the network
-  and its signal, the controllers with access, the devices, and the actions: identify, share with
-  another app (admin: QR code, manual code and countdown) and remove (admin: the decommission, the
+- **Devices tab.** A device made unavailable by its node or its bridge says so, live, with the
+  reason. The status of the nodes comes from `GET /node`, then follows `matter.node-status-changed`;
+  a message received while the list loads wins over its answer. On a phone:
+  `docs/specs/mobile-pages/integration-devices.md`, E.
+- **Settings tab.** One row per node, with its status. A row opens the sheet of the node, live, with
+  the actions: identify, share with another app (admin) and remove (admin: the decommission, the
   Gladys devices of the node deleted too if the user asks).
 - **Expert mode.** The endpoint and cluster tree and its JSON export, behind a switch the browser
   remembers.

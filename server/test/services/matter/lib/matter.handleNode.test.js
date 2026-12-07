@@ -4,7 +4,7 @@ const { expect, assert: chaiAssert } = require('chai');
 const { fake, assert } = sinon;
 
 // eslint-disable-next-line import/no-unresolved
-const { BridgedDeviceBasicInformation, OnOff } = require('@matter/main/clusters');
+const { BridgedDeviceBasicInformation, OnOff, TemperatureMeasurement } = require('@matter/main/clusters');
 
 const MatterHandler = require('../../../../services/matter/lib');
 
@@ -72,6 +72,31 @@ describe('Matter.handleNode', () => {
     expect(matterHandler.devices.map((device) => device.matter_naming)).to.deep.equal([
       { product: 'T/H sensor', role: 'temperature', index: 1, count: 1, alone: false },
       { product: 'T/H sensor', role: 'humidity', index: 1, count: 1, alone: false },
+    ]);
+  });
+
+  it('should rank the devices without a role by the category of their first feature', async () => {
+    const temperatureClusterClient = () => ({
+      id: TemperatureMeasurement.Complete.id,
+      name: 'TemperatureMeasurement',
+      endpointId: 2,
+      attributes: { measuredValue: {} },
+      commands: {},
+      addMeasuredValueAttributeListener: fake(),
+    });
+    // device types Gladys gives no role to
+    await handle(
+      [
+        endpoint(1, [0xfff0]),
+        endpoint(2, [0xfff0], [temperatureClusterClient()]),
+        endpoint(3, [0xfff0], [temperatureClusterClient()]),
+      ],
+      { productName: 'Station' },
+    );
+    expect(matterHandler.devices.map((device) => device.matter_naming)).to.deep.equal([
+      { product: 'Station', role: null, index: 1, count: 1, alone: false },
+      { product: 'Station', role: null, index: 1, count: 2, alone: false },
+      { product: 'Station', role: null, index: 2, count: 2, alone: false },
     ]);
   });
 

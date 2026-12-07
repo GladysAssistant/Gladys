@@ -131,9 +131,22 @@ const handleDevice = async (context, device, deviceBasicInformation, devicePath)
 };
 
 /**
+ * @description What names a device among the devices of its product: its role, or without one the
+ * category of its first feature, which the front shows in place of the role.
+ * @param {object} device - The Gladys device, with matter_naming { role }.
+ * @returns {string} The key.
+ * @example
+ * getNamingKey(device); // 'outlet'
+ */
+function getNamingKey(device) {
+  return device.matter_naming.role || `category:${device.features[0].category}`;
+}
+
+/**
  * @description Completes the naming hints of the devices of a node: how many devices share their
- * product, and their rank among the ones sharing the same role. The front builds the readable name
- * from them, in the language of the user ("Plug – Outlet 2").
+ * product, and their rank among the ones sharing the same role (or, without a role, the same
+ * category of first feature). The front builds the readable name from them, in the language of the
+ * user ("Plug – Outlet 2").
  * @param {Array} devices - The Gladys devices of one node, with matter_naming { product, role, group }.
  * @example
  * completeNamingHints(devices);
@@ -147,7 +160,7 @@ function completeNamingHints(devices) {
   });
   groups.forEach((groupDevices) => {
     groupDevices.forEach((device) => {
-      const sameRole = groupDevices.filter((other) => other.matter_naming.role === device.matter_naming.role);
+      const sameRole = groupDevices.filter((other) => getNamingKey(other) === getNamingKey(device));
       const { product, role } = device.matter_naming;
       device.matter_naming = {
         product,

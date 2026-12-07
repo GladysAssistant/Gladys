@@ -5,7 +5,8 @@ const { fake, assert } = sinon;
 
 const MatterHandler = require('../../../../services/matter/lib');
 const { getConnectionState } = require('../../../../services/matter/lib/matter.nodeStatus');
-const { EVENTS, WEBSOCKET_MESSAGE_TYPES } = require('../../../../utils/constants');
+const { EVENTS } = require('../../../../utils/constants');
+const { MATTER_WEBSOCKET_MESSAGE_TYPES } = require('../../../../services/matter/utils/constants');
 
 describe('Matter.nodeStatus', () => {
   let matterHandler;
@@ -43,7 +44,7 @@ describe('Matter.nodeStatus', () => {
   it('should record a connected node and tell the fronts', () => {
     matterHandler.setNodeStatus(1234n, 0);
     assert.calledOnceWithExactly(gladys.event.emit, EVENTS.WEBSOCKET.SEND_ALL, {
-      type: WEBSOCKET_MESSAGE_TYPES.MATTER.NODE_STATUS_CHANGED,
+      type: MATTER_WEBSOCKET_MESSAGE_TYPES.NODE_STATUS_CHANGED,
       payload: {
         node_id: '1234',
         status: 'connected',
@@ -100,6 +101,34 @@ describe('Matter.nodeStatus', () => {
     clock.runToLast();
     expect(timer).to.not.equal(undefined);
     assert.calledTwice(gladys.event.emit);
+  });
+
+  it('should keep the grace delay running when matter.js waits for the address of the node', async () => {
+    matterHandler.setNodeStatus(1234n, 0);
+    matterHandler.setNodeStatus(1234n, 2);
+    await clock.tickAsync(2000);
+    // the mDNS record expired during a reboot: Reconnecting -> WaitingForDeviceDiscovery
+    matterHandler.setNodeStatus(1234n, 3);
+    expect(lastPayload()).to.deep.include({ status: 'waiting-for-discovery', available: true });
+    // the delay is not started again: it ends 30 s after the node was lost
+    await clock.tickAsync(27999);
+    expect(lastPayload()).to.deep.include({ status: 'waiting-for-discovery', available: true });
+    await clock.tickAsync(1);
+    expect(lastPayload()).to.deep.include({ status: 'waiting-for-discovery', available: false });
+    expect(matterHandler.nodeStatusTimers.size).to.equal(0);
+  });
+
+  it('should give no grace delay to a node waiting for its address once the delay ended', async () => {
+    matterHandler.setNodeStatus(1234n, 0);
+    matterHandler.setNodeStatus(1234n, 2);
+    await clock.tickAsync(30000);
+    matterHandler.setNodeStatus(1234n, 3);
+    expect(lastPayload()).to.deep.include({ status: 'waiting-for-discovery', available: false });
+    // nor to a node which disconnects during the delay
+    matterHandler.setNodeStatus(1235n, 0);
+    matterHandler.setNodeStatus(1235n, 2);
+    matterHandler.setNodeStatus(1235n, 1);
+    expect(lastPayload()).to.deep.include({ node_id: '1235', status: 'disconnected', available: false });
   });
 
   it('should give no grace delay to a node which was not connected', async () => {

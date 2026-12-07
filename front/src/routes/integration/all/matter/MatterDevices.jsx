@@ -17,7 +17,7 @@ import MatterPage from './MatterPage';
 import DeviceFeatures from '../../../../components/device/view/DeviceFeatures';
 import { getDeviceParam, stripDeviceStatesForSave } from '../../../../utils/device';
 import withIntlAsProp from '../../../../utils/withIntlAsProp';
-import { WEBSOCKET_MESSAGE_TYPES } from '../../../../../../server/utils/constants';
+import { MATTER_WEBSOCKET_MESSAGE_TYPES } from '../../../../../../server/services/matter/utils/constants';
 import { UnavailableTag } from './MatterAvailability';
 import {
   applyNodeStatus,
@@ -200,14 +200,14 @@ class MatterDevices extends Component {
 
   componentDidMount() {
     this.props.session.dispatcher.addListener(
-      WEBSOCKET_MESSAGE_TYPES.MATTER.NODE_STATUS_CHANGED,
+      MATTER_WEBSOCKET_MESSAGE_TYPES.NODE_STATUS_CHANGED,
       this.handleNodeStatusChanged
     );
   }
 
   componentWillUnmount() {
     this.props.session.dispatcher.removeListener(
-      WEBSOCKET_MESSAGE_TYPES.MATTER.NODE_STATUS_CHANGED,
+      MATTER_WEBSOCKET_MESSAGE_TYPES.NODE_STATUS_CHANGED,
       this.handleNodeStatusChanged
     );
   }
@@ -364,7 +364,8 @@ class MatterDevices extends Component {
       // the core writes (energy watermarks) may have moved since the page was loaded
       const allGladysDevices = await this.getAllGladysMatterDevices();
       const existingGladysDevice = findGladysDeviceByExternalId(allGladysDevices, externalId);
-      // a new device is named in the language of the user (docs/specs/matter.md)
+      // a new device is named in the language of the user
+      // (server/services/matter/docs/names-and-nodes.md)
       const deviceToSave = existingGladysDevice
         ? mergePairedDeviceIntoGladysDevice(existingGladysDevice, device, this.getDictionary())
         : nameNewDevice(device, this.getDictionary());

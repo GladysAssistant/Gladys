@@ -8,8 +8,8 @@ import { formatManualPairingCode } from './matterUtils';
 import style from './style.css';
 
 /**
- * @description Shares a node with another ecosystem (docs/specs/matter.md): Gladys opens a
- * commissioning window on the node, and this sheet shows the QR code and the manual code the
+ * @description Shares a node with another ecosystem (server/services/matter/docs/names-and-nodes.md): Gladys
+ * opens a commissioning window on the node, and this sheet shows the QR code and the manual code the
  * other app asks for, until the window closes. The countdown starts when the answer is received,
  * from the duration of the window: the clock of the browser may differ from the one of Gladys.
  */

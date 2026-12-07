@@ -187,8 +187,8 @@ On a phone (below 768 px, or a phone in landscape) the same hierarchy and the sa
   included**, so a second meter or a device the user left unattached is not sent back to the
   main meter — and only a new device falls back on the main meter. When a paired device updates
   or replaces an existing one (a re-paired device has a new node id), the existing device keeps
-  its `id`, `selector`, `name`, `room_id`, its feature ids, names and parents, and the params
-  Matter does not provide, so that the `ENERGY_INDEX_LAST_PROCESSED_<featureId>` watermark of the
+  its `id`, `selector`, `name`, `room_id`, its feature ids and parents, and the params Matter
+  does not provide, so that the `ENERGY_INDEX_LAST_PROCESSED_<featureId>` watermark of the
   consumption job survives; that watermark never makes the device look "to update".
 - The `<index>_consumption` / `<index>_cost` naming is owned by `addEnergyFeatures.js`
   (`DERIVED_CONSUMPTION_SUFFIX`, `DERIVED_COST_SUFFIX`, with `CONSUMPTION_COST_TYPES`): the repair

@@ -21,7 +21,10 @@ describe('Matter.shareNode', () => {
         qrPairingCode: 'MT:Y.K90AFN00KA0648G00',
       }),
     };
-    matterHandler.nodesMap.set(1234n, node);
+    matterHandler.commissioningController = {
+      getCommissionedNodesDetails: fake.returns([{ nodeId: 1234n }]),
+      getNode: fake.resolves(node),
+    };
   });
 
   afterEach(() => {
@@ -42,6 +45,12 @@ describe('Matter.shareNode', () => {
 
   it('should refuse an unknown node', async () => {
     await chaiAssert.isRejected(matterHandler.shareNode(5n), NotFoundError);
+  });
+
+  it('should share a node not handled yet', async () => {
+    expect(matterHandler.nodesMap.size).to.equal(0);
+    await matterHandler.shareNode(1234n);
+    assert.calledOnceWithExactly(node.openEnhancedCommissioningWindow, 900);
   });
 
   it('should tell when the node is unreachable', async () => {

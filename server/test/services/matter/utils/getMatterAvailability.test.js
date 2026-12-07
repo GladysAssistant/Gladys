@@ -1,27 +1,31 @@
 const { expect } = require('chai');
 
 const {
-  isNodeAvailable,
+  getGraceDeadline,
   isDevicePathUnder,
   getMatterAvailability,
   parseMatterExternalId,
 } = require('../../../../services/matter/utils/getMatterAvailability');
 
 describe('Matter.getMatterAvailability', () => {
-  it('should say a connected node is available', () => {
-    expect(isNodeAvailable('connected')).to.equal(true);
-    expect(isNodeAvailable('connected', 'disconnected')).to.equal(true);
-  });
-  it('should keep available a node which starts reconnecting after it was connected only', () => {
-    expect(isNodeAvailable('reconnecting', 'connected')).to.equal(true);
+  it('should give a grace delay to a connected node which starts reconnecting only', () => {
+    const now = new Date('2026-11-24T10:00:00.000Z');
+    const connected = { status: 'connected', available: true, graceDeadline: null };
+    expect(getGraceDeadline('reconnecting', connected, now)).to.deep.equal(new Date('2026-11-24T10:00:30.000Z'));
     // matter.js creates every node reconnecting
-    expect(isNodeAvailable('reconnecting')).to.equal(false);
-    expect(isNodeAvailable('reconnecting', 'disconnected')).to.equal(false);
-    expect(isNodeAvailable('reconnecting', 'waiting-for-discovery')).to.equal(false);
+    expect(getGraceDeadline('reconnecting', undefined, now)).to.equal(null);
+    expect(getGraceDeadline('reconnecting', { status: 'disconnected', available: false }, now)).to.equal(null);
+    expect(getGraceDeadline('disconnected', connected, now)).to.equal(null);
+    expect(getGraceDeadline('waiting-for-discovery', connected, now)).to.equal(null);
+    expect(getGraceDeadline('connected', connected, now)).to.equal(null);
   });
-  it('should say an offline node is unavailable', () => {
-    expect(isNodeAvailable('disconnected', 'connected')).to.equal(false);
-    expect(isNodeAvailable('waiting-for-discovery', 'connected')).to.equal(false);
+  it('should keep the grace delay running while matter.js waits for the address of the node', () => {
+    const now = new Date('2026-11-24T10:00:10.000Z');
+    const graceDeadline = new Date('2026-11-24T10:00:30.000Z');
+    const reconnecting = { status: 'reconnecting', available: true, graceDeadline };
+    expect(getGraceDeadline('waiting-for-discovery', reconnecting, now)).to.equal(graceDeadline);
+    expect(getGraceDeadline('waiting-for-discovery', { ...reconnecting, available: false }, now)).to.equal(null);
+    expect(getGraceDeadline('disconnected', reconnecting, now)).to.equal(null);
   });
   it('should tell the devices of a bridged device', () => {
     expect(isDevicePathUnder('1:child_endpoint:3', '1:child_endpoint:3')).to.equal(true);

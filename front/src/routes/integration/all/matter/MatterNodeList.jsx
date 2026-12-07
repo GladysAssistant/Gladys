@@ -13,8 +13,8 @@ export const NodeStatusPill = ({ node }) => {
 };
 
 /**
- * @description The nodes, as the user knows them (docs/specs/matter.md): a row per node with its
- * name, its product, its firmware and its status; the row opens the sheet of the node.
+ * @description The nodes, as the user knows them (server/services/matter/docs/names-and-nodes.md): a row per node
+ * with its name, its product, its firmware and its status; the row opens the sheet of the node.
  */
 const MatterNodeList = ({ nodes, getNodeName, onOpenNode }) => (
   <MobileGroup data-cy="matter-node-list">

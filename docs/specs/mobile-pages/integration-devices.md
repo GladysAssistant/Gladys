@@ -153,9 +153,7 @@ Only what differs from B, C and D.
 - **Devices.** The paired devices not added to Gladys come first, as on the card; the sheet of
   each says why it is there and holds the matching action: add, update, or replace the existing
   device. An update is titled with the name of the Gladys device it updates
-  (`energy-hierarchy.md`, F, Matter); a new device gets the name Gladys suggests (`matter.md`,
-  A). A device whose node is offline, or whose bridge cannot reach it, shows it is unavailable,
-  live, and its sheet says why (`matter.md`, B).
+  (`energy-hierarchy.md`, F, Matter). A disconnected node shows on its devices.
 - **Add a device.** The pairing form of the desktop page: the pairing code and its button. A
   pairing can take minutes: the page says it is waiting.
 

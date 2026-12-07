@@ -10,7 +10,6 @@ const {
 } = require('@matter/main/clusters');
 
 const logger = require('../../../utils/logger');
-const { NotFoundError, ServiceNotConfiguredError } = require('../../../utils/coreErrors');
 const { MATTER_NODE_READ_TIMEOUT_MS } = require('../utils/constants');
 const { getGladysDevicesOfNode } = require('../utils/getGladysDevicesOfNode');
 const { getMatterAvailability, parseMatterExternalId } = require('../utils/getMatterAvailability');
@@ -73,8 +72,17 @@ async function readAttribute(clusterClient, attributeName, { remote = true, fabr
  */
 async function readNetwork(node, rootEndpoint, remote) {
   const getClusterClient = (cluster) => rootEndpoint && rootEndpoint.getClusterClientById(cluster.Complete.id);
-  const networkInterfaces =
-    (await readAttribute(getClusterClient(GeneralDiagnostics), 'networkInterfaces', { remote })) || [];
+  const threadClusterClient = getClusterClient(ThreadNetworkDiagnostics);
+  // all at once, so that a slow node holds the sheet for one read at most: a node only has the
+  // diagnostics of its own network, the others give undefined without asking it
+  const [interfaces, wifiRssi, routingRole, channel, neighborTable] = await Promise.all([
+    readAttribute(getClusterClient(GeneralDiagnostics), 'networkInterfaces', { remote }),
+    readAttribute(getClusterClient(WiFiNetworkDiagnostics), 'rssi', { remote }),
+    readAttribute(threadClusterClient, 'routingRole', { remote }),
+    readAttribute(threadClusterClient, 'channel', { remote }),
+    readAttribute(threadClusterClient, 'neighborTable', { remote }),
+  ]);
+  const networkInterfaces = interfaces || [];
   const type = getNetworkType(node, networkInterfaces);
   const network = {
     type,
@@ -97,14 +105,10 @@ async function readNetwork(node, rootEndpoint, remote) {
       .filter(Boolean),
   };
   if (type === NETWORK_TYPES.WIFI) {
-    const rssi = await readAttribute(getClusterClient(WiFiNetworkDiagnostics), 'rssi', { remote });
-    network.rssi = typeof rssi === 'number' ? rssi : null;
+    network.rssi = typeof wifiRssi === 'number' ? wifiRssi : null;
   }
   if (type === NETWORK_TYPES.THREAD) {
-    const threadClusterClient = getClusterClient(ThreadNetworkDiagnostics);
-    const routingRole = await readAttribute(threadClusterClient, 'routingRole', { remote });
-    const channel = await readAttribute(threadClusterClient, 'channel', { remote });
-    const link = getBestThreadLink(await readAttribute(threadClusterClient, 'neighborTable', { remote }));
+    const link = getBestThreadLink(neighborTable);
     network.thread_role = THREAD_ROLES[routingRole] || null;
     network.thread_channel = typeof channel === 'number' ? channel : null;
     network.rssi = link ? link.rssi : null;
@@ -127,11 +131,13 @@ async function readControllers(rootEndpoint, remote) {
   if (!remote || !clusterClient) {
     return null;
   }
-  const fabrics = await readAttribute(clusterClient, 'fabrics', { remote: true, fabricFiltered: false });
+  const [fabrics, currentFabricIndex] = await Promise.all([
+    readAttribute(clusterClient, 'fabrics', { remote: true, fabricFiltered: false }),
+    readAttribute(clusterClient, 'currentFabricIndex', { remote: true }),
+  ]);
   if (!Array.isArray(fabrics)) {
     return null;
   }
-  const currentFabricIndex = await readAttribute(clusterClient, 'currentFabricIndex', { remote: true });
   return fabrics.map((fabric) => ({
     fabric_index: Number(fabric.fabricIndex),
     label: typeof fabric.label === 'string' && fabric.label.trim() !== '' ? fabric.label.trim() : null,
@@ -151,16 +157,7 @@ async function readControllers(rootEndpoint, remote) {
  * const details = await matterHandler.getNodeDetails(1234n);
  */
 async function getNodeDetails(nodeId) {
-  if (!this.commissioningController) {
-    throw new ServiceNotConfiguredError('Matter is not started');
-  }
-  const nodeDetail = this.commissioningController
-    .getCommissionedNodesDetails()
-    .find((detail) => detail.nodeId.toString() === nodeId.toString());
-  if (!nodeDetail) {
-    throw new NotFoundError(`Matter node ${nodeId} not found`);
-  }
-  const node = await this.commissioningController.getNode(nodeDetail.nodeId);
+  const { nodeDetail, node } = await this.getCommissionedNode(nodeId);
   const key = nodeId.toString();
   const basicInformation = getBasicInformation(node, nodeDetail);
   const nodeStatus = this.getNodeStatus(nodeDetail.nodeId, node);

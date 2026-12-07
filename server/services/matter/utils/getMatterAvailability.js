@@ -1,21 +1,31 @@
-const { MATTER_NODE_STATUS, MATTER_UNAVAILABLE_REASONS } = require('./constants');
+const { MATTER_NODE_STATUS, MATTER_NODE_UNAVAILABLE_GRACE_MS, MATTER_UNAVAILABLE_REASONS } = require('./constants');
 
 /**
- * @description Tells if a node is available when its status changes: connected, or reconnecting
- * right after it was connected (a renewed subscription or a short glitch must not make its devices
- * blink "unavailable"; the grace delay ends that). A node which starts reconnecting (matter.js
- * creates every node in that state) or comes back from an outage is unavailable until it answers.
+ * @description The end of the grace delay of a node whose status changes, during which a node lost
+ * stays available, so that a renewed subscription or a short glitch does not make its devices blink
+ * "unavailable". It starts when a connected node starts reconnecting, and keeps running when
+ * matter.js then waits for the address of the node (Reconnecting → WaitingForDeviceDiscovery: the
+ * mDNS record expired during a reboot or a Wi-Fi roaming). A node which starts reconnecting
+ * (matter.js creates every node in that state) or comes back from an outage has none: it is
+ * unavailable until it answers.
  * @param {string} status - The new status of the node.
- * @param {string} [previousStatus] - Its status before, if any.
- * @returns {boolean} True when the node is available.
+ * @param {object} [previous] - Its status before, if any: { status, available, graceDeadline }.
+ * @param {Date} now - The time of the change.
+ * @returns {Date|null} The end of the grace delay, or null when the node has none.
  * @example
- * isNodeAvailable('reconnecting', 'connected'); // true
+ * getGraceDeadline('reconnecting', { status: 'connected', available: true }, new Date());
  */
-function isNodeAvailable(status, previousStatus) {
-  if (status === MATTER_NODE_STATUS.CONNECTED) {
-    return true;
+function getGraceDeadline(status, previous, now) {
+  if (!previous || !previous.available) {
+    return null;
   }
-  return status === MATTER_NODE_STATUS.RECONNECTING && previousStatus === MATTER_NODE_STATUS.CONNECTED;
+  if (status === MATTER_NODE_STATUS.RECONNECTING && previous.status === MATTER_NODE_STATUS.CONNECTED) {
+    return new Date(now.getTime() + MATTER_NODE_UNAVAILABLE_GRACE_MS);
+  }
+  if (status === MATTER_NODE_STATUS.WAITING_FOR_DISCOVERY && previous.graceDeadline) {
+    return previous.graceDeadline;
+  }
+  return null;
 }
 
 /**
@@ -64,7 +74,7 @@ function parseMatterExternalId(externalId) {
 }
 
 module.exports = {
-  isNodeAvailable,
+  getGraceDeadline,
   isDevicePathUnder,
   getMatterAvailability,
   parseMatterExternalId,

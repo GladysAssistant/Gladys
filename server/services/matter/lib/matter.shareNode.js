@@ -1,5 +1,4 @@
 const logger = require('../../../utils/logger');
-const { NotFoundError } = require('../../../utils/coreErrors');
 const { MATTER_SHARE_WINDOW_SECONDS } = require('../utils/constants');
 const { ensureNodeConnected } = require('../utils/ensureNodeConnected');
 
@@ -13,10 +12,7 @@ const { ensureNodeConnected } = require('../utils/ensureNodeConnected');
  * const { manual_pairing_code: code } = await matterHandler.shareNode(1234n);
  */
 async function shareNode(nodeId) {
-  const node = this.nodesMap.get(nodeId);
-  if (!node) {
-    throw new NotFoundError(`Matter node ${nodeId} not found`);
-  }
+  const { node } = await this.getCommissionedNode(nodeId);
   const isConnected = await ensureNodeConnected(node, { nodeId });
   if (!isConnected) {
     throw new Error(`Matter: Node ${nodeId} is unreachable, it can not be shared`);

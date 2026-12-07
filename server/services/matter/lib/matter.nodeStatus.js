@@ -1,14 +1,14 @@
 const logger = require('../../../utils/logger');
-const { EVENTS, WEBSOCKET_MESSAGE_TYPES } = require('../../../utils/constants');
+const { EVENTS } = require('../../../utils/constants');
 const {
   VARIABLES,
   MATTER_NODE_STATUS,
   MATTER_NODE_STATUS_BY_STATE,
-  MATTER_NODE_UNAVAILABLE_GRACE_MS,
   MATTER_LAST_CONTACTS_SAVE_INTERVAL_MS,
   MATTER_NODE_STATE_CONNECTED,
+  MATTER_WEBSOCKET_MESSAGE_TYPES,
 } = require('../utils/constants');
-const { isNodeAvailable } = require('../utils/getMatterAvailability');
+const { getGraceDeadline } = require('../utils/getMatterAvailability');
 
 /**
  * @description The connection state of a node as matter.js gives it (NodeStates).
@@ -67,7 +67,7 @@ function getNodeStatus(nodeId, node) {
 function notifyNodeStatus(nodeId) {
   const nodeStatus = this.getNodeStatus(nodeId);
   this.gladys.event.emit(EVENTS.WEBSOCKET.SEND_ALL, {
-    type: WEBSOCKET_MESSAGE_TYPES.MATTER.NODE_STATUS_CHANGED,
+    type: MATTER_WEBSOCKET_MESSAGE_TYPES.NODE_STATUS_CHANGED,
     payload: {
       node_id: nodeId.toString(),
       status: nodeStatus.status,
@@ -80,7 +80,8 @@ function notifyNodeStatus(nodeId) {
 
 /**
  * @description Records a new connection state of a node. A connected node which starts reconnecting
- * stays available for a grace delay, then becomes unavailable if it did not come back.
+ * stays available for a grace delay (getGraceDeadline), then becomes unavailable if it did not come
+ * back.
  * @param {bigint|string} nodeId - The node ID.
  * @param {number} state - The NodeStates value given by matter.js.
  * @example
@@ -101,24 +102,30 @@ function setNodeStatus(nodeId, state) {
     // the node is lost: its last contact must survive a restart of Gladys
     this.saveLastContacts();
   }
-  const nodeStatus = { status, since: now, available: isNodeAvailable(status, previous && previous.status) };
+  const graceDeadline = getGraceDeadline(status, previous, now);
+  const nodeStatus = {
+    status,
+    since: now,
+    available: status === MATTER_NODE_STATUS.CONNECTED || graceDeadline !== null,
+    graceDeadline,
+  };
   this.nodeStatuses.set(key, nodeStatus);
 
   clearTimeout(this.nodeStatusTimers.get(key));
   this.nodeStatusTimers.delete(key);
-  // the grace delay of a reconnection
-  if (status === MATTER_NODE_STATUS.RECONNECTING && nodeStatus.available) {
+  // the grace delay of a reconnection, which keeps running while matter.js waits for the address
+  if (graceDeadline) {
     this.nodeStatusTimers.set(
       key,
       setTimeout(() => {
         this.nodeStatusTimers.delete(key);
-        // still the same reconnection: the node did not come back in time
+        // still the same status: the node did not come back in time
         if (this.nodeStatuses.get(key) === nodeStatus) {
           nodeStatus.available = false;
           logger.info(`Matter: Node ${key} did not come back, its devices are unavailable`);
           this.notifyNodeStatus(key);
         }
-      }, MATTER_NODE_UNAVAILABLE_GRACE_MS),
+      }, graceDeadline.getTime() - now.getTime()),
     );
   }
   logger.info(`Matter: Node ${key} is ${status}${nodeStatus.available ? '' : ' (unavailable)'}`);

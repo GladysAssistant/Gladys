@@ -10,7 +10,7 @@ import MatterNodeSheet from './MatterNodeSheet';
 import MatterExpertTree from './MatterExpertTree';
 import { MobileSwitch } from '../../../../components/mobile';
 import withIntlAsProp from '../../../../utils/withIntlAsProp';
-import { WEBSOCKET_MESSAGE_TYPES } from '../../../../../../server/utils/constants';
+import { MATTER_WEBSOCKET_MESSAGE_TYPES } from '../../../../../../server/services/matter/utils/constants';
 import { applyNodeStatusToNodes, createStatusEventsTracker, getNodeDisplayName } from './matterUtils';
 
 // The expert mode (the endpoint and cluster tree) is a convenience of this browser only
@@ -134,14 +134,14 @@ class MatterSettingsPage extends Component {
   componentDidMount() {
     this.init();
     this.props.session.dispatcher.addListener(
-      WEBSOCKET_MESSAGE_TYPES.MATTER.NODE_STATUS_CHANGED,
+      MATTER_WEBSOCKET_MESSAGE_TYPES.NODE_STATUS_CHANGED,
       this.handleNodeStatusChanged
     );
   }
 
   componentWillUnmount() {
     this.props.session.dispatcher.removeListener(
-      WEBSOCKET_MESSAGE_TYPES.MATTER.NODE_STATUS_CHANGED,
+      MATTER_WEBSOCKET_MESSAGE_TYPES.NODE_STATUS_CHANGED,
       this.handleNodeStatusChanged
     );
   }

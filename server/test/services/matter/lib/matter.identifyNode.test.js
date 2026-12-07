@@ -30,7 +30,10 @@ describe('Matter.identifyNode', () => {
         { number: 3, getClusterClientById: () => undefined, getChildEndpoints: () => [] },
       ],
     };
-    matterHandler.nodesMap.set(1234n, node);
+    matterHandler.commissioningController = {
+      getCommissionedNodesDetails: fake.returns([{ nodeId: 1234n }]),
+      getNode: fake.resolves(node),
+    };
   });
 
   afterEach(() => {
@@ -51,6 +54,14 @@ describe('Matter.identifyNode', () => {
 
   it('should refuse an unknown node', async () => {
     await chaiAssert.isRejected(matterHandler.identifyNode(5n), NotFoundError);
+  });
+
+  it('should find the node through the controller, not through the nodes already handled', async () => {
+    // a node of the former controller (nightly backup), or none while the node waits for its turn
+    matterHandler.nodesMap.set(1234n, { getDevices: () => [] });
+    const result = await matterHandler.identifyNode(1234n);
+    assert.calledOnceWithExactly(matterHandler.commissioningController.getNode, 1234n);
+    expect(result).to.deep.equal({ identified_endpoints: 2 });
   });
 
   it('should refuse a node which can not identify itself', async () => {

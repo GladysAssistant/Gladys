@@ -33,6 +33,11 @@ const MATTER_NODE_UNAVAILABLE_GRACE_MS = 30000;
 // so that it survives a stop of Gladys, which does not stop the services
 const MATTER_LAST_CONTACTS_SAVE_INTERVAL_MS = 5 * 60 * 1000;
 
+// The WebSocket messages of the integration, read by its pages only
+const MATTER_WEBSOCKET_MESSAGE_TYPES = {
+  NODE_STATUS_CHANGED: 'matter.node-status-changed',
+};
+
 // Why a Matter device is unavailable
 const MATTER_UNAVAILABLE_REASONS = {
   NODE_OFFLINE: 'node-offline',
@@ -55,6 +60,7 @@ module.exports = {
   MATTER_NODE_STATUS_BY_STATE,
   MATTER_NODE_UNAVAILABLE_GRACE_MS,
   MATTER_LAST_CONTACTS_SAVE_INTERVAL_MS,
+  MATTER_WEBSOCKET_MESSAGE_TYPES,
   MATTER_UNAVAILABLE_REASONS,
   MATTER_NODE_READ_TIMEOUT_MS,
   MATTER_IDENTIFY_DURATION_SECONDS,

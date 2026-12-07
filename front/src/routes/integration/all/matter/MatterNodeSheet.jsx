@@ -21,7 +21,7 @@ import style from './style.css';
 
 // While the sheet stays open on an available node, its details (last contact, signal) are read again
 // this often: a contact alone sends no WebSocket message
-const DETAILS_REFRESH_MS = 60 * 1000;
+const LAST_CONTACT_REFRESH_MS = 60 * 1000;
 
 const SIGNAL_TONES = {
   excellent: 'success',
@@ -47,10 +47,11 @@ const InformationRow = ({ title, value, mono, dataCy }) =>
   ) : null;
 
 /**
- * @description The sheet of a Matter node (docs/specs/matter.md): its status
- * and last contact, the appliance (firmware…), its network and signal, the controllers which have
- * access to it, its devices, and the actions: identify, share with another ecosystem, remove. The
- * details are read again every minute while it stays open on an available node.
+ * @description The sheet of a Matter node (server/services/matter/docs/names-and-nodes.md):
+ * its status and last contact, the appliance (firmware…), its network and signal, the controllers
+ * which have access to it, its devices, and the actions: identify, share with another ecosystem,
+ * remove. Its last contact is read again every minute while it stays open on an available node,
+ * from what the server keeps: the node is not asked.
  */
 class MatterNodeSheet extends Component {
   state = {
@@ -104,6 +105,7 @@ class MatterNodeSheet extends Component {
     const { nodeId } = this.props;
     this.setState({
       details: null,
+      lastContact: null,
       loading: true,
       error: null,
       identifying: false,
@@ -115,7 +117,7 @@ class MatterNodeSheet extends Component {
       confirmRemove: false
     });
     clearInterval(this.refreshTimer);
-    this.refreshTimer = setInterval(this.refreshDetails, DETAILS_REFRESH_MS);
+    this.refreshTimer = setInterval(this.refreshLastContact, LAST_CONTACT_REFRESH_MS);
     try {
       const details = await this.props.httpClient.get(`/api/v1/service/matter/node/${nodeId}`);
       if (this.isCurrent(selection)) {
@@ -129,8 +131,10 @@ class MatterNodeSheet extends Component {
     }
   };
 
-  // Read the details again without a loader; on a failure the ones shown stay
-  refreshDetails = async () => {
+  // A contact alone sends no message: read the last contact again from the node list, which only
+  // holds what the server keeps (asking a battery node every minute would drain it); on a failure the
+  // one shown stays
+  refreshLastContact = async () => {
     const { selection } = this;
     const { open, node, nodeId, httpClient } = this.props;
     const { details } = this.state;
@@ -140,9 +144,10 @@ class MatterNodeSheet extends Component {
     }
     this.refreshing = true;
     try {
-      const freshDetails = await httpClient.get(`/api/v1/service/matter/node/${nodeId}`);
-      if (this.isCurrent(selection) && this.props.open) {
-        this.setState({ details: freshDetails });
+      const nodes = await httpClient.get('/api/v1/service/matter/node');
+      const freshNode = (nodes || []).find(candidate => String(candidate.node_id) === String(nodeId));
+      if (freshNode && this.isCurrent(selection) && this.props.open) {
+        this.setState({ lastContact: freshNode.last_contact });
       }
     } catch (e) {
       console.error(e);
@@ -380,6 +385,7 @@ class MatterNodeSheet extends Component {
     { open, node, intl, user, decommissioning, onClose },
     {
       details,
+      lastContact: refreshedLastContact,
       loading,
       error,
       identifying,
@@ -396,8 +402,9 @@ class MatterNodeSheet extends Component {
     const isAdmin = user && user.role === 'admin';
     // the status follows the node list, kept live by the WebSocket; the rest comes from the sheet
     const status = node || details;
-    // a contact alone sends no message: the details read by the sheet may know a more recent one
-    const lastContact = status && getLatestContact([status.last_contact, details && details.last_contact]);
+    // a contact alone sends no message: the sheet may know a more recent one than the node list
+    const lastContact =
+      status && getLatestContact([status.last_contact, details && details.last_contact, refreshedLastContact]);
     const title = status ? getNodeDisplayName(status, dictionary) : '';
     const linkedDevices = (node && node.gladys_devices) || [];
     const language = user && user.language;

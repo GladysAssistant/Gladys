@@ -30,6 +30,7 @@ const {
   setDeviceReachability,
   clearNodeStatuses,
 } = require('./matter.nodeStatus');
+const { getCommissionedNode } = require('./matter.getCommissionedNode');
 const { getNodeDetails } = require('./matter.getNodeDetails');
 const { identifyNode } = require('./matter.identifyNode');
 const { shareNode } = require('./matter.shareNode');
@@ -103,6 +104,7 @@ MatterHandler.prototype.stopSavingLastContacts = stopSavingLastContacts;
 MatterHandler.prototype.loadLastContacts = loadLastContacts;
 MatterHandler.prototype.setDeviceReachability = setDeviceReachability;
 MatterHandler.prototype.clearNodeStatuses = clearNodeStatuses;
+MatterHandler.prototype.getCommissionedNode = getCommissionedNode;
 MatterHandler.prototype.getNodeDetails = getNodeDetails;
 MatterHandler.prototype.identifyNode = identifyNode;
 MatterHandler.prototype.shareNode = shareNode;

@@ -72,6 +72,7 @@ describe('Matter.getNodeDetails', () => {
               { fabricIndex: 1, label: 'Gladys Assistant', vendorId: 0xfff1 },
               { fabricIndex: 2, label: '', vendorId: 4937 },
               { fabricIndex: 3, label: undefined, vendorId: 1234 },
+              { fabricIndex: 4, label: '', vendorId: 4996 },
             ]),
             currentFabricIndex: attribute(1),
           },
@@ -170,6 +171,7 @@ describe('Matter.getNodeDetails', () => {
         { fabric_index: 1, label: 'Gladys Assistant', vendor_id: 0xfff1, vendor_name: null, is_gladys: true },
         { fabric_index: 2, label: null, vendor_id: 4937, vendor_name: 'Apple', is_gladys: false },
         { fabric_index: 3, label: null, vendor_id: 1234, vendor_name: null, is_gladys: false },
+        { fabric_index: 4, label: null, vendor_id: 4996, vendor_name: 'Apple Keychain', is_gladys: false },
       ],
       gladys_devices: [
         {
@@ -219,6 +221,29 @@ describe('Matter.getNodeDetails', () => {
       thread_role: 'end-device',
       thread_channel: 15,
     });
+  });
+
+  it('should wait for one read at most on a node too slow to answer', async () => {
+    const clock = sinon.useFakeTimers();
+    try {
+      node.deviceInformation = { threadActive: true };
+      const hanging = () => ({ get: () => new Promise(() => {}) });
+      rootClusterClients.push([
+        ThreadNetworkDiagnostics.Complete.id,
+        {
+          name: 'ThreadNetworkDiagnostics',
+          attributes: { routingRole: hanging(), channel: hanging(), neighborTable: hanging() },
+        },
+      ]);
+      const promise = matterHandler.getNodeDetails(1234n);
+      // the reads run at the same time: one timeout gives them all up (one after the other, the
+      // next read would wait for a clock which no longer moves, and the test would time out)
+      await clock.tickAsync(5000);
+      const { network } = await promise;
+      expect(network).to.deep.include({ type: 'thread', rssi: null, thread_role: null, thread_channel: null });
+    } finally {
+      clock.restore();
+    }
   });
 
   it('should give what is known of a Thread node which publishes no diagnostics', async () => {

@@ -6,6 +6,9 @@
 // Vendor IDs of the main Matter ecosystems, to name a controller which did not label its fabric
 const KNOWN_CONTROLLER_VENDORS = {
   4937: 'Apple',
+  // Apple Home adds a second fabric, without a label, for the keychain of the user
+  4996: 'Apple Keychain',
+  4939: 'Home Assistant',
   24582: 'Google',
   4631: 'Amazon',
   4362: 'Samsung SmartThings',

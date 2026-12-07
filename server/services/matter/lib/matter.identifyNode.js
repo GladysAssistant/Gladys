@@ -3,7 +3,7 @@ const Promise = require('bluebird');
 const { Identify } = require('@matter/main/clusters');
 
 const logger = require('../../../utils/logger');
-const { BadParameters, NotFoundError } = require('../../../utils/coreErrors');
+const { BadParameters } = require('../../../utils/coreErrors');
 const { MATTER_IDENTIFY_DURATION_SECONDS } = require('../utils/constants');
 const { ensureNodeConnected } = require('../utils/ensureNodeConnected');
 const { isDevicePathUnder } = require('../utils/getMatterAvailability');
@@ -38,10 +38,7 @@ function getIdentifyTargets(devices, parentPath) {
  * await matterHandler.identifyNode(1234n);
  */
 async function identifyNode(nodeId, { seconds = MATTER_IDENTIFY_DURATION_SECONDS } = {}) {
-  const node = this.nodesMap.get(nodeId);
-  if (!node) {
-    throw new NotFoundError(`Matter node ${nodeId} not found`);
-  }
+  const { node } = await this.getCommissionedNode(nodeId);
   const allTargets = getIdentifyTargets(node.getDevices(), '');
   if (allTargets.length === 0) {
     throw new BadParameters(`Matter node ${nodeId} can not identify itself`);
