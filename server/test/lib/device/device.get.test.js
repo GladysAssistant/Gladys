@@ -105,6 +105,33 @@ describe('Device.get', () => {
     const devices = await device.get({ service: 'test-service', search: 'sejour' });
     expect(devices.map((oneDevice) => oneDevice.name)).to.deep.equal(['Living room lamp']);
   });
+  it('should still find a device by its name typed in full, with accents the search does not fold', async () => {
+    // a capital with an accent and ó are not in the accents removed from the columns
+    await db.Device.create({
+      id: '3e7b5d1a-6c2f-4a9e-8b14-2f6d9a0c7e44',
+      service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
+      name: 'École',
+      selector: 'ecole',
+      external_id: 'school-1',
+    });
+    await db.Device.create({
+      id: '7d2c9f4b-1a8e-4e6b-9c35-8a1f3b6d2e55',
+      service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
+      name: 'habitación',
+      selector: 'habitacion',
+      external_id: 'room-1',
+    });
+    const searches = {
+      École: ['École'],
+      habitación: ['habitación'],
+    };
+    await Promise.all(
+      Object.entries(searches).map(async ([search, names]) => {
+        const devices = await device.get({ service: 'test-service', search, take: 20, skip: 0 });
+        expect(devices.map((oneDevice) => oneDevice.name)).to.deep.equal(names);
+      }),
+    );
+  });
   it('should get devices filtered by model', async () => {
     const devices = await device.get({
       model: 'my-unknown-model',
