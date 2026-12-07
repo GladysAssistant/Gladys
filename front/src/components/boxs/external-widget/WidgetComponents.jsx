@@ -81,35 +81,87 @@ const TileValue = ({ component, feature, language }) => {
 // stays light and themable (no chart library for a tile)
 const GAUGE_RADIUS = 34;
 const GAUGE_ARC_LENGTH = (2 * Math.PI * GAUGE_RADIUS * 270) / 360;
+// inside of the arc at its center: 60 of the 88 viewBox units (the radius
+// less half the stroke), less a margin of 2 on each side
+const GAUGE_INSIDE_RATIO = 56 / 88;
 
-const Gauge = ({ component, feature, language }) => {
-  const min = typeof component.min === 'number' ? component.min : get(feature, 'min', { default: 0 });
-  const max = typeof component.max === 'number' ? component.max : get(feature, 'max', { default: 100 });
-  const rawValue = component.device_feature_selector ? get(feature, 'last_value', { default: null }) : component.value;
-  const hasValue = typeof rawValue === 'number';
-  const ratio = hasValue && max > min ? Math.min(1, Math.max(0, (rawValue - min) / (max - min))) : 0;
-  const unit = component.device_feature_selector ? null : component.unit;
-  return (
-    <div class={style.gaugeBox}>
-      <svg class={cx(style.gauge, colorClass(component.color || 'primary'))} viewBox="0 0 88 66" aria-hidden="true">
-        <path
-          class={style.gaugeTrack}
-          d="M 20 62 A 34 34 0 1 1 68 62"
-          stroke-dasharray={`${GAUGE_ARC_LENGTH} ${GAUGE_ARC_LENGTH}`}
-        />
-        <path
-          class={style.gaugeArc}
-          d="M 20 62 A 34 34 0 1 1 68 62"
-          stroke-dasharray={`${ratio * GAUGE_ARC_LENGTH} ${GAUGE_ARC_LENGTH}`}
-        />
-      </svg>
-      <div class={cx(style.tileValue, style.gaugeValue)}>
-        {hasValue ? formatNumber(rawValue, language) : '…'}
-        {hasValue && unit && <span class={style.tileUnit}>{text(unit, language)}</span>}
+// A value wider than the inside of the arc ("1 250 W") is scaled down to fit
+// it. It is measured, as its width depends on the number format of the
+// language and on the unit, and measured again when the tile is resized.
+class Gauge extends Component {
+  state = { scale: 1 };
+
+  componentDidMount() {
+    this.fitValue();
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(this.fitValue);
+      this.resizeObserver.observe(this.base);
+    }
+  }
+
+  componentDidUpdate() {
+    this.fitValue();
+  }
+
+  componentWillUnmount() {
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+    }
+  }
+
+  fitValue = () => {
+    const valueWidth = this.valueElement.offsetWidth;
+    const insideWidth = this.svgElement.clientWidth * GAUGE_INSIDE_RATIO;
+    const scale = valueWidth > insideWidth ? insideWidth / valueWidth : 1;
+    if (Math.abs(scale - this.state.scale) > 0.01) {
+      this.setState({ scale });
+    }
+  };
+
+  render({ component, feature, language }, { scale }) {
+    const min = typeof component.min === 'number' ? component.min : get(feature, 'min', { default: 0 });
+    const max = typeof component.max === 'number' ? component.max : get(feature, 'max', { default: 100 });
+    const rawValue = component.device_feature_selector
+      ? get(feature, 'last_value', { default: null })
+      : component.value;
+    const hasValue = typeof rawValue === 'number';
+    const ratio = hasValue && max > min ? Math.min(1, Math.max(0, (rawValue - min) / (max - min))) : 0;
+    const unit = component.device_feature_selector ? null : component.unit;
+    return (
+      <div class={style.gaugeBox}>
+        <svg
+          class={cx(style.gauge, colorClass(component.color || 'primary'))}
+          viewBox="0 0 88 66"
+          aria-hidden="true"
+          ref={element => {
+            this.svgElement = element;
+          }}
+        >
+          <path
+            class={style.gaugeTrack}
+            d="M 20 62 A 34 34 0 1 1 68 62"
+            stroke-dasharray={`${GAUGE_ARC_LENGTH} ${GAUGE_ARC_LENGTH}`}
+          />
+          <path
+            class={style.gaugeArc}
+            d="M 20 62 A 34 34 0 1 1 68 62"
+            stroke-dasharray={`${ratio * GAUGE_ARC_LENGTH} ${GAUGE_ARC_LENGTH}`}
+          />
+        </svg>
+        <div class={cx(style.tileValue, style.gaugeValue)} style={{ '--gauge-value-scale': scale }}>
+          <span
+            ref={element => {
+              this.valueElement = element;
+            }}
+          >
+            {hasValue ? formatNumber(rawValue, language) : '…'}
+            {hasValue && unit && <span class={style.tileUnit}>{text(unit, language)}</span>}
+          </span>
+        </div>
       </div>
-    </div>
-  );
-};
+    );
+  }
+}
 
 export const WidgetTiles = ({ components, featuresBySelector, deviceNamesBySelector, language }) => (
   <div class={style.tilesBox}>

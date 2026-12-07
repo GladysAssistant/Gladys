@@ -221,13 +221,16 @@
 
 /* centered on the center of the arc circle, y = 62 - sqrt(34² - 24²) ≈ 37.9
    of the viewBox (which ends at the round caps of the arc, y = 66), where
-   the inside of the arc is the widest */
+   the inside of the arc is the widest. A value wider than the inside of the
+   arc is scaled down by the component (--gauge-value-scale) to fit it, so it
+   is never cut: a cut number would read as another value. */
 .gaugeValue {
   position: absolute;
   left: 0;
   right: 0;
   top: 57.45%;
-  transform: translateY(-50%);
+  overflow: visible;
+  transform: translateY(-50%) scale(var(--gauge-value-scale, 1));
 }
 
 /* --- status list --- */
