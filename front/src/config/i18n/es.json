@@ -5889,7 +5889,7 @@
       "unlinkedTitle": "Cuentas de Gladys Plus no vinculadas a un usuario",
       "unlinkedHint": "Estas personas forman parte de su cuenta de Gladys Plus pero aún no están asociadas a un usuario de Gladys: su invitación está pendiente, o no han elegido su usuario de Gladys en Gladys Plus.",
       "invite": {
-        "description": "{{name}} recibirá un correo para crear su cuenta de Gladys Plus. Esa cuenta se vinculará automáticamente a este usuario de Gladys: no tendrá que elegir uno, y nadie puede elegir el de otra persona. Está incluida en su suscripción, sin coste adicional. Debe crearla desde el enlace de ese correo: registrarse en el sitio web de Gladys Plus crearía una cuenta separada, con su propia suscripción.",
+        "description": "{{name}} recibirá un correo para crear su cuenta de Gladys Plus. Esa cuenta se vinculará automáticamente a este usuario de Gladys: no tendrá que elegir uno, y nadie puede elegir el de otra persona. Está incluida en su suscripción, sin coste adicional. Debe crearse desde el enlace de ese correo: registrarse en el sitio web de Gladys Plus crearía una cuenta separada, con su propia suscripción.",
         "emailLabel": "Correo electrónico",
         "emailPlaceholder": "nombre@ejemplo.es",
         "invalidEmail": "Esta dirección de correo no es válida.",
@@ -6500,7 +6500,7 @@
       }
     },
     "plansTitle": "Dos planes, sin sorpresas",
-    "plansSubtitle": "Una sola suscripción por hogar, para toda la familia. Lite para lo esencial, Plus para la experiencia completa. Puede cambiar de plan en cualquier momento.",
+    "plansSubtitle": "Una sola suscripción por hogar, para todas las personas que viven en él. Lite para lo esencial, Plus para la experiencia completa. Puede cambiar de plan en cualquier momento.",
     "perMonth": "/ mes",
     "litePlan": {
       "name": "Lite",
