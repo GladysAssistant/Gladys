@@ -112,6 +112,11 @@ class Gauge extends Component {
   fitValue = () => {
     const valueWidth = this.valueElement.offsetWidth;
     const insideWidth = this.svgElement.clientWidth * GAUGE_INSIDE_RATIO;
+    // a gauge not laid out yet (a hidden dashboard tab) has no width: the
+    // value keeps its scale instead of a scale of 0, until it is measured again
+    if (insideWidth === 0) {
+      return;
+    }
     const scale = valueWidth > insideWidth ? insideWidth / valueWidth : 1;
     if (Math.abs(scale - this.state.scale) > 0.01) {
       this.setState({ scale });
