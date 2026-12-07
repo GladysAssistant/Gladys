@@ -1,4 +1,4 @@
-const { expect } = require('chai');
+const { assert, expect } = require('chai');
 const nock = require('nock');
 const sinon = require('sinon').createSandbox();
 
@@ -143,6 +143,11 @@ describe('EdfTempoService', () => {
   it("should still publish tomorrow's colour when the history cannot be read", async () => {
     clock.setSystemTime(Date.parse('2022-12-09T10:15:00Z'));
     const gladys = buildGladys();
+    // the calendar already holds today
+    gladys.energyContract.declareCalendar = fake.resolves({
+      calendar: { key: 'tempo', last_at: new Date('2022-12-09T05:00:00Z') },
+      accepted: true,
+    });
     gladys.gateway.getEdfTempoHistorical = fake.rejects(new Error('offline'));
     gladys.gateway.getEdfTempo = fake.resolves({ today: 'red', tomorrow: 'red' });
     const edfTempoService = EdfTempoService(gladys, SERVICE_ID);
@@ -150,6 +155,22 @@ describe('EdfTempoService', () => {
     expect(gladys.energyContract.publishCalendarEntries.firstCall.args[1]).to.deep.equal([
       { date: '2022-12-10', value: 'red' },
     ]);
+  });
+  it('should not publish tomorrow alone when the history cannot be read and days are missing', async () => {
+    clock.setSystemTime(Date.parse('2022-12-09T10:15:00Z'));
+    const gladys = buildGladys();
+    gladys.gateway.getEdfTempoHistorical = fake.rejects(new Error('offline'));
+    gladys.gateway.getEdfTempo = fake.resolves({ today: 'red', tomorrow: 'red' });
+    const edfTempoService = EdfTempoService(gladys, SERVICE_ID);
+    // first run: the calendar is empty, the three years of history are asked again next time
+    await assert.isRejected(edfTempoService.publishTempoCalendar(), 'offline');
+    // the calendar stops yesterday: today would be skipped by the next runs
+    gladys.energyContract.declareCalendar = fake.resolves({
+      calendar: { key: 'tempo', last_at: new Date('2022-12-08T05:00:00Z') },
+      accepted: true,
+    });
+    await assert.isRejected(edfTempoService.publishTempoCalendar(), 'offline');
+    expect(gladys.energyContract.publishCalendarEntries.callCount).to.equal(0);
   });
   it('should start even when the calendar cannot be published', async () => {
     const gladys = buildGladys();

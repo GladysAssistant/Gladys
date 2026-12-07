@@ -37,7 +37,8 @@ module.exports = function EdfTempoService(gladys, serviceId) {
    * provider of the energy contracts, docs/specs/energy-contracts.md 9.2): declares the
    * calendar, then upserts every day returned by Gladys Plus since the last known day, and
    * tomorrow's colour once it is known. Each source may fail alone: what the other one gave is
-   * still published.
+   * still published, except tomorrow's colour when the history fails while the calendar does not
+   * hold today yet (nothing is published, the next run asks for the missing days again).
    * @returns {Promise<object|null>} The publication result, null when nothing to publish.
    * @example
    * await publishTempoCalendar();
@@ -59,6 +60,16 @@ module.exports = function EdfTempoService(gladys, serviceId) {
         .filter((day) => TEMPO_CALENDAR.values.includes(day.day_type))
         .forEach((day) => colours.set(day.created_at, day.day_type));
     } catch (e) {
+      // the next runs only ask for the days after the last known one: publishing tomorrow alone
+      // while the calendar does not hold today yet would leave the missing days out for good
+      const lastKnownDay = calendar.last_at
+        ? dayjs(calendar.last_at)
+            .tz('Europe/Paris')
+            .format('YYYY-MM-DD')
+        : null;
+      if (lastKnownDay === null || lastKnownDay < now.format('YYYY-MM-DD')) {
+        throw e;
+      }
       logger.warn(`EDF Tempo: unable to get the colours history (${e.message})`);
     }
     // the history stops at today: tomorrow's colour comes from the today / tomorrow answer
