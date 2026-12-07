@@ -5962,7 +5962,7 @@
     "deleteUserError": "Unable to delete this user.",
     "plus": {
       "title": "Remote access with Gladys Plus",
-      "description": "To control Gladys from outside your home, a person needs a Gladys Plus account linked to their Gladys user, and you must authorize their encryption keys here, at home. Everything happens on this page: invite, follow, authorize.",
+      "description": "To control Gladys from outside your home, a person needs a Gladys Plus account linked to their Gladys user, and you must authorize their encryption keys here, at home. Everything happens on this page: invite, follow, authorize. These accounts are included in your subscription: there is no extra cost per person.",
       "whyTitle": "Why do I have to authorize keys?",
       "whyText": "Each Gladys Plus user has their own encryption keys. By authorizing a user, you validate locally, on your instance, that their keys are accepted: this local validation is what protects your home against man-in-the-middle attacks. <b>Nobody, not even the Gladys Plus servers, can grant access to your instance without this validation done at your home.</b>",
       "whyKeysChangedText": "A user's keys change when they reset their Gladys Plus password: their access is then automatically revoked for security and they show up as \"Keys changed\". Check with them that the new fingerprints match the ones displayed on their Gladys Plus page, then authorize them again.",
@@ -6020,7 +6020,7 @@
       "unlinkedTitle": "Gladys Plus accounts not linked to a user",
       "unlinkedHint": "These people are in your Gladys Plus account but are not attached to a Gladys user yet: their invitation is pending, or they have not chosen their Gladys user on Gladys Plus.",
       "invite": {
-        "description": "{{name}} will receive an email to create their Gladys Plus account. That account will be linked to this Gladys user automatically: they will not have to pick one, and nobody can pick someone else's.",
+        "description": "{{name}} will receive an email to create their Gladys Plus account. That account will be linked to this Gladys user automatically: they will not have to pick one, and nobody can pick someone else's. It is included in your subscription, at no extra cost. They must create it from the link in that email: signing up on the Gladys Plus website would create a separate account, with its own subscription.",
         "emailLabel": "Email",
         "emailPlaceholder": "name@example.com",
         "invalidEmail": "This email address is not valid.",
@@ -6631,7 +6631,7 @@
       }
     },
     "plansTitle": "Two plans, no surprise",
-    "plansSubtitle": "Lite for the essentials, Plus for the full experience. You can switch between plans anytime.",
+    "plansSubtitle": "One subscription per home, for the whole household. Lite for the essentials, Plus for the full experience. You can switch between plans anytime.",
     "perMonth": "/ month",
     "litePlan": {
       "name": "Lite",
@@ -6643,7 +6643,7 @@
         "offlineAlert": "Email alert when your Gladys goes offline",
         "voiceAssistants": "Google Home & Amazon Alexa",
         "openApi": "Open REST API",
-        "familyAccounts": "Accounts for the whole family"
+        "familyAccounts": "Accounts for the whole family, at no extra cost"
       }
     },
     "plusPlan": {
