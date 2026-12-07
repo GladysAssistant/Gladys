@@ -4,6 +4,7 @@ const {
   encodeParamValue,
   decodeValue,
   encodeValue,
+  INFORMATION_SERVICES,
 } = require('../../../../../services/bluetooth/lib/device/bluetooth.information');
 
 describe('bluetooth.information', () => {
@@ -65,5 +66,32 @@ describe('bluetooth.information', () => {
   it('encodeValue NaN', () => {
     const result = encodeValue('1800', '2a00', 'rr');
     expect(result).eq('rr');
+  });
+
+  describe('per-characteristic hooks', () => {
+    const serviceUuid = '1800';
+    const characteristicUuid = '2a00';
+    let original;
+
+    before(() => {
+      original = INFORMATION_SERVICES[serviceUuid][characteristicUuid];
+      INFORMATION_SERVICES[serviceUuid][characteristicUuid] = {
+        read: original.read,
+        decode: (feature, value) => `decoded:${value}`,
+        encode: (value) => `encoded:${value}`,
+      };
+    });
+
+    after(() => {
+      INFORMATION_SERVICES[serviceUuid][characteristicUuid] = original;
+    });
+
+    it('decodeValue uses the characteristic decode hook', () => {
+      expect(decodeValue(serviceUuid, characteristicUuid, {}, 'd')).eq('decoded:d');
+    });
+
+    it('encodeValue uses the characteristic encode hook', () => {
+      expect(encodeValue(serviceUuid, characteristicUuid, 13)).eq('encoded:13');
+    });
   });
 });
