@@ -5,6 +5,7 @@ const { isNumeric } = require('../../utils/device');
 const { NotFoundError } = require('../../utils/coreErrors');
 const { SYSTEM_VARIABLE_NAMES, DEVICE_FEATURE_CATEGORIES, DEVICE_FEATURE_TYPES } = require('../../utils/constants');
 const { getStandardDeviceIncludes } = require('../../utils/deviceQueryIncludes');
+const { removeAccentsString, replaceAccentsSQlite } = require('../../utils/accents');
 
 const DEFAULT_OPTIONS = {
   skip: 0,
@@ -73,14 +74,27 @@ async function get(options) {
     queryParams.limit = optionsWithDefault.take;
   }
 
+  // The accents are optional in a search, as in the scene search: "entree" finds "Capteur entrée",
+  // on the name and on the external_id (which keeps the accents of the name with some integrations,
+  // like Zigbee2mqtt). The search as typed is still compared too: the columns only lose the lowercase
+  // accents listed in utils/accents.js, so "École" or "habitación" typed in full must keep finding
+  // their device.
   if (optionsWithDefault.search) {
+    const search = `%${optionsWithDefault.search}%`;
+    const searchWithoutAccents = `%${removeAccentsString(optionsWithDefault.search)}%`;
     queryParams.where = {
       [Op.or]: [
         Sequelize.where(Sequelize.fn('lower', Sequelize.col('t_device.name')), {
-          [Op.like]: `%${optionsWithDefault.search}%`,
+          [Op.like]: search,
         }),
         Sequelize.where(Sequelize.fn('lower', Sequelize.col('t_device.external_id')), {
-          [Op.like]: `%${optionsWithDefault.search}%`,
+          [Op.like]: search,
+        }),
+        Sequelize.where(Sequelize.fn('lower', replaceAccentsSQlite(Sequelize.col('t_device.name'))), {
+          [Op.like]: searchWithoutAccents,
+        }),
+        Sequelize.where(Sequelize.fn('lower', replaceAccentsSQlite(Sequelize.col('t_device.external_id'))), {
+          [Op.like]: searchWithoutAccents,
         }),
       ],
     };
