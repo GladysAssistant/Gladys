@@ -40,6 +40,36 @@ const MATTER_ENDPOINT_ROLES_BY_DEVICE_TYPE = {
 // an electrical sensor is an outlet)
 const SECONDARY_ROLES = ['energy'];
 
+// The device type of the endpoint of a bridge under which the bridged devices are
+const AGGREGATOR_DEVICE_TYPE = 0x000e;
+
+/**
+ * @description The codes of the device types a Matter endpoint declares.
+ * @param {object} device - The Matter endpoint.
+ * @returns {Array<number>} The device type codes, empty when the endpoint declares none.
+ * @example
+ * getDeviceTypeCodes(device); // [0x0013, 0x0100]
+ */
+function getDeviceTypeCodes(device) {
+  const deviceTypes = device && typeof device.getDeviceTypes === 'function' ? device.getDeviceTypes() : undefined;
+  if (!Array.isArray(deviceTypes)) {
+    return [];
+  }
+  return deviceTypes.filter(Boolean).map((deviceType) => deviceType.code);
+}
+
+/**
+ * @description Tells if a Matter endpoint is the aggregator of a bridge: each of its children is a
+ * bridged device.
+ * @param {object} device - The Matter endpoint.
+ * @returns {boolean} True for an aggregator.
+ * @example
+ * isAggregatorEndpoint(device); // true
+ */
+function isAggregatorEndpoint(device) {
+  return getDeviceTypeCodes(device).includes(AGGREGATOR_DEVICE_TYPE);
+}
+
 /**
  * @description The role of a Matter endpoint, from the device types it declares.
  * @param {object} device - The Matter endpoint.
@@ -48,12 +78,8 @@ const SECONDARY_ROLES = ['energy'];
  * getEndpointRole(device); // 'outlet'
  */
 function getEndpointRole(device) {
-  const deviceTypes = device && typeof device.getDeviceTypes === 'function' ? device.getDeviceTypes() : undefined;
-  if (!Array.isArray(deviceTypes)) {
-    return null;
-  }
-  const roles = deviceTypes
-    .map((deviceType) => deviceType && MATTER_ENDPOINT_ROLES_BY_DEVICE_TYPE[deviceType.code])
+  const roles = getDeviceTypeCodes(device)
+    .map((code) => MATTER_ENDPOINT_ROLES_BY_DEVICE_TYPE[code])
     .filter(Boolean);
   const primaryRole = roles.find((role) => !SECONDARY_ROLES.includes(role));
   return primaryRole || roles[0] || null;
@@ -62,4 +88,5 @@ function getEndpointRole(device) {
 module.exports = {
   MATTER_ENDPOINT_ROLES_BY_DEVICE_TYPE,
   getEndpointRole,
+  isAggregatorEndpoint,
 };

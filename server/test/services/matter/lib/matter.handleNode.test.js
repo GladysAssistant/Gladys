@@ -3,8 +3,14 @@ const { expect, assert: chaiAssert } = require('chai');
 
 const { fake, assert } = sinon;
 
-// eslint-disable-next-line import/no-unresolved
-const { BridgedDeviceBasicInformation, OnOff, TemperatureMeasurement } = require('@matter/main/clusters');
+const {
+  BridgedDeviceBasicInformation,
+  OnOff,
+  TemperatureMeasurement,
+  RelativeHumidityMeasurement,
+  Switch,
+  // eslint-disable-next-line import/no-unresolved
+} = require('@matter/main/clusters');
 
 const MatterHandler = require('../../../../services/matter/lib');
 
@@ -16,6 +22,33 @@ const onOffClusterClient = () => ({
   commands: {},
   addOnOffAttributeListener: fake(),
   getOnOffAttribute: fake.resolves(true),
+});
+
+const temperatureClusterClient = (endpointId) => ({
+  id: TemperatureMeasurement.Complete.id,
+  name: 'TemperatureMeasurement',
+  endpointId,
+  attributes: { measuredValue: {} },
+  commands: {},
+  addMeasuredValueAttributeListener: fake(),
+});
+
+const humidityClusterClient = (endpointId) => ({
+  id: RelativeHumidityMeasurement.Complete.id,
+  name: 'RelativeHumidityMeasurement',
+  endpointId,
+  attributes: { measuredValue: {} },
+  commands: {},
+  addMeasuredValueAttributeListener: fake(),
+});
+
+const switchClusterClient = (endpointId) => ({
+  id: Switch.Complete.id,
+  name: 'Switch',
+  endpointId,
+  attributes: {},
+  commands: {},
+  addShortReleaseEventListener: fake(),
 });
 
 const endpoint = (number, deviceTypeCodes, clusterClients = [onOffClusterClient()], childEndpoints = []) => ({
@@ -57,46 +90,82 @@ describe('Matter.handleNode', () => {
     return node;
   };
 
-  it('should give the naming hints of the outlets of a power strip', async () => {
-    await handle([endpoint(1, [0x010a]), endpoint(2, [0x010a])]);
-    expect(matterHandler.devices.map((device) => device.matter_naming)).to.deep.equal([
-      { product: 'Living room plug', role: 'outlet', index: 1, count: 2, alone: false },
-      { product: 'Living room plug', role: 'outlet', index: 2, count: 2, alone: false },
+  it('should make one device of a sensor with one endpoint per measure', async () => {
+    const temperature = temperatureClusterClient(1);
+    const humidity = humidityClusterClient(2);
+    await handle([endpoint(1, [0x0302], [temperature]), endpoint(2, [0x0307], [humidity])], {
+      productName: 'T/H sensor',
+      vendorName: '',
+    });
+    expect(matterHandler.devices).to.have.lengthOf(1);
+    const [device] = matterHandler.devices;
+    expect(device.external_id).to.equal('matter:1234:1');
+    expect(device.selector).to.equal('matter-1234-1');
+    expect(device.features.map((feature) => feature.external_id)).to.deep.equal([
+      `matter:1234:1:${TemperatureMeasurement.Complete.id}`,
+      `matter:1234:2:${RelativeHumidityMeasurement.Complete.id}`,
     ]);
+    expect(device.matter_naming).to.deep.equal({
+      product: 'T/H sensor',
+      role: 'temperature',
+      index: 1,
+      count: 1,
+      alone: true,
+    });
+    // each endpoint is followed on its own
+    assert.calledOnce(temperature.addMeasuredValueAttributeListener);
+    assert.calledOnce(humidity.addMeasuredValueAttributeListener);
     // the node is followed
     expect(matterHandler.getNodeStatus(1234n)).to.deep.include({ status: 'connected', available: true });
   });
 
-  it('should give the naming hints of a sensor with one endpoint per measure', async () => {
-    await handle([endpoint(1, [0x0302]), endpoint(2, [0x0307])], { productName: 'T/H sensor', vendorName: '' });
-    expect(matterHandler.devices.map((device) => device.matter_naming)).to.deep.equal([
-      { product: 'T/H sensor', role: 'temperature', index: 1, count: 1, alone: false },
-      { product: 'T/H sensor', role: 'humidity', index: 1, count: 1, alone: false },
+  it('should make one device of the outlets of a power strip', async () => {
+    await handle([endpoint(1, [0x010a]), endpoint(2, [0x010a])]);
+    expect(matterHandler.devices.map((device) => [device.external_id, device.matter_naming])).to.deep.equal([
+      ['matter:1234:1', { product: 'Living room plug', role: 'outlet', index: 1, count: 1, alone: true }],
+    ]);
+    expect(matterHandler.devices[0].features.map((feature) => feature.external_id)).to.deep.equal([
+      'matter:1234:1:6',
+      'matter:1234:2:6',
+    ]);
+  });
+
+  it('should make one device of a remote with one endpoint per button', async () => {
+    // a generic switch per button (IKEA BILRESA)
+    await handle([endpoint(1, [0x000f], [switchClusterClient(1)]), endpoint(2, [0x000f], [switchClusterClient(2)])], {
+      productName: 'BILRESA dual button',
+      vendorName: 'IKEA of Sweden',
+    });
+    expect(matterHandler.devices.map((device) => [device.external_id, device.matter_naming])).to.deep.equal([
+      ['matter:1234:1', { product: 'BILRESA dual button', role: 'button', index: 1, count: 1, alone: true }],
+    ]);
+    expect(matterHandler.devices[0].features.map((feature) => feature.external_id)).to.deep.equal([
+      `matter:1234:1:${Switch.Complete.id}:click`,
+      `matter:1234:2:${Switch.Complete.id}:click`,
+    ]);
+  });
+
+  it('should keep the path of the first endpoint with features as the path of the device', async () => {
+    // a composed device whose own endpoint has no feature Gladys handles
+    await handle([endpoint(1, [0xfff0], [], [endpoint(2, [0x010a]), endpoint(3, [0x010a])])]);
+    expect(matterHandler.devices.map((device) => device.external_id)).to.deep.equal(['matter:1234:1:child_endpoint:2']);
+    expect(matterHandler.devices[0].features.map((feature) => feature.external_id)).to.deep.equal([
+      'matter:1234:1:child_endpoint:2:6',
+      'matter:1234:1:child_endpoint:3:6',
     ]);
   });
 
   it('should rank the devices without a role by the category of their first feature', async () => {
-    const temperatureClusterClient = () => ({
-      id: TemperatureMeasurement.Complete.id,
-      name: 'TemperatureMeasurement',
-      endpointId: 2,
-      attributes: { measuredValue: {} },
-      commands: {},
-      addMeasuredValueAttributeListener: fake(),
+    // a bridge which has a sensor of its own, and bridged sensors without a label: they are all
+    // named after the bridge, with device types Gladys gives no role to
+    const sensor = (number) => endpoint(number, [0xfff0], [bridgedInformation({}), temperatureClusterClient(number)]);
+    await handle([endpoint(1, [0xfff0]), endpoint(2, [0x000e], [], [sensor(3), sensor(4)])], {
+      productName: 'Station',
     });
-    // device types Gladys gives no role to
-    await handle(
-      [
-        endpoint(1, [0xfff0]),
-        endpoint(2, [0xfff0], [temperatureClusterClient()]),
-        endpoint(3, [0xfff0], [temperatureClusterClient()]),
-      ],
-      { productName: 'Station' },
-    );
-    expect(matterHandler.devices.map((device) => device.matter_naming)).to.deep.equal([
-      { product: 'Station', role: null, index: 1, count: 1, alone: false },
-      { product: 'Station', role: null, index: 1, count: 2, alone: false },
-      { product: 'Station', role: null, index: 2, count: 2, alone: false },
+    expect(matterHandler.devices.map((device) => [device.external_id, device.matter_naming])).to.deep.equal([
+      ['matter:1234:1', { product: 'Station', role: null, index: 1, count: 1, alone: false }],
+      ['matter:1234:2:child_endpoint:3', { product: 'Station', role: null, index: 1, count: 2, alone: false }],
+      ['matter:1234:2:child_endpoint:4', { product: 'Station', role: null, index: 2, count: 2, alone: false }],
     ]);
   });
 
@@ -160,6 +229,58 @@ describe('Matter.handleNode', () => {
     expect(Array.from(matterHandler.bridgedDevices.get('1234').values())).to.deep.equal(['3', '4']);
     // no reachable attribute: no listener
     assert.notCalled(information.addReachableAttributeListener);
+  });
+
+  it('should make one device of each bridged device, with its own endpoints', async () => {
+    const stripInformation = bridgedInformation({ nodeLabel: { get: fake.resolves('Desk power strip') } });
+    const lampInformation = bridgedInformation({ nodeLabel: { get: fake.resolves('Hall lamp') } });
+    // a bridged device made of several endpoints: its own endpoint has no feature Gladys handles
+    const strip = endpoint(3, [0x0013], [stripInformation], [endpoint(4, [0x010a]), endpoint(5, [0x010a])]);
+    const lamp = endpoint(6, [0x0013, 0x0100], [lampInformation, onOffClusterClient()]);
+    await handle([endpoint(1, [0x000e], [], [strip, lamp])], { nodeLabel: 'Bridge' });
+
+    expect(matterHandler.devices.map((device) => [device.external_id, device.matter_naming])).to.deep.equal([
+      [
+        'matter:1234:1:child_endpoint:3',
+        { product: 'Desk power strip', role: 'outlet', index: 1, count: 1, alone: true },
+      ],
+      ['matter:1234:1:child_endpoint:6', { product: 'Hall lamp', role: 'light', index: 1, count: 1, alone: true }],
+    ]);
+    expect(matterHandler.devices[0].features.map((feature) => feature.external_id)).to.deep.equal([
+      'matter:1234:1:child_endpoint:3:child_endpoint:4:6',
+      'matter:1234:1:child_endpoint:3:child_endpoint:5:6',
+    ]);
+  });
+
+  it('should make one device of each child of an aggregator, even without bridged information', async () => {
+    await handle([endpoint(1, [0x000e], [], [endpoint(3, [0x0100]), endpoint(4, [0x0100])])], {
+      nodeLabel: 'Bridge',
+    });
+    expect(matterHandler.devices.map((device) => [device.external_id, device.matter_naming])).to.deep.equal([
+      ['matter:1234:1:child_endpoint:3', { product: 'Bridge', role: 'light', index: 1, count: 2, alone: false }],
+      ['matter:1234:1:child_endpoint:4', { product: 'Bridge', role: 'light', index: 2, count: 2, alone: false }],
+    ]);
+  });
+
+  it('should make one device of the endpoints of a bridge outside its bridged devices', async () => {
+    const lampInformation = bridgedInformation({ nodeLabel: { get: fake.resolves('Hall lamp') } });
+    const lamp = endpoint(3, [0x0013, 0x0100], [lampInformation, onOffClusterClient()]);
+    await handle(
+      [
+        endpoint(1, [0x000e], [], [lamp]),
+        endpoint(2, [0x0302], [temperatureClusterClient(2)]),
+        endpoint(4, [0x0307], [humidityClusterClient(4)]),
+      ],
+      { nodeLabel: 'Hub' },
+    );
+    expect(matterHandler.devices.map((device) => [device.external_id, device.matter_naming])).to.deep.equal([
+      ['matter:1234:1:child_endpoint:3', { product: 'Hall lamp', role: 'light', index: 1, count: 1, alone: true }],
+      ['matter:1234:2', { product: 'Hub', role: 'temperature', index: 1, count: 1, alone: true }],
+    ]);
+    expect(matterHandler.devices[1].features.map((feature) => feature.external_id)).to.deep.equal([
+      `matter:1234:2:${TemperatureMeasurement.Complete.id}`,
+      `matter:1234:4:${RelativeHumidityMeasurement.Complete.id}`,
+    ]);
   });
 
   it('should keep the devices already discovered when a later endpoint fails', async () => {
