@@ -109,7 +109,7 @@
 
 :global(.glass-theme .rbc-month-view),
 :global(.glass-theme .rbc-time-view),
-:global(.glass-theme .rbc-agenda-view table.rbc-agenda-table) {
+.agendaView {
   border: 1px solid var(--gl-row-border);
   border-radius: var(--gl-radius-md);
   /* safe: the "+N more" popup overlay attaches to .rbc-calendar, not here */
@@ -230,42 +230,6 @@
   height: 2px;
 }
 
-/* ---------- Agenda view ---------- */
-
-:global(.glass-theme .rbc-agenda-view table.rbc-agenda-table thead > tr > th) {
-  border-bottom: 1px solid var(--gl-row-border);
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: var(--gl-muted);
-}
-
-:global(.glass-theme .rbc-agenda-view table.rbc-agenda-table tbody > tr > td) {
-  border-color: var(--gl-row-border);
-  color: var(--gl-ink);
-}
-
-:global(.glass-theme .rbc-agenda-view table.rbc-agenda-table tbody > tr + tr) {
-  border-top: 1px solid var(--gl-row-border);
-}
-
-/* eventPropGetter paints the whole <tr> with the calendar color: keep the
-   date/time columns on a quiet surface so the color reads as a band behind
-   the event name only, not a full-width stripe (the rowspanned date cell
-   would otherwise bleed the first event's color over the next row too) */
-:global(.glass-theme .rbc-agenda-time-cell),
-:global(.glass-theme .rbc-agenda-date-cell) {
-  background-color: var(--gl-surface-strong);
-  color: var(--gl-muted);
-  font-weight: 600;
-}
-
-:global(.glass-theme .rbc-agenda-empty) {
-  color: var(--gl-muted);
-  padding: 1rem;
-}
-
 /* ---------- "+N more" popup: a glass surface like the overflow menus ---------- */
 
 :global(.glass-theme .rbc-overlay) {
@@ -297,4 +261,834 @@
    surface weight consistent with the dashboard menus if one appears later */
 :global(.dark-mode .glass-theme .rbc-overlay) {
   background-color: var(--gl-surface-strong) !important;
+}
+
+/* ---------- Legend: the calendars of the page ---------- */
+
+/* the legend sits beside the views only when the card leaves the toolbar
+   room for one line (a container query: the dashboard sidebar and the
+   window both decide); elsewhere it is a scrolling row of chips above */
+.calendarCardBody {
+  container-type: inline-size;
+}
+
+.calendarLayout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.calendarMain {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.legend {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+/* the button that folds the legend down to its colors */
+.legendHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.legendTitle {
+  display: none;
+  color: var(--gl-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.legendCollapse {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--gl-muted);
+  cursor: pointer;
+}
+
+.legendCollapse:hover {
+  color: var(--gl-accent);
+}
+
+.legendList {
+  display: flex;
+  gap: 0.5rem;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* the row scrolls by touch or trackpad: no scrollbar under the chips (older
+   Chromium ignores scrollbar-width) */
+.legendList::-webkit-scrollbar {
+  display: none;
+}
+
+.legendGroup {
+  display: contents;
+}
+
+.legendOwner,
+.legendSource,
+.legendCount {
+  display: none;
+}
+
+.legendOwner {
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.5rem 0.15rem;
+  color: var(--gl-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.legendAvatar {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: var(--gl-icon-tint-bg);
+  color: var(--gl-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* a chip: a click shows or hides, a double-click or a long press keeps it
+   alone */
+.legendCalendar {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.legendToggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.85rem 0.3rem 0.7rem;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--gl-ink);
+  text-align: left;
+  cursor: pointer;
+  /* a double-click or a long press selects no text, opens no menu */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.legendSwatch {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 6px;
+  border: 2px solid var(--calendar-color);
+  background: var(--calendar-color);
+  font-size: 0.7rem;
+}
+
+.legendCalendarHidden .legendSwatch {
+  background: transparent;
+}
+
+.legendCalendarHidden .legendSwatch i {
+  visibility: hidden;
+}
+
+.legendText {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.legendName {
+  display: block;
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.legendCalendarHidden .legendName {
+  color: var(--gl-muted);
+  text-decoration: line-through;
+}
+
+/* shared with the household (inline-block: not struck through) */
+.legendShared {
+  display: inline-block;
+  margin-left: 0.35rem;
+  color: var(--gl-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.legendSource {
+  color: var(--gl-muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+
+.legendCount {
+  flex: none;
+  color: var(--gl-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the keyboard's way to keep a calendar alone: out of sight until it takes
+   the focus, then over the end of the row */
+.legendOnly {
+  position: absolute;
+  top: 50%;
+  right: 0.3rem;
+  transform: translateY(-50%);
+  padding: 0.3rem 0.7rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--gl-accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.legendOnly:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.legendToggle:focus,
+.legendOnly:focus,
+.legendShowAll:focus,
+.legendCollapse:focus {
+  outline: none;
+}
+
+.legendToggle:focus-visible,
+.legendOnly:focus-visible,
+.legendShowAll:focus-visible,
+.legendCollapse:focus-visible {
+  outline: 2px solid var(--gl-accent);
+  outline-offset: 2px;
+}
+
+.legendFooter {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0 0.25rem;
+  color: var(--gl-muted);
+  font-size: 0.75rem;
+}
+
+/* the hint names the gestures of the pointer at hand */
+.legendHintTouch {
+  display: none;
+}
+
+@media (hover: none) {
+  .legendHintPointer {
+    display: none;
+  }
+
+  .legendHintTouch {
+    display: inline;
+  }
+}
+
+/* folded down: the colors only, which still hide and show the calendars;
+   the name is the button's title */
+.legendCollapsed .legendTitle,
+.legendCollapsed .legendOwner,
+.legendCollapsed .legendText,
+.legendCollapsed .legendCount,
+.legendCollapsed .legendFooter {
+  display: none;
+}
+
+.legendCollapsed .legendToggle {
+  justify-content: center;
+  padding: 0.3rem 0.65rem;
+}
+
+.legendShowAll {
+  min-height: 2rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--gl-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* room for the toolbar on one line beside it: a column of calendars, grouped
+   by owner, with their source and number of events */
+@container (min-width: 66rem) {
+  .calendarLayout {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 1.25rem;
+  }
+
+  .legend {
+    display: flex;
+    flex: 0 0 12rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  /* in the band of the toolbar: the calendars start level with the grid */
+  .legendHead {
+    min-height: 2.65rem;
+    padding-left: 0.5rem;
+  }
+
+  .legendTitle {
+    display: block;
+  }
+
+  .legendList {
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-bottom: 0;
+    overflow: visible;
+  }
+
+  .legendCollapsed {
+    flex-basis: 2.75rem;
+  }
+
+  .legendCollapsed .legendHead {
+    justify-content: center;
+    padding-left: 0;
+  }
+
+  .legendCollapsed .legendToggle {
+    padding: 0.35rem 0;
+  }
+
+  .legendGroup {
+    display: block;
+  }
+
+  .legendOwner {
+    display: flex;
+  }
+
+  .legendSource {
+    display: block;
+  }
+
+  .legendCount {
+    display: inline;
+  }
+
+  .legendCalendar {
+    border-radius: 12px;
+    background: none;
+  }
+
+  .legendCalendar:hover {
+    background: rgba(255, 255, 255, 0.6);
+  }
+
+  .legendToggle {
+    min-height: 2.75rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: 12px;
+  }
+
+  .legendName {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .legendFooter {
+    padding: 0 0.5rem;
+  }
+}
+
+/* ---------- Past, current and "now" ---------- */
+
+/* the events already over step back, the one in progress is ringed in its
+   calendar color: where the day stands reads at a glance */
+:global(.glass-theme) .pastEvent {
+  opacity: 0.45;
+  filter: saturate(0.55);
+  box-shadow: none;
+}
+
+:global(.glass-theme) .currentEvent {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--event-color, var(--gl-accent)), 0 6px 16px rgba(44, 62, 118, 0.25);
+}
+
+/* red, not the accent: the accent is also the default color of the events,
+   and the line vanished under them */
+:global(.glass-theme .rbc-current-time-indicator) {
+  background-color: #e5484d;
+  height: 2px;
+}
+
+:global(.glass-theme .rbc-current-time-indicator)::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e5484d;
+}
+
+:global(.glass-theme .rbc-time-gutter) {
+  position: relative;
+}
+
+.nowLabel {
+  position: absolute;
+  right: 4px;
+  z-index: 4;
+  transform: translateY(-50%);
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+.eventTime {
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+/* ---------- Phones: seven narrow columns ---------- */
+
+@media (max-width: 575.98px) {
+  /* the start time would take the whole pill: the title keeps it */
+  .eventTime {
+    display: none;
+  }
+
+  .weekHeaderNumber,
+  .weekHeaderDay {
+    display: block;
+  }
+
+  .weekHeaderDay {
+    color: var(--gl-muted);
+    font-size: 0.68rem;
+  }
+
+  /* the header row shrank back to one line and cut the day under the number */
+  :global(.glass-theme .rbc-time-header-cell) {
+    flex-shrink: 0;
+  }
+
+  :global(.glass-theme .rbc-time-header-cell .rbc-header) {
+    padding: 0.35rem 0.1rem;
+  }
+
+  /* the tracked capitals of the month header were cut to "MA…" */
+  :global(.glass-theme .rbc-month-view .rbc-header) {
+    letter-spacing: 0;
+  }
+
+  /* react-big-calendar breaks words anywhere: in a column this narrow the
+     titles stacked one letter per line */
+  :global(.glass-theme .rbc-day-slot .rbc-event-content) {
+    word-wrap: normal;
+    overflow-wrap: normal;
+  }
+}
+
+/* ---------- Event card ---------- */
+
+.eventDetails {
+  position: fixed;
+  z-index: 1050;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 1.5rem));
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--gl-row-border);
+  border-radius: 14px;
+  background: var(--gl-popover-bg);
+  box-shadow: var(--gl-shadow);
+  color: var(--gl-ink);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  /* a calendar named by an email address, a word without spaces: cut
+     rather than out of the card */
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.eventDetailsTitle {
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin-bottom: 0.2rem;
+}
+
+.eventDetailsWhen::first-letter {
+  text-transform: uppercase;
+}
+
+.eventDetailsRow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.eventDetailsDot {
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--calendar-color);
+}
+
+.eventDetailsMuted {
+  color: var(--gl-muted);
+}
+
+.eventDetailsDescription {
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--gl-row-border);
+  color: var(--gl-muted);
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.eventDetailsStatus {
+  display: inline-block;
+  margin-top: 0.4rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: rgba(28, 35, 52, 0.07);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.eventDetailsStatusLive {
+  background: #e5484d;
+  color: #fff;
+}
+
+/* ---------- Day view: where each event comes from ---------- */
+
+.dayEvent {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.dayEventHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.4rem;
+}
+
+.dayEventTitle {
+  font-weight: 700;
+}
+
+.dayEventMeta,
+.dayEventInline {
+  font-weight: 500;
+  font-size: 0.72rem;
+  opacity: 0.9;
+}
+
+.dayEventBadge {
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--gl-ink);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* ---------- Agenda: Gladys' own list of the coming days ---------- */
+
+.agendaView {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.agendaEmpty {
+  padding: 1rem;
+  color: var(--gl-muted);
+}
+
+.agendaDay {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  padding: 0.85rem 1rem;
+}
+
+.agendaView > * + * {
+  border-top: 1px solid var(--gl-row-border);
+}
+
+.agendaDayToday {
+  background: rgba(61, 109, 240, 0.06);
+}
+
+.agendaDayHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding-top: 0.35rem;
+}
+
+.agendaDayNumber {
+  flex: none;
+  min-width: 2.4rem;
+  font-size: 1.85rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--gl-ink);
+}
+
+.agendaDayToday .agendaDayNumber {
+  color: var(--gl-accent);
+}
+
+.agendaDayLabel b {
+  display: block;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+
+.agendaDayLabel b::first-letter {
+  text-transform: uppercase;
+}
+
+.agendaDayLabel span {
+  display: block;
+  color: var(--gl-muted);
+  font-size: 0.8rem;
+}
+
+.agendaEvents {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.agendaOngoing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.25rem 0.6rem;
+}
+
+.agendaOngoingEvent {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.1rem 0.65rem 0.1rem 0.5rem;
+  border: 1px solid var(--gl-row-border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.agendaOngoingDot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--calendar-color);
+}
+
+.agendaEvent {
+  display: grid;
+  grid-template-columns: minmax(3.75rem, max-content) 4px minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.5rem 0.6rem;
+  border-radius: 14px;
+}
+
+.agendaEvent:focus {
+  outline: none;
+}
+
+.agendaEvent:focus-visible {
+  outline: 2px solid var(--gl-accent);
+  outline-offset: 2px;
+}
+
+.agendaEventCurrent {
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(44, 62, 118, 0.12);
+}
+
+.agendaEventPast {
+  opacity: 0.45;
+  filter: saturate(0.55);
+}
+
+.agendaTime {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.agendaTimeEnd {
+  display: block;
+  color: var(--gl-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.agendaBar {
+  align-self: stretch;
+  min-height: 2.25rem;
+  border-radius: 4px;
+  background: var(--calendar-color);
+}
+
+.agendaTitle {
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.25;
+}
+
+.agendaMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.85rem;
+  color: var(--gl-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.agendaMeta i {
+  margin-right: 0.3rem;
+}
+
+/* one line at most, the location: the event card has it all */
+.agendaLocation {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.agendaStatus {
+  color: var(--gl-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.agendaBadge {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.agendaProgress {
+  display: block;
+  width: 6.5rem;
+  height: 4px;
+  margin: 0.35rem 0 0.25rem auto;
+  border-radius: 2px;
+  background: var(--gl-row-border);
+  overflow: hidden;
+}
+
+.agendaProgress span {
+  display: block;
+  height: 100%;
+  background: #e5484d;
+}
+
+.agendaNothing {
+  padding: 0.6rem 1rem 0.6rem 12rem;
+  color: var(--gl-muted);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 767.98px) {
+  .agendaDay {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .agendaNothing {
+    padding-left: 1rem;
+  }
+
+  .agendaEvent {
+    grid-template-columns: minmax(3.5rem, max-content) 4px minmax(0, 1fr);
+  }
+
+  .agendaStatus {
+    grid-column: 3;
+    text-align: left;
+  }
+
+  .agendaProgress {
+    margin-left: 0;
+  }
 }
