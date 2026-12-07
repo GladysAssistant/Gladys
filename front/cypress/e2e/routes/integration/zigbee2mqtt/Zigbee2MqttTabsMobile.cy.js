@@ -426,7 +426,7 @@ describe('Zigbee2MQTT tabs on a phone', () => {
         .should('not.be.disabled')
         .i18n('integration.zigbee2mqtt.setup.dashboard.actions.pair')
         .click();
-      // The window asks for joining as it opens (docs/specs/zigbee2mqtt-pairing.md, D.1)
+      // The window asks for joining as it opens (zigbee2mqtt/docs/pairing.md, D.1)
       cy.get('[data-cy=z2m-pairing-screen]').should('be.visible');
       cy.wait('@permitJoin')
         .its('request.body')

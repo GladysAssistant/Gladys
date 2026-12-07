@@ -97,7 +97,9 @@ With another core member's approval, a member of `core` merges on their own:
   exposes inside an existing integration;
 - fixes and small improvements to an existing internal integration under
   `server/services/`, including a dependency bump in its `package.json`
-  when that is the fix;
+  when that is the fix, and a route or a WebSocket message that only its
+  own pages read: what belongs to an integration stays in its folder and
+  in no spec of `docs/specs/`, see "Feature specs" in `AGENTS.md`;
 - translations, and documentation inside the areas open to `core` (the
   `README.md` and `docs/` are maintainers-only);
 - tests, lint and small refactors that do not change behavior.

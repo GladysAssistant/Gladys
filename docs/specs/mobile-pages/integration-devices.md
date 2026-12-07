@@ -227,14 +227,14 @@ The integration has one page and no "Discovery": a camera is created by hand, in
 - **Devices.** The sheet links to the device in the Zigbee2MQTT interface when its address is
   known. "Edit" leads to the device page (`device-edit.md`).
 - **Discover.** **"Pair a device" is the button of the page**: it opens the pairing window on a
-  screen of its own (`zigbee2mqtt-pairing.md`, D.1). It is disabled when Zigbee2MQTT does not
-  answer, Gladys does not reach the broker, or it is not installed. The tab itself lists the
-  devices of the network not in Gladys yet and those to update. A device Zigbee2MQTT supports of
+  screen of its own (`server/services/zigbee2mqtt/docs/pairing.md`, D.1). It is disabled when
+  Zigbee2MQTT does not answer, Gladys does not reach the broker, or it is not installed. The tab
+  itself lists the devices of the network not in Gladys yet and those to update. A device Zigbee2MQTT supports of
   which Gladys only uses the battery or the signal is added all the same, and its sheet offers to
   suggest the device on the Gladys forum; with nothing but a battery it is "Not supported". The
   devices Zigbee2MQTT does not support are in a section of their own after the list
-  (`zigbee2mqtt-pairing.md`, E): one with generic features is added after a confirmation, the
-  others only offer to report them.
+  (`server/services/zigbee2mqtt/docs/pairing.md`, E): one with generic features is added after a
+  confirmation, the others only offer to report them.
 
 ## F. What does not change
 

@@ -2,7 +2,7 @@ const { PERMIT_JOIN_MAX_SECONDS } = require('./constants');
 
 /**
  * @description Whether Zigbee2mqtt allows new devices to join, and for how long still
- * (docs/specs/zigbee2mqtt-pairing.md, B.2). A number of seconds, not an end: the clocks of the browser and of the
+ * (zigbee2mqtt/docs/pairing.md, B.2). A number of seconds, not an end: the clocks of the browser and of the
  * server never meet.
  * @returns {object} `{ allowed, remainingSeconds }`, `remainingSeconds` null when closed or when the end is unknown.
  * @example

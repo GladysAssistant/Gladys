@@ -17,7 +17,7 @@ const fitsTheScreen = () =>
     expect(doc.documentElement.scrollWidth).to.be.at.most(doc.documentElement.clientWidth);
   });
 
-// The dashboard on a phone (docs/specs/zigbee2mqtt-installation.md, N.5): rows of the kit, confirmations in sheets,
+// The dashboard on a phone (zigbee2mqtt/docs/installation.md, N.5): rows of the kit, confirmations in sheets,
 // the advanced settings on a focus page
 describe('Zigbee2mqtt dashboard on a phone', () => {
   beforeEach(() => {

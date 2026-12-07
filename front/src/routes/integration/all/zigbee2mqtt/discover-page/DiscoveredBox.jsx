@@ -17,7 +17,7 @@ import { ZIGBEE2MQTT_SUPPORT, getUsage } from '../utils/support';
 const S = 'integration.zigbee2mqtt.support';
 
 // What tells which physical device a card that cannot add it is about: its model and manufacturer as Zigbee2mqtt
-// tells them, and its IEEE address when its name is not already it (docs/specs/zigbee2mqtt-pairing.md, E.5)
+// tells them, and its IEEE address when its name is not already it (zigbee2mqtt/docs/pairing.md, E.5)
 const getIdentity = device => {
   const info = device.zigbee2mqtt_info || {};
   return [
@@ -83,7 +83,7 @@ class DiscoveredBox extends Component {
     return saved;
   };
 
-  // What the card says of a device it cannot add as is (docs/specs/zigbee2mqtt-pairing.md, E.4): its explanation, and
+  // What the card says of a device it cannot add as is (zigbee2mqtt/docs/pairing.md, E.4): its explanation, and
   // the report it can make (none for a failed identification)
   renderNotUsable({ device, support, isMobile, dictionary }) {
     const notice = (id, dataCy) =>

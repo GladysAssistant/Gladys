@@ -1,12 +1,14 @@
 # Zigbee2mqtt installation in the background
 
-> **Living specification — source of truth.** This document specifies how Gladys installs and updates
-> the Zigbee2mqtt and MQTT broker containers: the `installation` and `prefetch` of the status, the
-> `zigbee2mqtt.install-progress` WebSocket message, the setup and prefetch routes and their 409, the
-> installation job, the image downloads, the update at start-up, the USB dongle (K), the setup wizard
-> of a first installation (M) and the dashboard of a configured one (N). **Rule: a PR that changes
-> the design or a contract described here modifies this file in the same diff; a bug fix or a small
-> adjustment that changes neither leaves it alone** (see "Feature specs" in `AGENTS.md`).
+> **Design document of the Zigbee2mqtt integration — source of truth.** It specifies how Gladys
+> installs and updates the Zigbee2mqtt and MQTT broker containers: the `installation` and `prefetch`
+> of the status, the `zigbee2mqtt.install-progress` WebSocket message, the setup and prefetch routes
+> and their 409, the installation job, the image downloads, the update at start-up, the USB dongle
+> (K), the setup wizard of a first installation (M) and the dashboard of a configured one (N).
+> **Rule: a PR that changes the design or a contract described here modifies this file in the same
+> diff; a bug fix or a small adjustment that changes neither leaves it alone.** It lives in the
+> folder of the integration, open to the core team like its code (see "What belongs to an internal
+> integration stays in its folder" in `AGENTS.md`).
 >
 > Status: **implemented** (PR #3351; USB dongle, K: PR #3395; setup wizard, M, stop / start /
 > restart, E.4, and dashboard, N: PR #3402).
@@ -168,7 +170,7 @@ Gladys, `{ status: 409, code: 'CONFLICT', error }`, whose message is
 | `POST /z2m/start`   | authenticated | 409 when busy; 400 while stopped by the user (E.4), or when no coordinator of the adapter mode is configured                                                                                                                                                                                                                                                                                         |
 | `GET /status`       | authenticated | carries `installation`, `prefetch` and the fields of E.3                                                                                                                                                                                                                                                                                                                                             |
 | `GET /adapter`      | authenticated | the coordinator models, each with how the wizard shows it (E.3)                                                                                                                                                                                                                                                                                                                                      |
-| `POST /permit_join` | authenticated | body `{ value }` (boolean, optional): `true` allows new devices to join for 254 s, `false` forbids it, no value toggles; another value → 400; without a connection to the broker → 400 `SERVICE_NOT_CONFIGURED`; Zigbee2mqtt not answering the health check → 400 `ZIGBEE2MQTT_NOT_ANSWERING`. It only publishes the request: what Zigbee2mqtt answers is broadcast as `zigbee2mqtt.permit-join` ([zigbee2mqtt-pairing.md](./zigbee2mqtt-pairing.md), B), never the request itself |
+| `POST /permit_join` | authenticated | body `{ value }` (boolean, optional): `true` allows new devices to join for 254 s, `false` forbids it, no value toggles; another value → 400; without a connection to the broker → 400 `SERVICE_NOT_CONFIGURED`; Zigbee2mqtt not answering the health check → 400 `ZIGBEE2MQTT_NOT_ANSWERING`. It only publishes the request: what Zigbee2mqtt answers is broadcast as `zigbee2mqtt.permit-join` ([pairing.md](./pairing.md), B), never the request itself |
 
 ### E.2 Job
 
@@ -194,7 +196,7 @@ Fields of the status:
 | `networkModeValid`       | true only once init checked the host network of Docker, with an external broker too                                                                                                                                                                                                                 |
 
 `bridge/info` also tells whether joining is permitted: a change sends `zigbee2mqtt.permit-join`
-(`{ allowed, remainingSeconds }`, [zigbee2mqtt-pairing.md](./zigbee2mqtt-pairing.md), B).
+(`{ allowed, remainingSeconds }`, [pairing.md](./pairing.md), B).
 
 **Coordinator models.** `GET /adapter` gives each model of the list (`{ label, configKey }`, the
 label being what the setup stores) its `brand`, `displayName` (commercial name, the label when there
@@ -468,7 +470,7 @@ external broker: connection, check, network, first device).
   driver, the coordinator firmware and the duration; with an external broker, the broker,
   `z2mVersion` and `deviceCount`. The user pairs a first device or leaves ("Later").
 - **④ First device.** The pairing window
-  ([zigbee2mqtt-pairing.md](./zigbee2mqtt-pairing.md), D), which asks for joining as the step opens.
+  ([pairing.md](./pairing.md), D), which asks for joining as the step opens.
 
 ### M.3 On a phone
 
@@ -510,10 +512,10 @@ The dashboard shows the first state that applies:
 
 - **Devices to add.** Online, a link to the Discover tab counts the devices of the network not added
   to Gladys (`GET /discovered` with `filter_existing: false`, those without `id`; the `native` ones
-  only, [zigbee2mqtt-pairing.md](./zigbee2mqtt-pairing.md) E.5), kept up to date by the
+  only, [pairing.md](./pairing.md) E.5), kept up to date by the
   `zigbee2mqtt.discover` messages.
 - **Pair** opens the pairing window on a screen of its own
-  ([zigbee2mqtt-pairing.md](./zigbee2mqtt-pairing.md), D), which asks for joining as it opens.
+  ([pairing.md](./pairing.md), D), which asks for joining as it opens.
 - **A status that cannot be read** shows an error instead of a state guessed from an empty status.
 - **Alerts.** An update waiting for its images (`updatePending`, G), the ezsp driver note (after a
   fallback), the success of an installation followed (J).

@@ -1,16 +1,17 @@
 # Zigbee2mqtt pairing window
 
-> **Living specification — source of truth.** This document specifies how a user pairs Zigbee devices
-> from Gladys: permit joining with its countdown (B), the pairing registry the server keeps from the
-> events of Zigbee2mqtt (C), the `zigbee2mqtt.permit-join` and `zigbee2mqtt.pairing` WebSocket
-> messages and the routes that go with them (B, C), the pairing window of the setup wizard and the
-> dashboard (D) and the devices Zigbee2mqtt does not support (E). **Rule: a PR that changes the
-> design or a contract described here modifies this file in the same diff; a bug fix or a small
-> adjustment that changes neither leaves it alone** (see "Feature specs" in `AGENTS.md`).
+> **Design document of the Zigbee2mqtt integration — source of truth.** It specifies how a user
+> pairs Zigbee devices from Gladys: permit joining with its countdown (B), the pairing registry the
+> server keeps from the events of Zigbee2mqtt (C), the `zigbee2mqtt.permit-join` and
+> `zigbee2mqtt.pairing` WebSocket messages and the routes that go with them (B, C), the pairing
+> window of the setup wizard and the dashboard (D) and the devices Zigbee2mqtt does not support (E).
+> **Rule: a PR that changes the design or a contract described here modifies this file in the same
+> diff; a bug fix or a small adjustment that changes neither leaves it alone.** It lives in the
+> folder of the integration, open to the core team like its code (see "What belongs to an internal
+> integration stays in its folder" in `AGENTS.md`).
 >
 > Status: B to D **implemented** (#3427); E **implemented** (#3451). The setup wizard and the
-> dashboard themselves are specified in [zigbee2mqtt-installation.md](./zigbee2mqtt-installation.md)
-> (M, N).
+> dashboard themselves are specified in [installation.md](./installation.md) (M, N).
 
 ## A. Context
 

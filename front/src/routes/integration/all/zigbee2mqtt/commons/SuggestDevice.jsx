@@ -8,7 +8,7 @@ const S = 'integration.zigbee2mqtt.support';
 
 /**
  * @description The URL of a prefilled topic of the Gladys forum, for a model Zigbee2mqtt knows and of which Gladys
- * only uses secondary features, or none (docs/specs/zigbee2mqtt-pairing.md, E.4 b).
+ * only uses secondary features, or none (zigbee2mqtt/docs/pairing.md, E.4 b).
  * @param {object} device - A device of GET /discovered, with its `zigbee2mqtt_info`.
  * @param {object} dictionary - The dictionary of the language of the user.
  * @returns {string} The URL.
