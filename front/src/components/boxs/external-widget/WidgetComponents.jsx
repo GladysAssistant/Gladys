@@ -81,13 +81,15 @@ const TileValue = ({ component, feature, language }) => {
 // stays light and themable (no chart library for a tile)
 const GAUGE_RADIUS = 34;
 const GAUGE_ARC_LENGTH = (2 * Math.PI * GAUGE_RADIUS * 270) / 360;
-// inside of the arc at its center: 60 of the 88 viewBox units (the radius
-// less half the stroke), less a margin of 2 on each side
-const GAUGE_INSIDE_RATIO = 56 / 88;
+// inside of the arc: a circle of diameter 60 of the 88 viewBox units (the
+// radius less half the stroke), less a margin of 2 all around
+const GAUGE_INSIDE_DIAMETER_RATIO = 56 / 88;
 
-// A value wider than the inside of the arc ("1 250 W") is scaled down to fit
-// it. It is measured, as its width depends on the number format of the
-// language and on the unit, and measured again when the tile is resized.
+// A value too wide for the inside of the arc ("1 250 W") is scaled down to fit
+// it: the box of the text, corners included, stays in the inside circle, so
+// its diagonal fits the diameter. It is measured, as its width depends on the
+// number format of the language and on the unit, and measured again when the
+// tile is resized.
 class Gauge extends Component {
   state = { scale: 1 };
 
@@ -110,14 +112,14 @@ class Gauge extends Component {
   }
 
   fitValue = () => {
-    const valueWidth = this.valueElement.offsetWidth;
-    const insideWidth = this.svgElement.clientWidth * GAUGE_INSIDE_RATIO;
+    const { offsetWidth, offsetHeight } = this.valueElement;
+    const insideDiameter = this.svgElement.getBoundingClientRect().width * GAUGE_INSIDE_DIAMETER_RATIO;
     // a gauge not laid out yet (a hidden dashboard tab) has no width: the
     // value keeps its scale instead of a scale of 0, until it is measured again
-    if (insideWidth === 0) {
+    if (insideDiameter === 0) {
       return;
     }
-    const scale = valueWidth > insideWidth ? insideWidth / valueWidth : 1;
+    const scale = Math.min(1, insideDiameter / Math.hypot(offsetWidth, offsetHeight));
     if (Math.abs(scale - this.state.scale) > 0.01) {
       this.setState({ scale });
     }
