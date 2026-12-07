@@ -18,6 +18,11 @@ const PEAK_STATES = {
 const HISTORY_DAYS = 3 * 365;
 const HISTORY_TAKE = 1000000;
 const PUBLISH_CRON = '0 15 11,17 * * *';
+// Tomorrow's colour is announced around 11:00 Paris time. The today / tomorrow answer carries no
+// date and the Gladys Plus client caches it 30 minutes whatever the day: it is only read from
+// 11:00 to 23:30, where its "tomorrow" is the next day without doubt.
+const TOMORROW_FROM_MINUTES = 11 * 60;
+const TOMORROW_UNTIL_MINUTES = 23 * 60 + 30;
 
 module.exports = function EdfTempoService(gladys, serviceId) {
   const dayjs = require('dayjs');
@@ -30,24 +35,56 @@ module.exports = function EdfTempoService(gladys, serviceId) {
   /**
    * @description Publish the Tempo colours into the `tempo` tariff calendar (internal
    * provider of the energy contracts, docs/specs/energy-contracts.md 9.2): declares the
-   * calendar, then upserts every day returned by Gladys Plus since the last known day.
+   * calendar, then upserts every day returned by Gladys Plus since the last known day, and
+   * tomorrow's colour once it is known. Each source may fail alone: what the other one gave is
+   * still published, except tomorrow's colour when the history fails while the calendar does not
+   * hold today yet (nothing is published, the next run asks for the missing days again).
    * @returns {Promise<object|null>} The publication result, null when nothing to publish.
    * @example
    * await publishTempoCalendar();
    */
   async function publishTempoCalendar() {
+    // the clock is read before any network call
+    const now = dayjs().tz('Europe/Paris');
     const { calendar } = await gladys.energyContract.declareCalendar(TEMPO_CALENDAR, serviceId);
     const from = calendar.last_at
       ? dayjs(calendar.last_at)
           .tz('Europe/Paris')
           .subtract(2, 'day')
-      : dayjs()
-          .tz('Europe/Paris')
-          .subtract(HISTORY_DAYS, 'day');
-    const days = await gladys.gateway.getEdfTempoHistorical(from.format('YYYY-MM-DD'), HISTORY_TAKE);
-    const entries = (days || [])
-      .filter((day) => TEMPO_CALENDAR.values.includes(day.day_type))
-      .map((day) => ({ date: day.created_at, value: day.day_type }));
+      : now.subtract(HISTORY_DAYS, 'day');
+    // one colour per date: a day given twice is published once, tomorrow's answer winning
+    const colours = new Map();
+    try {
+      const days = await gladys.gateway.getEdfTempoHistorical(from.format('YYYY-MM-DD'), HISTORY_TAKE);
+      (days || [])
+        .filter((day) => TEMPO_CALENDAR.values.includes(day.day_type))
+        .forEach((day) => colours.set(day.created_at, day.day_type));
+    } catch (e) {
+      // the next runs only ask for the days after the last known one: publishing tomorrow alone
+      // while the calendar does not hold today yet would leave the missing days out for good
+      const lastKnownDay = calendar.last_at
+        ? dayjs(calendar.last_at)
+            .tz('Europe/Paris')
+            .format('YYYY-MM-DD')
+        : null;
+      if (lastKnownDay === null || lastKnownDay < now.format('YYYY-MM-DD')) {
+        throw e;
+      }
+      logger.warn(`EDF Tempo: unable to get the colours history (${e.message})`);
+    }
+    // the history stops at today: tomorrow's colour comes from the today / tomorrow answer
+    const minutes = now.hour() * 60 + now.minute();
+    if (minutes >= TOMORROW_FROM_MINUTES && minutes < TOMORROW_UNTIL_MINUTES) {
+      try {
+        const { tomorrow } = await gladys.gateway.getEdfTempo();
+        if (TEMPO_CALENDAR.values.includes(tomorrow)) {
+          colours.set(now.add(1, 'day').format('YYYY-MM-DD'), tomorrow);
+        }
+      } catch (e) {
+        logger.warn(`EDF Tempo: unable to get tomorrow's colour (${e.message})`);
+      }
+    }
+    const entries = Array.from(colours, ([date, value]) => ({ date, value }));
     if (entries.length === 0) {
       logger.info('EDF Tempo: no colour to publish');
       return null;
