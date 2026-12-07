@@ -45,6 +45,10 @@ function setupGateway(gladys, routes) {
       send: cb,
       json: cb,
       status: () => res,
+      // the answer travels in a websocket message: a header means nothing here, and
+      // a controller setting one must not crash for that. `setHeader` is left out on
+      // purpose: its absence is how a controller tells this response from an HTTP one
+      set: () => res,
     };
     let found = false;
     let results;
