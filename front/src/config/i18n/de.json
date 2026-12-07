@@ -5831,7 +5831,7 @@
     "deleteUserError": "Dieser Benutzer konnte nicht gelöscht werden.",
     "plus": {
       "title": "Fernzugriff mit Gladys Plus",
-      "description": "Um Gladys von außerhalb zu steuern, braucht eine Person ein Gladys-Plus-Konto, das mit ihrem Gladys-Benutzer verknüpft ist, und du musst ihre Verschlüsselungsschlüssel hier, bei dir zu Hause, autorisieren. Alles passiert auf dieser Seite: einladen, verfolgen, autorisieren.",
+      "description": "Um Gladys von außerhalb zu steuern, braucht eine Person ein Gladys-Plus-Konto, das mit ihrem Gladys-Benutzer verknüpft ist, und du musst ihre Verschlüsselungsschlüssel hier, bei dir zu Hause, autorisieren. Alles passiert auf dieser Seite: einladen, verfolgen, autorisieren. Diese Konten sind in deinem Abonnement enthalten: Es fallen keine zusätzlichen Kosten pro Person an.",
       "whyTitle": "Warum muss ich Schlüssel autorisieren?",
       "whyText": "Jeder Gladys-Plus-Benutzer besitzt eigene Verschlüsselungsschlüssel. Indem du einen Benutzer autorisierst, bestätigst du lokal auf deiner Instanz, dass seine Schlüssel akzeptiert werden: Diese lokale Validierung schützt dein Zuhause vor Man-in-the-Middle-Angriffen. <b>Niemand, nicht einmal die Gladys-Plus-Server, kann ohne diese bei dir zu Hause durchgeführte Validierung Zugriff auf deine Instanz gewähren.</b>",
       "whyKeysChangedText": "Die Schlüssel eines Benutzers ändern sich, wenn er sein Gladys-Plus-Passwort zurücksetzt: Sein Zugriff wird dann aus Sicherheitsgründen automatisch widerrufen und er wird als \"Schlüssel geändert\" angezeigt. Prüfe mit ihm, dass die neuen Fingerabdrücke mit denen auf seiner Gladys-Plus-Seite übereinstimmen, und autorisiere ihn dann erneut.",
@@ -5889,7 +5889,7 @@
       "unlinkedTitle": "Gladys-Plus-Konten ohne verknüpften Benutzer",
       "unlinkedHint": "Diese Personen gehören zu deinem Gladys-Plus-Konto, sind aber noch keinem Gladys-Benutzer zugeordnet: Ihre Einladung ist ausstehend, oder sie haben ihren Gladys-Benutzer bei Gladys Plus noch nicht gewählt.",
       "invite": {
-        "description": "{{name}} erhält eine E-Mail, um ein Gladys-Plus-Konto zu erstellen. Dieses Konto wird automatisch mit diesem Gladys-Benutzer verknüpft: Es muss kein Benutzer gewählt werden, und niemand kann den eines anderen wählen.",
+        "description": "{{name}} erhält eine E-Mail, um ein Gladys-Plus-Konto zu erstellen. Dieses Konto wird automatisch mit diesem Gladys-Benutzer verknüpft: Es muss kein Benutzer gewählt werden, und niemand kann den eines anderen wählen. Es ist in deinem Abonnement enthalten, ohne Zusatzkosten. Es muss über den Link in dieser E-Mail erstellt werden: Eine Registrierung auf der Gladys-Plus-Website würde ein separates Konto mit eigenem Abonnement erstellen.",
         "emailLabel": "E-Mail",
         "emailPlaceholder": "name@beispiel.de",
         "invalidEmail": "Diese E-Mail-Adresse ist ungültig.",
@@ -6500,7 +6500,7 @@
       }
     },
     "plansTitle": "Zwei Tarife, ohne Überraschung",
-    "plansSubtitle": "Lite für das Wesentliche, Plus für die volle Erfahrung. Du kannst jederzeit zwischen den Tarifen wechseln.",
+    "plansSubtitle": "Ein Abonnement pro Zuhause, für den ganzen Haushalt. Lite für das Wesentliche, Plus für die volle Erfahrung. Du kannst jederzeit zwischen den Tarifen wechseln.",
     "perMonth": "/ Monat",
     "litePlan": {
       "name": "Lite",
@@ -6512,7 +6512,7 @@
         "offlineAlert": "E-Mail-Benachrichtigung, wenn deine Gladys offline ist",
         "voiceAssistants": "Google Home & Amazon Alexa",
         "openApi": "Offene REST-API",
-        "familyAccounts": "Konten für die ganze Familie"
+        "familyAccounts": "Konten für die ganze Familie, ohne Zusatzkosten"
       }
     },
     "plusPlan": {

@@ -5831,7 +5831,7 @@
     "deleteUserError": "Impossible de supprimer cet utilisateur.",
     "plus": {
       "title": "Accès à distance avec Gladys Plus",
-      "description": "Pour contrôler Gladys depuis l'extérieur, une personne a besoin d'un compte Gladys Plus lié à son utilisateur Gladys, et vous devez autoriser ses clés de chiffrement ici, chez vous. Tout se passe sur cette page : inviter, suivre, autoriser.",
+      "description": "Pour contrôler Gladys depuis l'extérieur, une personne a besoin d'un compte Gladys Plus lié à son utilisateur Gladys, et vous devez autoriser ses clés de chiffrement ici, chez vous. Tout se passe sur cette page : inviter, suivre, autoriser. Ces comptes sont inclus dans votre abonnement : aucun coût supplémentaire par personne.",
       "whyTitle": "Pourquoi dois-je autoriser des clés ?",
       "whyText": "Chaque utilisateur Gladys Plus possède ses propres clés de chiffrement. En autorisant un utilisateur, vous validez localement, sur votre instance, que ses clés sont acceptées : c'est cette validation locale qui protège votre maison des attaques « de l'homme du milieu » (man-in-the-middle). <b>Personne, pas même les serveurs Gladys Plus, ne peut donner accès à votre instance sans cette validation faite chez vous.</b>",
       "whyKeysChangedText": "Les clés d'un utilisateur changent lorsqu'il réinitialise son mot de passe Gladys Plus : son accès est alors automatiquement révoqué par sécurité et il apparaît comme « Clés modifiées ». Vérifiez avec lui que les nouvelles empreintes correspondent à celles affichées sur sa page Gladys Plus, puis autorisez-le à nouveau.",
@@ -5889,7 +5889,7 @@
       "unlinkedTitle": "Comptes Gladys Plus non liés à un utilisateur",
       "unlinkedHint": "Ces personnes font partie de votre compte Gladys Plus mais ne sont pas encore rattachées à un utilisateur Gladys : leur invitation est en attente, ou elles n'ont pas encore choisi leur utilisateur Gladys sur Gladys Plus.",
       "invite": {
-        "description": "{{name}} recevra un e-mail pour créer son compte Gladys Plus. Ce compte sera automatiquement lié à cet utilisateur Gladys : pas d'utilisateur à choisir, et personne ne peut choisir celui d'un autre.",
+        "description": "{{name}} recevra un e-mail pour créer son compte Gladys Plus. Ce compte sera automatiquement lié à cet utilisateur Gladys : pas d'utilisateur à choisir, et personne ne peut choisir celui d'un autre. Il est inclus dans votre abonnement, sans coût supplémentaire. Il doit être créé depuis le lien de cet e-mail : s'inscrire sur le site de Gladys Plus créerait un compte séparé, avec son propre abonnement.",
         "emailLabel": "E-mail",
         "emailPlaceholder": "prenom@exemple.fr",
         "invalidEmail": "Cette adresse e-mail n'est pas valide.",
@@ -6500,7 +6500,7 @@
       }
     },
     "plansTitle": "Deux formules, sans surprise",
-    "plansSubtitle": "Lite pour l'essentiel, Plus pour l'expérience complète. Tu peux passer de l'une à l'autre à tout moment.",
+    "plansSubtitle": "Un seul abonnement par maison, pour tout le foyer. Lite pour l'essentiel, Plus pour l'expérience complète. Tu peux passer de l'une à l'autre à tout moment.",
     "perMonth": "/ mois",
     "litePlan": {
       "name": "Lite",
@@ -6512,7 +6512,7 @@
         "offlineAlert": "Alerte email si ta Gladys est hors ligne",
         "voiceAssistants": "Google Home & Amazon Alexa",
         "openApi": "API REST ouverte",
-        "familyAccounts": "Comptes pour toute la famille"
+        "familyAccounts": "Comptes pour toute la famille, sans surcoût"
       }
     },
     "plusPlan": {
