@@ -52,6 +52,9 @@ async function init() {
 
   await this.commissioningController.start();
   logger.info('Matter controller started');
+  // the last contact of the nodes lost before Gladys restarted
+  await this.loadLastContacts();
+  this.startSavingLastContacts();
   // Refresh devices in the background to avoid blocking Gladys startup
   // Store the promise so it can be awaited in tests
   this.refreshDevicesPromise = this.refreshDevices().catch((err) => {
