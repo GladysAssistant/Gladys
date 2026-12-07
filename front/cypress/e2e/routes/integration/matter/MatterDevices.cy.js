@@ -43,7 +43,7 @@ describe('Matter devices', () => {
     ]
   };
 
-  const visitWithPairedDevice = (device, { gladys = gladysDevice, nodes = [] } = {}) => {
+  const visitWithPairedDevice = (device, { gladys = gladysDevice, gladysDevices = [gladys], nodes = [] } = {}) => {
     cy.intercept(
       { method: 'GET', url: `${serverUrl}/api/v1/service/matter/variable/MATTER_ENABLED` },
       { body: { value: 'true' } }
@@ -51,8 +51,11 @@ describe('Matter devices', () => {
     // like the server, the search only matches the name of the Gladys device (and its external_id)
     cy.intercept({ method: 'GET', url: `${serverUrl}/api/v1/service/matter/device*` }, req => {
       const { search } = req.query;
-      const matches = !search || gladys.name.toLowerCase().includes(String(search).toLowerCase());
-      req.reply({ body: matches ? [gladys] : [] });
+      req.reply({
+        body: gladysDevices.filter(
+          gladysDev => !search || gladysDev.name.toLowerCase().includes(String(search).toLowerCase())
+        )
+      });
     });
     cy.intercept({ method: 'GET', url: `${serverUrl}/api/v1/service/matter/node` }, { body: nodes });
     cy.intercept({ method: 'GET', url: `${serverUrl}/api/v1/service/matter/paired-device` }, { body: [device] }).as(
@@ -283,6 +286,177 @@ describe('Matter devices', () => {
         'Washing machine index',
         i18n.deviceFeatureCategory['energy-sensor'].power
       ]);
+    });
+  });
+
+  // A sensor added before as one device per endpoint (temperature on endpoint 1, humidity on
+  // endpoint 2): Matter now publishes one device for the product
+  // (server/services/matter/docs/names-and-nodes.md, A.4)
+  const sensorFeature = (nodeId, endpoint, cluster, fields) => ({
+    category: cluster === 1026 ? 'temperature-sensor' : 'humidity-sensor',
+    type: 'decimal',
+    external_id: `matter:${nodeId}:${endpoint}:${cluster}`,
+    selector: `matter-${nodeId}-${endpoint}-${cluster}`,
+    read_only: true,
+    keep_history: true,
+    has_feedback: false,
+    min: -100,
+    max: 100,
+    ...fields
+  });
+  const sensorParams = [{ name: 'UNIQUE_ID', value: 'sensor-unique-id' }];
+  const temperatureDevice = {
+    id: 'temperature-device-id',
+    name: 'Bedroom temperature',
+    selector: 'bedroom-temperature',
+    external_id: 'matter:1234:1',
+    room_id: 'room-id',
+    features: [sensorFeature(1234, 1, 1026, { id: 'temperature-id', name: 'Temperature', selector: 'bedroom-temp' })],
+    params: sensorParams
+  };
+  const humidityDevice = {
+    id: 'humidity-device-id',
+    name: 'Bedroom humidity',
+    selector: 'bedroom-humidity',
+    external_id: 'matter:1234:2',
+    room_id: 'room-id',
+    features: [sensorFeature(1234, 2, 1029, { id: 'humidity-id', name: 'Humidity', selector: 'bedroom-hum' })],
+    params: sensorParams
+  };
+  const pairedSensor = (nodeId = 1234) => ({
+    name: 'Gladys Labs (Sensor) 1',
+    external_id: `matter:${nodeId}:1`,
+    features: [
+      sensorFeature(nodeId, 1, 1026, { name: 'TemperatureMeasurement - 1' }),
+      sensorFeature(nodeId, 2, 1029, { name: 'RelativeHumidityMeasurement - 2' })
+    ],
+    params: sensorParams,
+    matter_naming: { product: 'Sensor', role: 'temperature', index: 1, count: 1, alone: true }
+  });
+
+  it('should regroup the devices of a product, after a confirmation', () => {
+    const i18n = Cypress.env('i18n');
+    visitWithPairedDevice(pairedSensor(), { gladysDevices: [temperatureDevice, humidityDevice] });
+    cy.intercept({ method: 'DELETE', url: `${serverUrl}/api/v1/device/bedroom-humidity` }, { body: {} }).as(
+      'deleteDevice'
+    );
+    cy.intercept({ method: 'POST', url: `${serverUrl}/api/v1/device` }, req => {
+      req.reply(req.body);
+    }).as('saveDevice');
+
+    // the card names the device it is saved under and the device it replaces
+    cy.get('[data-cy=matter-paired-device]')
+      .should('have.length', 1)
+      .find('.card-header')
+      .should('contain', 'Bedroom temperature');
+    cy.get('[data-cy=matter-paired-device-regroup-notice]')
+      .should('contain', 'Bedroom humidity')
+      .and('not.contain', 'Bedroom temperature');
+    cy.get('[data-cy=matter-paired-device-save]').should('not.exist');
+
+    // nothing is deleted without a confirmation
+    cy.get('[data-cy=matter-paired-device-regroup]')
+      .i18n('integration.matter.device.regroup')
+      .click();
+    cy.get('[data-cy=matter-regroup-confirm]')
+      .should('contain', i18n.integration.matter.device.regroupConfirmTitle)
+      .and('contain', 'Bedroom humidity');
+    cy.get('[data-cy=matter-regroup-confirm] [data-cy=confirm-sheet-cancel]').click();
+    cy.get('[data-cy=matter-regroup-confirm]').should('not.exist');
+    cy.get('@deleteDevice.all').should('have.length', 0);
+
+    cy.get('[data-cy=matter-paired-device-regroup]').click();
+    cy.get('[data-cy=matter-regroup-confirm] [data-cy=confirm-sheet-confirm]').click();
+
+    cy.wait('@deleteDevice');
+    cy.wait('@saveDevice').then(({ request }) => {
+      const { body } = request;
+      // the device of the first endpoint is kept, with its name, its room and the history of its feature
+      expect(body).to.have.property('id', 'temperature-device-id');
+      expect(body).to.have.property('name', 'Bedroom temperature');
+      expect(body).to.have.property('room_id', 'room-id');
+      expect(body).to.have.property('external_id', 'matter:1234:1');
+      // the server matches the features of the device by external_id: the one of endpoint 1 keeps
+      // its name and its history, the one of endpoint 2 is new to this device
+      expect(body.features.map(f => f.external_id)).to.deep.equal(['matter:1234:1:1026', 'matter:1234:2:1029']);
+      expect(body.features[0]).to.have.property('name', 'Temperature');
+    });
+    cy.get('@deleteDevice.all').should('have.length', 1);
+  });
+
+  it('should tell to regroup again when a device to regroup is deleted in the background', () => {
+    visitWithPairedDevice(pairedSensor(), { gladysDevices: [temperatureDevice, humidityDevice] });
+    cy.intercept(
+      { method: 'DELETE', url: `${serverUrl}/api/v1/device/bedroom-humidity` },
+      { statusCode: 400, body: { status: 400, message: '5000000 states in DB. Too much states!' } }
+    ).as('deleteDevice');
+    cy.intercept({ method: 'POST', url: `${serverUrl}/api/v1/device` }, req => {
+      req.reply(req.body);
+    }).as('saveDevice');
+
+    cy.get('[data-cy=matter-paired-device-regroup]').click();
+    cy.get('[data-cy=matter-regroup-confirm] [data-cy=confirm-sheet-confirm]').click();
+
+    cy.wait('@deleteDevice');
+    cy.get('[data-cy=matter-paired-device]').i18n('integration.matter.error.regroupDeletionScheduled');
+    // the device of the product is not saved while the former one still holds a feature
+    cy.get('@saveDevice.all').should('have.length', 0);
+    cy.get('[data-cy=matter-paired-device-regroup]').should('exist');
+  });
+
+  it('should keep the features of every endpoint when a regrouped device is re-paired', () => {
+    const regroupedDevice = {
+      ...temperatureDevice,
+      name: 'Bedroom sensor',
+      features: [...temperatureDevice.features, ...humidityDevice.features]
+    };
+    visitWithPairedDevice(pairedSensor(5678), { gladysDevices: [regroupedDevice] });
+    cy.intercept({ method: 'POST', url: `${serverUrl}/api/v1/device` }, req => {
+      req.reply(req.body);
+    }).as('saveDevice');
+
+    // the device of the former node is replaced, there is nothing to regroup
+    cy.get('[data-cy=matter-paired-device-regroup]').should('not.exist');
+    cy.get('[data-cy=matter-paired-device-replace]').click();
+
+    cy.wait('@saveDevice').then(({ request }) => {
+      const { body } = request;
+      expect(body).to.have.property('id', 'temperature-device-id');
+      expect(body).to.have.property('name', 'Bedroom sensor');
+      expect(body).to.have.property('external_id', 'matter:5678:1');
+      // the feature of endpoint 2 keeps its id and its history too
+      expect(body.features.map(f => f.external_id)).to.deep.equal(['matter:5678:1:1026', 'matter:5678:2:1029']);
+      expect(body.features.map(f => f.id)).to.deep.equal(['temperature-id', 'humidity-id']);
+      expect(body.features.map(f => f.name)).to.deep.equal(['Temperature', 'Humidity']);
+    });
+  });
+
+  it('should regroup the devices of a product from its phone row, after a confirmation', () => {
+    cy.viewport('iphone-x');
+    visitWithPairedDevice(pairedSensor(), { gladysDevices: [temperatureDevice, humidityDevice] });
+    cy.intercept({ method: 'DELETE', url: `${serverUrl}/api/v1/device/bedroom-humidity` }, { body: {} }).as(
+      'deleteDevice'
+    );
+    cy.intercept({ method: 'POST', url: `${serverUrl}/api/v1/device` }, req => {
+      req.reply(req.body);
+    }).as('saveDevice');
+
+    cy.get('[data-cy=matter-paired-device-row]')
+      .should('have.length', 1)
+      .and('contain', 'Bedroom temperature')
+      .click();
+    cy.get('[data-cy=matter-paired-device-regroup-notice]').should('contain', 'Bedroom humidity');
+    cy.get('[data-cy=integration-device-primary]')
+      .i18n('integration.matter.device.regroup')
+      .click();
+    cy.get('[data-cy=integration-device-primary-confirm]').should('contain', 'Bedroom humidity');
+    cy.get('[data-cy=integration-device-primary-confirm] [data-cy=confirm-sheet-confirm]').click();
+
+    cy.wait('@deleteDevice');
+    cy.wait('@saveDevice').then(({ request }) => {
+      const { body } = request;
+      expect(body).to.have.property('id', 'temperature-device-id');
+      expect(body.features.map(f => f.external_id)).to.deep.equal(['matter:1234:1:1026', 'matter:1234:2:1029']);
     });
   });
 
