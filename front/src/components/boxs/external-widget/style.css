@@ -219,13 +219,14 @@
   transition: stroke-dasharray 0.4s ease;
 }
 
-/* centered on y = 50 of the viewBox (which ends at the round caps of the
-   arc, y = 66), between the two arc ends */
+/* centered on the center of the arc circle, y = 62 - sqrt(34² - 24²) ≈ 37.9
+   of the viewBox (which ends at the round caps of the arc, y = 66), where
+   the inside of the arc is the widest */
 .gaugeValue {
   position: absolute;
   left: 0;
   right: 0;
-  top: 75.75%;
+  top: 57.45%;
   transform: translateY(-50%);
 }
 
