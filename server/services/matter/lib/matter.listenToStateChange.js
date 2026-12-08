@@ -177,6 +177,13 @@ async function listenToStateChange(nodeId, devicePath, device) {
     this.stateChangeListeners.add(windowCover);
     // Subscribe to change in position
     windowCover.addCurrentPositionLiftPercent100thsAttributeListener((value) => {
+      if (value === null || value === undefined) {
+        // CurrentPositionLiftPercent100ths is nullable (cover not calibrated yet,
+        // or right after a power cut); reporting (10000 - null) / 100 = 100 would
+        // broadcast a bogus fully-open position
+        logger.debug('Matter: WindowCovering position is unknown, not emitting a state');
+        return;
+      }
       logger.debug(`Matter: WindowCovering attribute changed to ${value}`);
       this.gladys.event.emit(EVENTS.DEVICE.NEW_STATE, {
         device_feature_external_id: `matter:${nodeId}:${devicePath}:${WindowCovering.Complete.id}:position`,

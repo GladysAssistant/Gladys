@@ -125,7 +125,10 @@ async function readInitialDeviceStates(nodeId, devicePath, device) {
   const windowCover = device.getClusterClientById(WindowCovering.Complete.id);
   if (windowCover) {
     const value = await safeReadAttribute(() => windowCover.getCurrentPositionLiftPercent100thsAttribute());
-    if (value !== undefined) {
+    if (value !== null && value !== undefined) {
+      // CurrentPositionLiftPercent100ths is nullable (cover not calibrated yet, or
+      // right after a power cut); (10000 - null) / 100 = 100 would report a bogus
+      // fully-open position
       // Matter lift percent100ths (0 = fully open, 10000 = fully closed) is the
       // mirror of the gladys position (0 = closed, 100 = open)
       emitState(`matter:${nodeId}:${devicePath}:${WindowCovering.Complete.id}:position`, (10000 - value) / 100);

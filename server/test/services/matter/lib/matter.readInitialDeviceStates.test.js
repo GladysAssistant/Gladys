@@ -486,10 +486,12 @@ describe('Matter.readInitialDeviceStates', () => {
     });
   });
 
-  it('should skip undefined window cover, humidity and thermostat readings', async () => {
+  it('should skip null and undefined window cover, humidity and thermostat readings', async () => {
     const clusterClients = {
       [WindowCovering.Complete.id]: {
-        getCurrentPositionLiftPercent100thsAttribute: fake.resolves(undefined),
+        // CurrentPositionLiftPercent100ths is nullable: a null position is unknown,
+        // not fully open
+        getCurrentPositionLiftPercent100thsAttribute: fake.resolves(null),
       },
       [RelativeHumidityMeasurement.Complete.id]: {
         getMeasuredValueAttribute: fake.resolves(undefined),

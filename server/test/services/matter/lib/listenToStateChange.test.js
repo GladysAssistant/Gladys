@@ -526,6 +526,22 @@ describe('Matter.listenToStateChange', () => {
       state: 16,
     });
   });
+  it('should not emit a position when the Matter attribute is null', async () => {
+    const clusterClient = {
+      id: WindowCovering.Complete.id,
+      addCurrentPositionLiftPercent100thsAttributeListener: (callback) => {
+        // CurrentPositionLiftPercent100ths is nullable (cover not calibrated, or
+        // right after a power cut); it must not be reported as a real position
+        callback(null);
+      },
+    };
+    const device = {
+      number: 1,
+      getClusterClientById: (id) => (id === clusterClient.id ? clusterClient : null),
+    };
+    await matterHandler.listenToStateChange(1234n, '1', device);
+    assert.notCalled(gladys.event.emit);
+  });
   it('should listen to state change (LevelControl)', async () => {
     const clusterClient = {
       id: LevelControl.Complete.id,
