@@ -371,6 +371,9 @@ describe('Zigbee2MQTT tabs on a phone', () => {
         // machine may be that one
         stubDiscovered([lamp, cellar, remote, climate, newcomer], 6);
         goneOrSilent();
+        // the network emptied between the list and the status: the list and the count disagree
+        stubDiscovered([lamp, cellar, remote, climate, newcomer], 0);
+        goneOrSilent();
       });
 
       it('should tell every device gone from an empty Zigbee2MQTT network', () => {
