@@ -1,4 +1,5 @@
 const db = require('../../models');
+const { SYSTEM_VARIABLE_NAMES } = require('../../utils/constants');
 
 const ONE_HOUR_IN_MS = 60 * 60 * 1000;
 const ONE_DAY_IN_MS = 24 * ONE_HOUR_IN_MS;
@@ -21,34 +22,72 @@ const PROGRESSIVE_WINDOWS_IN_MS = [
 ];
 
 /**
- * @description Keep, among the given features, only those whose history holds at least two
- * distinct values.
+ * @description Split the given features between those whose history holds at least two distinct
+ * values, and those whose history only ever held one.
  *
  * A feature whose value never changed matches nothing in any bounded window, so it goes through
- * every one of them and then through the unbounded one: without this filter, every sensor that has
+ * every one of them and then through the unbounded one: without this split, every sensor that has
  * never flipped (a smoke or leak sensor reporting 0 for years, a door that has only ever been
  * closed) would run a `LAG` over a year of heartbeats, then over its whole history, on each
  * dashboard load. Those window functions have to sort the whole partition, while `MIN`/`MAX` only
  * stream over it — and `duckDbReadConnectionAllAsync` is serialized on a single read queue shared
  * with the charts, the history page and the aggregates.
  * @param {Array} featureIds - The ids of the device features to look at.
- * @returns {Promise<Array>} Resolve with the ids of the features whose value changed at least once.
+ * @returns {Promise<object>} Resolve with `changedFeatureIds`, the ids of the features whose
+ * value changed at least once, and `firstStateDates`, a map from the id of each feature which only
+ * ever held one value to the date of its first state.
  * @example
- * const changedFeatureIds = await keepFeaturesWhoseValueChanged([featureId]);
+ * const { changedFeatureIds, firstStateDates } = await splitFeaturesByValueChange([featureId]);
  */
-async function keepFeaturesWhoseValueChanged(featureIds) {
+async function splitFeaturesByValueChange(featureIds) {
   const featureIdPlaceholders = featureIds.map(() => '?').join(',');
   const rows = await db.duckDbReadConnectionAllAsync(
     `
-      SELECT device_feature_id
+      SELECT
+          device_feature_id,
+          MIN(value) != MAX(value) AS value_changed,
+          MIN(created_at) AS first_state_at
       FROM t_device_feature_state
       WHERE device_feature_id IN (${featureIdPlaceholders})
       GROUP BY device_feature_id
-      HAVING MIN(value) != MAX(value)
     `,
     ...featureIds,
   );
-  return rows.map((row) => row.device_feature_id);
+  const changedFeatureIds = [];
+  const firstStateDates = new Map();
+  rows.forEach((row) => {
+    if (row.value_changed) {
+      changedFeatureIds.push(row.device_feature_id);
+    } else {
+      firstStateDates.set(row.device_feature_id, row.first_state_at);
+    }
+  });
+  return { changedFeatureIds, firstStateDates };
+}
+
+/**
+ * @description Get the date from which the history of the given features is known to be whole.
+ *
+ * A feature which only ever held one value has been in that state since its first state, but only
+ * if no older state was purged: a door closed for six months, with ninety days of history kept,
+ * holds "closed" from the purge limit on, which says nothing of when it was closed. The history of
+ * a feature created after the purge limit cannot have lost anything: it is whole from its first
+ * state, as it is when Gladys keeps every state.
+ * @param {object} variable - The variable manager.
+ * @returns {Promise<Date|null>} Resolve with the purge limit, or `null` when no state is purged.
+ * @example
+ * const purgeLimit = await getStatesPurgeLimit(gladys.variable);
+ */
+async function getStatesPurgeLimit(variable) {
+  const deviceStateHistoryInDays = parseInt(
+    await variable.getValue(SYSTEM_VARIABLE_NAMES.DEVICE_STATE_HISTORY_IN_DAYS),
+    10,
+  );
+  // Same reading of the variable as device.purgeStates: no integer, or -1, means no purge.
+  if (Number.isNaN(deviceStateHistoryInDays) || deviceStateHistoryInDays === -1) {
+    return null;
+  }
+  return new Date(Date.now() - deviceStateHistoryInDays * ONE_DAY_IN_MS);
 }
 
 /**
@@ -58,15 +97,21 @@ async function keepFeaturesWhoseValueChanged(featureIds) {
  * state report, even when the device re-publishes the value it already had. The only
  * source of truth for a real value change is the state history, where a change is a state
  * whose value differs from the value of the state right before it.
+ * When the history only ever held one value, the feature has been in that state since its first
+ * state: that date is returned when the history is known to be whole (a sensor just added to
+ * Gladys, like an MQTT door sensor created while the door is closed, whose first state has no
+ * previous one to differ from).
  * @param {Array} deviceFeatureSelectors - The selectors of the device features to look at.
  * @returns {Promise<object>} Resolve with an object mapping each known selector to the date
- * of its last value change (or `null` when no change is found in the history).
+ * of its last value change, or `null` when it is not known (no state at all, or a value that did
+ * not change since the oldest state kept).
  * @example
  * const lastStateChanges = await gladys.device.getLastStateChanges(['front-door-opening-sensor']);
  */
 async function getLastStateChanges(deviceFeatureSelectors) {
   const lastStateChanges = {};
   const selectorByFeatureId = new Map();
+  const deviceFeatureById = new Map();
   let mostRecentActivity = null;
 
   deviceFeatureSelectors.forEach((selector) => {
@@ -78,6 +123,7 @@ async function getLastStateChanges(deviceFeatureSelectors) {
     }
     lastStateChanges[selector] = null;
     selectorByFeatureId.set(deviceFeature.id, selector);
+    deviceFeatureById.set(deviceFeature.id, deviceFeature);
     if (deviceFeature.last_value_changed) {
       const lastValueChanged = new Date(deviceFeature.last_value_changed);
       if (mostRecentActivity === null || lastValueChanged > mostRecentActivity) {
@@ -108,7 +154,18 @@ async function getLastStateChanges(deviceFeatureSelectors) {
     // hour) is answered by the first window and never pays for this query.
     if (!neverChangedFeaturesRemoved && (i > 0 || windowInMs === null)) {
       // eslint-disable-next-line no-await-in-loop
-      remainingFeatureIds = await keepFeaturesWhoseValueChanged(remainingFeatureIds);
+      const { changedFeatureIds, firstStateDates } = await splitFeaturesByValueChange(remainingFeatureIds);
+      if (firstStateDates.size > 0) {
+        // eslint-disable-next-line no-await-in-loop
+        const purgeLimit = await getStatesPurgeLimit(this.variable);
+        firstStateDates.forEach((firstStateAt, featureId) => {
+          const { created_at: featureCreatedAt } = deviceFeatureById.get(featureId);
+          if (purgeLimit === null || (featureCreatedAt && new Date(featureCreatedAt) >= purgeLimit)) {
+            lastStateChanges[selectorByFeatureId.get(featureId)] = firstStateAt;
+          }
+        });
+      }
+      remainingFeatureIds = changedFeatureIds;
       neverChangedFeaturesRemoved = true;
       if (remainingFeatureIds.length === 0) {
         break;
