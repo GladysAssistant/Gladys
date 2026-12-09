@@ -339,6 +339,55 @@ describe('EnergyMonitoring.calculateProductionFromIndex', () => {
       assert.notCalled(device.saveHistoricalState);
     });
 
+    it('should compute the production of the Linky injected energy index (EAIT), never of EAST', async () => {
+      const testTime = new Date('2023-10-03T14:00:00.000Z');
+      const linky = {
+        id: 'e5f6a7b8-c9d0-1234-ef12-345678901234',
+        name: 'Linky',
+        params: [],
+        features: [
+          {
+            id: 'f6a7b8c9-d0e1-2345-f123-456789012345',
+            selector: 'linky-east',
+            category: DEVICE_FEATURE_CATEGORIES.TELEINFORMATION,
+            type: DEVICE_FEATURE_TYPES.TELEINFORMATION.EAST,
+            energy_parent_id: null,
+          },
+          {
+            id: 'a7b8c9d0-e1f2-3456-1234-567890123456',
+            selector: 'linky-eait',
+            category: DEVICE_FEATURE_CATEGORIES.TELEINFORMATION,
+            type: DEVICE_FEATURE_TYPES.TELEINFORMATION.EAIT,
+            energy_parent_id: null,
+          },
+          {
+            id: 'b8c9d0e1-f2a3-4567-2345-678901234567',
+            selector: 'linky-eait-production',
+            category: DEVICE_FEATURE_CATEGORIES.ENERGY_PRODUCTION_SENSOR,
+            type: DEVICE_FEATURE_TYPES.ENERGY_PRODUCTION_SENSOR.THIRTY_MINUTES_PRODUCTION,
+            energy_parent_id: 'a7b8c9d0-e1f2-3456-1234-567890123456',
+          },
+        ],
+      };
+      device.get = fake.returns([linky]);
+      device.getDeviceFeatureStates = fake.returns([
+        { created_at: '2023-10-03T13:30:00.000Z', value: 2917 },
+        { created_at: '2023-10-03T13:50:00.000Z', value: 2919 },
+      ]);
+
+      await energyMonitoring.calculateProductionFromIndex(testTime, 'job-123');
+
+      // the job looks for teleinformation devices too
+      expect(device.get.getCall(0).args[0].device_feature_categories).to.include(
+        DEVICE_FEATURE_CATEGORIES.TELEINFORMATION,
+      );
+      assert.calledOnce(device.getDeviceFeatureStates);
+      expect(device.getDeviceFeatureStates.getCall(0).args[0]).to.equal('linky-eait');
+      assert.calledOnce(device.saveHistoricalState);
+      expect(device.saveHistoricalState.getCall(0).args[0].selector).to.equal('linky-eait-production');
+      expect(device.saveHistoricalState.getCall(0).args[1]).to.equal(2);
+    });
+
     it('should handle devices with multiple production index features', async () => {
       const testTime = new Date('2023-10-03T14:00:00.000Z');
 

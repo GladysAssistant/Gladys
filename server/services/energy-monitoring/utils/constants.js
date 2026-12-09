@@ -23,9 +23,12 @@ const ENERGY_INDEX_FEATURE_TYPES = {
 
 // Cumulative production meter indexes: their deltas are turned into
 // THIRTY_MINUTES_PRODUCTION states (production is tracked separately from
-// consumption so a solar meter is never counted as a consumer).
+// consumption so a solar meter is never counted as a consumer). The Linky
+// total injected energy index (EAIT) is one of them: it was moved out of the
+// consumption indexes so the injected energy is never counted as consumed.
 const PRODUCTION_INDEX_FEATURE_TYPES = {
   [DEVICE_FEATURE_CATEGORIES.ENERGY_PRODUCTION_SENSOR]: [DEVICE_FEATURE_TYPES.ENERGY_PRODUCTION_SENSOR.INDEX],
+  [DEVICE_FEATURE_CATEGORIES.TELEINFORMATION]: [DEVICE_FEATURE_TYPES.TELEINFORMATION.EAIT],
 };
 
 // The two "index delta -> thirty-minutes state" pipelines share the same
