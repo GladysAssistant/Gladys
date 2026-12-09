@@ -16,6 +16,7 @@ import { computeInsertionIndex, insertionLineRect } from '../../../routes/dashbo
 import { revealAbovePanel } from '../../../utils/revealAbovePanel';
 import withIntlAsProp from '../../../utils/withIntlAsProp';
 import style from './editDevices.css';
+import DisplayLastStateChangeOption from './DisplayLastStateChangeOption';
 
 const VIEW_LIST = 'list';
 const VIEW_DETAIL = 'detail';
@@ -200,6 +201,10 @@ class EditDevices extends Component {
   updateWidgetName = e => {
     this.dismissUndo();
     this.props.updateBoxConfig(this.props.x, this.props.y, { name: e.target.value });
+  };
+
+  updateDisplayLastStateChange = e => {
+    this.props.updateBoxConfig(this.props.x, this.props.y, { display_last_state_change: e.target.checked });
   };
 
   moveItem = (from, to) => {
@@ -570,6 +575,12 @@ class EditDevices extends Component {
             />
           </Localizer>
         </div>
+        <DisplayLastStateChangeOption
+          box={props.box}
+          x={props.x}
+          y={props.y}
+          updateDisplayLastStateChange={this.updateDisplayLastStateChange}
+        />
         {/* pinned to the bottom of the panel: reachable whatever the length of the list */}
         <div class={style.stickyFooter}>
           <button
