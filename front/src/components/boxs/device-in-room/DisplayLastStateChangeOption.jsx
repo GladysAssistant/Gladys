@@ -2,8 +2,8 @@ import { Text } from 'preact-i18n';
 
 /**
  * Shared editor option of the "devices" and "devices in room" boxes: when enabled, every
- * binary sensor of the box displays, under its state, the date at which this state was
- * reached (door opened/closed, motion detected...).
+ * read-only binary sensor of the box displays, under its name, since when it has been in its
+ * current state (door opened/closed, motion detected...).
  */
 const DisplayLastStateChangeOption = ({ box, x, y, updateDisplayLastStateChange }) => {
   // The edit dashboard displays every box at once, so a hardcoded id would be duplicated as soon

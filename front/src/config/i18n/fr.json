@@ -624,8 +624,8 @@
         "cameraPresetPlaceholder": "Rappeler une position...",
         "vacuumDock": "Retour à la base",
         "displayLastStateChangeLabel": "Afficher la date du dernier changement d'état",
-        "displayLastStateChangeDescription": "Pour chaque capteur binaire de cette boîte (ouverture, mouvement, présence...), affiche sous son état la date à laquelle cet état a été atteint.",
-        "noLastStateChange": "Aucun changement d'état enregistré"
+        "displayLastStateChangeDescription": "Affiche sous le nom de chaque capteur binaire de ce widget (ouverture, mouvement, présence…) depuis quand il est dans son état actuel.",
+        "noLastStateChange": "Aucun changement enregistré"
       },
       "devices": {
         "editDeviceFeaturesLabel": "Vous pouvez modifier le nom affiché ici :",

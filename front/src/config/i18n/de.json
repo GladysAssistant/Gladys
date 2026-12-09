@@ -624,8 +624,8 @@
         "cameraPresetPlaceholder": "Preset aufrufen...",
         "vacuumDock": "Zurück zur Ladestation",
         "displayLastStateChangeLabel": "Datum der letzten Zustandsänderung anzeigen",
-        "displayLastStateChangeDescription": "Für jeden binären Sensor dieser Box (Öffnung, Bewegung, Anwesenheit...) wird unter seinem Zustand das Datum angezeigt, an dem dieser Zustand erreicht wurde.",
-        "noLastStateChange": "Keine Zustandsänderung aufgezeichnet"
+        "displayLastStateChangeDescription": "Zeigt unter dem Namen jedes binären Sensors dieses Widgets (Öffnung, Bewegung, Anwesenheit…) an, seit wann er in seinem aktuellen Zustand ist.",
+        "noLastStateChange": "Keine Änderung aufgezeichnet"
       },
       "devices": {
         "editDeviceFeaturesLabel": "Wähle die Geräte aus, die du anzeigen möchtest:",

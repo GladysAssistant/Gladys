@@ -9,6 +9,7 @@ import {
 } from '../../../../../../../server/utils/constants';
 import { DeviceFeatureCategoriesIcon } from '../../../../../utils/consts';
 import RelativeTime from '../../../../device/RelativeTime';
+import style from './style.css';
 
 import BatteryLevelFeature from './BatteryLevelFeature';
 import BinaryDeviceValue from './BinaryDeviceValue';
@@ -116,12 +117,14 @@ const SensorDeviceType = ({ children, ...props }) => {
   const { category, type } = feature;
 
   // Enabled per box in the box editor. A binary state alone does not tell when the door was
-  // opened: the date of the last state change is displayed right under the state.
+  // opened: the date of the last state change is displayed as a caption under the name, like the
+  // summary of a light row, so the state badge keeps its single line.
   // Restricted to read-only features: writable binary features (a switch, a child lock...) also
   // reach this component through DeviceRow, and DevicesBox does not request any date for them.
   // `lastStateChange` is undefined while the request is in flight, and stays undefined for a
   // feature the server left out (unknown, or not keeping any history), so nothing is displayed
-  // until an answer is known: null then really means "no change found in the history".
+  // until an answer is known: null then really means the history cannot tell (no state at all, or
+  // no change since the oldest state Gladys still keeps).
   const showLastStateChange =
     displayLastStateChange === true &&
     feature.read_only === true &&
@@ -153,19 +156,21 @@ const SensorDeviceType = ({ children, ...props }) => {
       <td>
         <i class={`fe fe-${get(DeviceFeatureCategoriesIcon, `${category}.${type}`)}`} />
       </td>
-      <td>{props.rowName}</td>
-      <td class="text-right">
-        {createElement(elementType, props)}
-        {showLastStateChange && (
-          <div class="small text-muted">
+      {showLastStateChange ? (
+        <td>
+          <div>{props.rowName}</div>
+          <div class={style.lastStateChange}>
             {lastStateChange ? (
               <RelativeTime datetime={lastStateChange} language={user ? user.language : null} futureDisabled />
             ) : (
               <Text id="dashboard.boxes.devicesInRoom.noLastStateChange" />
             )}
           </div>
-        )}
-      </td>
+        </td>
+      ) : (
+        <td>{props.rowName}</td>
+      )}
+      <td class="text-right">{createElement(elementType, props)}</td>
     </tr>
   );
 };
