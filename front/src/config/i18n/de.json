@@ -622,7 +622,10 @@
         "speakSent": "Durchsage an „{{name}}“ gesendet.",
         "speakSendButton": "Senden",
         "cameraPresetPlaceholder": "Preset aufrufen...",
-        "vacuumDock": "Zurück zur Ladestation"
+        "vacuumDock": "Zurück zur Ladestation",
+        "displayLastStateChangeLabel": "Datum der letzten Zustandsänderung anzeigen",
+        "displayLastStateChangeDescription": "Zeigt unter dem Namen jedes binären Sensors dieses Widgets (Öffnung, Bewegung, Anwesenheit…) an, seit wann er in seinem aktuellen Zustand ist.",
+        "noLastStateChange": "Keine Änderung aufgezeichnet"
       },
       "devices": {
         "editDeviceFeaturesLabel": "Wähle die Geräte aus, die du anzeigen möchtest:",

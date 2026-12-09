@@ -622,7 +622,10 @@
         "speakSent": "Annonce envoyée à « {{name}} ».",
         "speakSendButton": "Envoyer",
         "cameraPresetPlaceholder": "Rappeler une position...",
-        "vacuumDock": "Retour à la base"
+        "vacuumDock": "Retour à la base",
+        "displayLastStateChangeLabel": "Afficher la date du dernier changement d'état",
+        "displayLastStateChangeDescription": "Affiche sous le nom de chaque capteur binaire de ce widget (ouverture, mouvement, présence…) depuis quand il est dans son état actuel.",
+        "noLastStateChange": "Aucun changement enregistré"
       },
       "devices": {
         "editDeviceFeaturesLabel": "Vous pouvez modifier le nom affiché ici :",

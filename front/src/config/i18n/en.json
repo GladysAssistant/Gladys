@@ -622,7 +622,10 @@
         "speakSent": "Announcement sent to “{{name}}”.",
         "speakSendButton": "Send",
         "cameraPresetPlaceholder": "Recall a preset...",
-        "vacuumDock": "Return to Dock"
+        "vacuumDock": "Return to Dock",
+        "displayLastStateChangeLabel": "Display the date of the last state change",
+        "displayLastStateChangeDescription": "Shows under the name of each binary sensor of this widget (door, motion, presence…) since when it has been in its current state.",
+        "noLastStateChange": "No change recorded"
       },
       "devices": {
         "editDeviceFeaturesLabel": "Select the devices you want to display:",

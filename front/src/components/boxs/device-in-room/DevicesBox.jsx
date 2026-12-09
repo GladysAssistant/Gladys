@@ -18,6 +18,11 @@ import { COMMAND_CLIENT_ID, getCommandNotSentCause, sendDeviceFeatureValue } fro
 const isTextSelectFeature = feature =>
   feature.category === DEVICE_FEATURE_CATEGORIES.TEXT && feature.type === DEVICE_FEATURE_TYPES.TEXT.SELECT;
 
+// Any read-only binary feature (opening sensor, motion sensor, presence, leak...) can display
+// the date at which its current state was reached.
+const isBinarySensorFeature = feature =>
+  feature.read_only === true && feature.type === DEVICE_FEATURE_TYPES.SENSOR.BINARY;
+
 const updateDeviceFeatures = (deviceFeatures, deviceFeatureSelector, lastValue, lastValueChange) => {
   return deviceFeatures.map(feature => {
     if (feature.selector === deviceFeatureSelector) {
@@ -49,6 +54,39 @@ const updateDeviceFeatures = (deviceFeatures, deviceFeatureSelector, lastValue, 
 const hasDeviceFeature = (deviceFeatures, deviceFeatureSelector) =>
   Array.isArray(deviceFeatures) && deviceFeatures.some(feature => feature.selector === deviceFeatureSelector);
 
+// A new state is a state change only when the value actually differs from the one displayed,
+// so a sensor re-publishing the same value never resets the displayed date.
+const getUpdatedLastStateChanges = (
+  lastStateChanges,
+  deviceFeatures,
+  deviceFeatureSelector,
+  lastValue,
+  lastValueChange
+) => {
+  const feature = deviceFeatures.find(
+    f => f.selector === deviceFeatureSelector && isBinarySensorFeature(f) && f.last_value !== lastValue
+  );
+  if (!feature) {
+    return lastStateChanges;
+  }
+  return { ...lastStateChanges, [deviceFeatureSelector]: lastValueChange };
+};
+
+// A websocket state change can land while the history request is in flight: the fetched snapshot
+// was taken before it, so replacing the whole map would put back a date older than the one already
+// displayed. Each selector keeps the most recent of the two dates instead.
+const mergeLastStateChanges = (currentLastStateChanges, fetchedLastStateChanges) => {
+  const mergedLastStateChanges = { ...currentLastStateChanges };
+  Object.keys(fetchedLastStateChanges).forEach(selector => {
+    const currentDate = mergedLastStateChanges[selector];
+    const fetchedDate = fetchedLastStateChanges[selector];
+    if (!currentDate || (fetchedDate && new Date(fetchedDate) > new Date(currentDate))) {
+      mergedLastStateChanges[selector] = fetchedDate;
+    }
+  });
+  return mergedLastStateChanges;
+};
+
 const updateDeviceFeaturesString = (deviceFeatures, deviceFeatureSelector, lastValueString, lastValueChange) => {
   return deviceFeatures.map(feature => {
     if (feature.selector === deviceFeatureSelector) {
@@ -67,6 +105,7 @@ class DevicesComponent extends Component {
     super(props);
     this.state = {
       deviceFeatures: [],
+      lastStateChanges: {},
       status: RequestStatus.Getting
     };
     this.wasDisconnected = false;
@@ -127,10 +166,12 @@ class DevicesComponent extends Component {
           deviceFeaturesFlat.push({ ...feature, device });
         });
       });
+      const deviceFeatures = this.sortAndName(deviceFeaturesFlat);
       this.setState({
-        deviceFeatures: this.sortAndName(deviceFeaturesFlat),
+        deviceFeatures,
         status: RequestStatus.Success
       });
+      this.getLastStateChanges(deviceFeatures);
     } catch (e) {
       if (requestId !== this.requestId) {
         return;
@@ -138,6 +179,29 @@ class DevicesComponent extends Component {
       this.setState({
         status: RequestStatus.Error
       });
+    }
+  };
+
+  // `last_value_changed` is refreshed on every state report, even when the device re-publishes
+  // the value it already had, so the real date of the last state change is asked to the server,
+  // which reads it from the state history.
+  getLastStateChanges = async deviceFeatures => {
+    if (!this.props.box.display_last_state_change) {
+      return;
+    }
+    const binarySensorSelectors = deviceFeatures.filter(isBinarySensorFeature).map(feature => feature.selector);
+    if (binarySensorSelectors.length === 0) {
+      return;
+    }
+    try {
+      const lastStateChanges = await this.props.httpClient.get('/api/v1/device_feature/last_state_changes', {
+        device_feature_selectors: binarySensorSelectors.join(',')
+      });
+      this.setState(previousState => ({
+        lastStateChanges: mergeLastStateChanges(previousState.lastStateChanges, lastStateChanges)
+      }));
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -160,8 +224,15 @@ class DevicesComponent extends Component {
     }
     // from the state being applied, not from this.state: two states received before the next
     // render (two features of the same box) must not undo one another
-    this.setState(({ deviceFeatures }) => ({
+    this.setState(({ deviceFeatures, lastStateChanges }) => ({
       deviceFeatures: updateDeviceFeatures(
+        deviceFeatures,
+        payload.device_feature_selector,
+        payload.last_value,
+        payload.last_value_changed
+      ),
+      lastStateChanges: getUpdatedLastStateChanges(
+        lastStateChanges,
         deviceFeatures,
         payload.device_feature_selector,
         payload.last_value,
@@ -320,6 +391,12 @@ class DevicesComponent extends Component {
   };
 
   componentDidUpdate(previousProps) {
+    if (
+      get(previousProps, 'box.display_last_state_change') !== get(this.props, 'box.display_last_state_change') &&
+      this.state.status === RequestStatus.Success
+    ) {
+      this.getLastStateChanges(this.state.deviceFeatures);
+    }
     // compare the raw props: a box without device_features (a widget just
     // created, or stored that way) would otherwise fall back to a fresh []
     // on both sides, never equal — and applyNamesAndOrder's setState would
@@ -354,7 +431,7 @@ class DevicesComponent extends Component {
     this.props.session.dispatcher.removeListener('websocket.connected', this.handleWebsocketConnected);
   }
 
-  render(props, { deviceFeatures, status }) {
+  render(props, { deviceFeatures, lastStateChanges, status }) {
     const boxTitle = props.box.name;
     const loading = status === RequestStatus.Getting;
     const roomLightStatus = this.getLightStatus();
@@ -365,6 +442,7 @@ class DevicesComponent extends Component {
         loading={loading}
         boxTitle={boxTitle}
         deviceFeatures={deviceFeatures}
+        lastStateChanges={lastStateChanges}
         roomLightStatus={roomLightStatus}
         updateValue={this.updateValue}
         updateValueWithDebounce={this.updateValueWithDebounce}
