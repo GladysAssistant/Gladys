@@ -9,6 +9,40 @@ export const getDevicePath = externalId =>
     .slice(2)
     .join(':');
 
+// The same external_id on another node: a re-paired device has a new node id, its paths do not change
+export const withNodeId = (externalId, nodeId) => {
+  const [prefix, , ...rest] = externalId.split(':');
+  return [prefix, nodeId, ...rest].join(':');
+};
+
+/**
+ * @description The devices of Gladys a paired device regroups. A Gladys device is a product (the
+ * node, or a bridged device), while the devices added before were one per endpoint
+ * (server/services/matter/docs/names-and-nodes.md, A.4): they are the devices, other than the one
+ * the paired device updates or replaces, which hold one of its features — on the node of the
+ * replaced device for a re-paired device.
+ * @param {object} pairedDevice - The paired device.
+ * @param {Array} gladysDevices - The Matter devices of Gladys.
+ * @param {object} [replacedDevice] - The device of Gladys a re-paired device replaces.
+ * @returns {Array} The devices to delete before the paired device is saved.
+ * @example
+ * getDevicesToRegroup({ external_id: 'matter:1:1', features }, gladysDevices);
+ */
+export const getDevicesToRegroup = (pairedDevice, gladysDevices, replacedDevice) => {
+  const pairedFeatures = pairedDevice.features || [];
+  const featureExternalIds = new Set(pairedFeatures.map(feature => feature.external_id));
+  if (replacedDevice) {
+    const replacedNodeId = getNodeIdOfExternalId(replacedDevice.external_id);
+    pairedFeatures.forEach(feature => featureExternalIds.add(withNodeId(feature.external_id, replacedNodeId)));
+  }
+  return gladysDevices.filter(
+    gladysDevice =>
+      gladysDevice.external_id !== pairedDevice.external_id &&
+      (!replacedDevice || gladysDevice.external_id !== replacedDevice.external_id) &&
+      (gladysDevice.features || []).some(feature => featureExternalIds.has(feature.external_id))
+  );
+};
+
 const isDevicePathUnder = (devicePath, bridgedPath) =>
   devicePath === bridgedPath || devicePath.startsWith(`${bridgedPath}:`);
 
