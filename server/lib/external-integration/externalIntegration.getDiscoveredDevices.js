@@ -1,11 +1,14 @@
 const {
   addEnergyFeatures,
   addConsumptionCostFeatures,
+  addProductionFeatures,
   isConsumptionFeature,
   CONSUMPTION_COST_TYPES,
+  DERIVED_PRODUCTION_SUFFIX,
 } = require('../../services/energy-monitoring/utils/addEnergyFeatures');
 const {
   ENERGY_INDEX_FEATURE_TYPES,
+  PRODUCTION_INDEX_FEATURE_TYPES,
   ENERGY_FROM_INDEX_KINDS,
 } = require('../../services/energy-monitoring/utils/constants');
 const { DEVICE_FEATURE_CATEGORIES, DEVICE_FEATURE_TYPES } = require('../../utils/constants');
@@ -14,11 +17,30 @@ const { DEVICE_FEATURE_CATEGORIES, DEVICE_FEATURE_TYPES } = require('../../utils
 // deterministic `<source external_id><suffix>` naming of addEnergyFeatures
 // (a cumulative index gives a 30-minutes consumption and its cost) and of
 // addConsumptionCostFeatures (a consumption the integration feeds itself,
-// 30-minutes or daily, gives its cost).
+// 30-minutes or daily, gives its cost) and of addProductionFeatures (a
+// cumulative production index gives a 30-minutes production).
 const DERIVED_ENERGY_FEATURES = [
-  { type: DEVICE_FEATURE_TYPES.ENERGY_SENSOR.THIRTY_MINUTES_CONSUMPTION, suffix: '_consumption' },
-  { type: DEVICE_FEATURE_TYPES.ENERGY_SENSOR.THIRTY_MINUTES_CONSUMPTION_COST, suffix: '_cost' },
-  { type: DEVICE_FEATURE_TYPES.ENERGY_SENSOR.DAILY_CONSUMPTION_COST, suffix: '_cost' },
+  {
+    category: DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
+    type: DEVICE_FEATURE_TYPES.ENERGY_SENSOR.THIRTY_MINUTES_CONSUMPTION,
+    suffix: '_consumption',
+  },
+  {
+    category: DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
+    type: DEVICE_FEATURE_TYPES.ENERGY_SENSOR.THIRTY_MINUTES_CONSUMPTION_COST,
+    suffix: '_cost',
+  },
+  {
+    category: DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
+    type: DEVICE_FEATURE_TYPES.ENERGY_SENSOR.DAILY_CONSUMPTION_COST,
+    suffix: '_cost',
+  },
+  {
+    category: DEVICE_FEATURE_CATEGORIES.ENERGY_PRODUCTION_SENSOR,
+    type: DEVICE_FEATURE_TYPES.ENERGY_PRODUCTION_SENSOR.THIRTY_MINUTES_PRODUCTION,
+    suffix: DERIVED_PRODUCTION_SUFFIX,
+    production: true,
+  },
 ];
 const COST_SUFFIX = '_cost';
 
@@ -37,10 +59,9 @@ const ENERGY_PARAM_PREFIXES = Object.values(ENERGY_FROM_INDEX_KINDS).map((kind) 
  * const derived = matchDerivedEnergyFeature(feature);
  */
 function matchDerivedEnergyFeature(feature) {
-  if (feature.category !== DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR) {
-    return undefined;
-  }
-  return DERIVED_ENERGY_FEATURES.find((derived) => derived.type === feature.type);
+  return DERIVED_ENERGY_FEATURES.find(
+    (derived) => derived.category === feature.category && derived.type === feature.type,
+  );
 }
 
 /**
@@ -54,6 +75,21 @@ function matchDerivedEnergyFeature(feature) {
 function isEnergyIndexFeature(feature) {
   return Boolean(
     ENERGY_INDEX_FEATURE_TYPES[feature.category] && ENERGY_INDEX_FEATURE_TYPES[feature.category].includes(feature.type),
+  );
+}
+
+/**
+ * @description Tell whether a feature is a cumulative production index the
+ * core derives a 30-minutes production from.
+ * @param {object} feature - The feature to test.
+ * @returns {boolean} True when the feature is a production index.
+ * @example
+ * const isProductionIndex = isProductionIndexFeature(feature);
+ */
+function isProductionIndexFeature(feature) {
+  return Boolean(
+    PRODUCTION_INDEX_FEATURE_TYPES[feature.category] &&
+      PRODUCTION_INDEX_FEATURE_TYPES[feature.category].includes(feature.type),
   );
 }
 
@@ -82,14 +118,19 @@ function getPublishedConsumptionCostTypes(device) {
 /**
  * @description Tell whether a device published by an integration carries at
  * least one energy source the core can derive energy tracking from: a
- * cumulative energy index, or a consumption the integration feeds itself.
+ * cumulative energy index, a cumulative production index, or a consumption
+ * the integration feeds itself.
  * @param {object} device - The device published by the integration.
  * @returns {boolean} True when the device carries an energy source feature.
  * @example
  * const hasSource = hasEnergySourceFeature(device);
  */
 function hasEnergySourceFeature(device) {
-  return device.features.some(isEnergyIndexFeature) || getPublishedConsumptionCostTypes(device).size > 0;
+  return (
+    device.features.some(isEnergyIndexFeature) ||
+    device.features.some(isProductionIndexFeature) ||
+    getPublishedConsumptionCostTypes(device).size > 0
+  );
 }
 
 /**
@@ -99,12 +140,13 @@ function hasEnergySourceFeature(device) {
  * deterministic `<source external_id><suffix>` naming answers it directly for
  * a feature the core derived itself; one an integration derived on its own
  * (what this behavior makes unnecessary) named it as it wanted, and is only
- * found back through its parent link — a consumption feature hangs off the
- * index, a cost feature off the consumption.
+ * found back through its parent link — a consumption or a production feature
+ * hangs off its index, a cost feature off the consumption.
  * @param {object} createdFeature - The derived feature already in DB.
  * @param {object} derived - Its derived feature descriptor.
  * @param {object} lookups - The lookups shared by the whole device.
  * @param {Set} lookups.publishedIndexExternalIds - External ids of the published index features.
+ * @param {Set} lookups.publishedProductionIndexExternalIds - External ids of the published production index features.
  * @param {Map} lookups.publishedConsumptionCostTypes - External id -> cost type of the published consumption features.
  * @param {Map} lookups.createdFeatureById - The features already in DB, by id.
  * @returns {object|null} The source external_id and how it was matched, if any.
@@ -114,8 +156,23 @@ function hasEnergySourceFeature(device) {
 function matchPublishedSource(
   createdFeature,
   derived,
-  { publishedIndexExternalIds, publishedConsumptionCostTypes, createdFeatureById },
+  { publishedIndexExternalIds, publishedProductionIndexExternalIds, publishedConsumptionCostTypes, createdFeatureById },
 ) {
+  // a production feature only hangs off a production index, never off a
+  // consumption index: the two pipelines stay apart
+  if (derived.production) {
+    const parent = createdFeatureById.get(createdFeature.energy_parent_id);
+    if (createdFeature.external_id.endsWith(derived.suffix)) {
+      const sourceExternalId = createdFeature.external_id.slice(0, -derived.suffix.length);
+      if (publishedProductionIndexExternalIds.has(sourceExternalId)) {
+        return { sourceExternalId, viaSuffix: true };
+      }
+    }
+    if (parent && publishedProductionIndexExternalIds.has(parent.external_id)) {
+      return { sourceExternalId: parent.external_id, viaSuffix: false };
+    }
+    return null;
+  }
   // a cost feature only matches a published consumption of its own duration:
   // a consumption republished as daily instead of 30-minutes (or the reverse)
   // drops its old cost, like an index that stopped being an index
@@ -190,6 +247,9 @@ function withEnergyFeatures(device, createdDevice, defaultElectricMeterDeviceFea
     publishedIndexExternalIds: new Set(
       device.features.filter(isEnergyIndexFeature).map((feature) => feature.external_id),
     ),
+    publishedProductionIndexExternalIds: new Set(
+      device.features.filter(isProductionIndexFeature).map((feature) => feature.external_id),
+    ),
     publishedConsumptionCostTypes: getPublishedConsumptionCostTypes(device),
     createdFeatureById: new Map(createdFeatures.map((createdFeature) => [createdFeature.id, createdFeature])),
   };
@@ -242,9 +302,13 @@ function withEnergyFeatures(device, createdDevice, defaultElectricMeterDeviceFea
         ...(createdFeature.energy_parent_id ? { energy_parent_id: createdFeature.energy_parent_id } : {}),
       });
     });
-  const deviceWithEnergyFeatures = addConsumptionCostFeatures(
-    addEnergyFeatures({ ...device, features }, defaultElectricMeterDeviceFeatureId),
-    defaultElectricMeterDeviceFeatureId,
+  // a production index gets its 30-minutes production, never attached to a
+  // meter: production is not priced by a consumption contract
+  const deviceWithEnergyFeatures = addProductionFeatures(
+    addConsumptionCostFeatures(
+      addEnergyFeatures({ ...device, features }, defaultElectricMeterDeviceFeatureId),
+      defaultElectricMeterDeviceFeatureId,
+    ),
   );
   // the selector remains the core's business, as for every published feature
   // (see setDiscoveredDevices): addEnergyFeatures derives one from the index
@@ -360,7 +424,8 @@ function structureDiffers(publishedFeatures, createdFeatures) {
  * re-published features differ from the created device: the Discovery
  * screen offers an Update button). A device publishing a cumulative energy
  * index also gets its energy-tracking features (30-minutes consumption and
- * cost) added by the core, and one publishing a consumption it feeds itself
+ * cost) added by the core, one publishing a cumulative production index gets
+ * its 30-minutes production, and one publishing a consumption it feeds itself
  * gets its cost feature. The "keep history" choice made by the user on an
  * already-created device wins over the published one.
  * @param {string} selector - The selector of the external integration.

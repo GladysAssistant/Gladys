@@ -607,4 +607,179 @@ describe('externalIntegration.getDiscoveredDevices energy features', () => {
       expect(devices[0]).to.have.property('structure_changed', true);
     });
   });
+
+  describe('production index', () => {
+    const buildLinkyDevice = (selector, { withEast = false } = {}) => ({
+      name: 'Linky',
+      external_id: `ext:${selector}:linky`,
+      features: [
+        ...(withEast
+          ? [
+              {
+                name: 'Energie active soutirée totale',
+                external_id: `ext:${selector}:linky:east`,
+                category: DEVICE_FEATURE_CATEGORIES.TELEINFORMATION,
+                type: DEVICE_FEATURE_TYPES.TELEINFORMATION.EAST,
+                unit: DEVICE_FEATURE_UNITS.KILOWATT_HOUR,
+                min: 0,
+                max: 1000000,
+                read_only: true,
+                has_feedback: false,
+                keep_history: true,
+              },
+            ]
+          : []),
+        {
+          name: 'Energie active injectée totale',
+          external_id: `ext:${selector}:linky:eait`,
+          category: DEVICE_FEATURE_CATEGORIES.TELEINFORMATION,
+          type: DEVICE_FEATURE_TYPES.TELEINFORMATION.EAIT,
+          unit: DEVICE_FEATURE_UNITS.KILOWATT_HOUR,
+          min: 0,
+          max: 1000000,
+          read_only: true,
+          has_feedback: false,
+          keep_history: true,
+        },
+      ],
+      params: [],
+    });
+
+    const buildProductionFeatureInDb = (externalId, parentId) => ({
+      id: 'production-in-db',
+      name: 'Energie active injectée totale (production)',
+      external_id: externalId,
+      category: DEVICE_FEATURE_CATEGORIES.ENERGY_PRODUCTION_SENSOR,
+      type: DEVICE_FEATURE_TYPES.ENERGY_PRODUCTION_SENSOR.THIRTY_MINUTES_PRODUCTION,
+      unit: DEVICE_FEATURE_UNITS.KILOWATT_HOUR,
+      min: 0,
+      max: 1000000,
+      read_only: true,
+      has_feedback: false,
+      keep_history: true,
+      energy_parent_id: parentId,
+    });
+
+    it('should derive the 30-minutes production of the injected energy index, never attached to a meter', async () => {
+      energyPrice.getDefaultElectricMeterFeatureId = async () => 'main-meter-feature-id';
+      await externalIntegration.setDiscoveredDevices(service, [buildLinkyDevice(service.selector, { withEast: true })]);
+      const devices = await externalIntegration.getDiscoveredDevices(service.selector);
+      const eait = findFeature(devices[0], DEVICE_FEATURE_TYPES.TELEINFORMATION.EAIT);
+      const east = findFeature(devices[0], DEVICE_FEATURE_TYPES.TELEINFORMATION.EAST);
+      const production = findFeature(
+        devices[0],
+        DEVICE_FEATURE_TYPES.ENERGY_PRODUCTION_SENSOR.THIRTY_MINUTES_PRODUCTION,
+      );
+      // EAST: consumption + cost, EAIT: production only
+      expect(devices[0].features).to.have.lengthOf(5);
+      expect(east.energy_parent_id).to.equal('main-meter-feature-id');
+      expect(eait.id).to.be.a('string');
+      expect(eait).to.not.have.property('energy_parent_id');
+      expect(production).to.deep.include({
+        external_id: `ext:${service.selector}:linky:eait_production`,
+        category: DEVICE_FEATURE_CATEGORIES.ENERGY_PRODUCTION_SENSOR,
+        unit: DEVICE_FEATURE_UNITS.KILOWATT_HOUR,
+        energy_parent_id: eait.id,
+      });
+      expect(production).to.not.have.property('selector');
+      const consumptions = devices[0].features.filter(
+        (feature) => feature.type === DEVICE_FEATURE_TYPES.ENERGY_SENSOR.THIRTY_MINUTES_CONSUMPTION,
+      );
+      expect(consumptions.map((feature) => feature.external_id)).to.deep.equal([
+        `ext:${service.selector}:linky:east_consumption`,
+      ]);
+    });
+
+    it('should flag an already-created device without its production feature as structure changed', async () => {
+      const publishedDevice = buildLinkyDevice(service.selector);
+      stateManager.setState('deviceByExternalId', publishedDevice.external_id, {
+        id: 'device-id',
+        features: [{ ...publishedDevice.features[0], id: 'eait-in-db' }],
+      });
+      await externalIntegration.setDiscoveredDevices(service, [publishedDevice]);
+      const devices = await externalIntegration.getDiscoveredDevices(service.selector);
+      const production = findFeature(
+        devices[0],
+        DEVICE_FEATURE_TYPES.ENERGY_PRODUCTION_SENSOR.THIRTY_MINUTES_PRODUCTION,
+      );
+      expect(production.energy_parent_id).to.equal('eait-in-db');
+      expect(devices[0]).to.have.property('structure_changed', true);
+    });
+
+    it('should keep the production feature already in DB on rediscovery', async () => {
+      const publishedDevice = buildLinkyDevice(service.selector);
+      const eaitExternalId = publishedDevice.features[0].external_id;
+      stateManager.setState('deviceByExternalId', publishedDevice.external_id, {
+        id: 'device-id',
+        features: [
+          { ...publishedDevice.features[0], id: 'eait-in-db' },
+          buildProductionFeatureInDb(`${eaitExternalId}_production`, 'eait-in-db'),
+        ],
+        params: [{ id: 'param-id', name: 'ENERGY_PRODUCTION_INDEX_LAST_PROCESSED_eait-in-db', value: '2026-12-01' }],
+      });
+      await externalIntegration.setDiscoveredDevices(service, [publishedDevice]);
+      const devices = await externalIntegration.getDiscoveredDevices(service.selector);
+      expect(devices[0].features).to.have.lengthOf(2);
+      const production = findFeature(
+        devices[0],
+        DEVICE_FEATURE_TYPES.ENERGY_PRODUCTION_SENSOR.THIRTY_MINUTES_PRODUCTION,
+      );
+      expect(production.id).to.equal('production-in-db');
+      expect(production.energy_parent_id).to.equal('eait-in-db');
+      expect(devices[0].params.map((param) => param.name)).to.deep.equal([
+        'ENERGY_PRODUCTION_INDEX_LAST_PROCESSED_eait-in-db',
+      ]);
+      expect(devices[0]).to.have.property('structure_changed', false);
+    });
+
+    it('should keep a production feature an integration named itself, found by its parent link', async () => {
+      const publishedDevice = buildLinkyDevice(service.selector);
+      const eaitExternalId = publishedDevice.features[0].external_id;
+      stateManager.setState('deviceByExternalId', publishedDevice.external_id, {
+        id: 'device-id',
+        features: [
+          { ...publishedDevice.features[0], id: 'eait-in-db' },
+          buildProductionFeatureInDb(`ext:${service.selector}:linky:solar`, 'eait-in-db'),
+        ],
+      });
+      await externalIntegration.setDiscoveredDevices(service, [publishedDevice]);
+      const devices = await externalIntegration.getDiscoveredDevices(service.selector);
+      expect(devices[0].features).to.have.lengthOf(2);
+      const production = findFeature(
+        devices[0],
+        DEVICE_FEATURE_TYPES.ENERGY_PRODUCTION_SENSOR.THIRTY_MINUTES_PRODUCTION,
+      );
+      // re-injected under the deterministic name, keeping its row
+      expect(production.id).to.equal('production-in-db');
+      expect(production.external_id).to.equal(`${eaitExternalId}_production`);
+    });
+
+    it('should drop a production feature whose production index is gone or is no longer one', async () => {
+      const publishedDevice = buildLinkyDevice(service.selector);
+      stateManager.setState('deviceByExternalId', publishedDevice.external_id, {
+        id: 'device-id',
+        features: [
+          { ...publishedDevice.features[0], id: 'eait-in-db' },
+          {
+            id: 'binary-in-db',
+            external_id: `ext:${service.selector}:linky:relay`,
+            category: DEVICE_FEATURE_CATEGORIES.SWITCH,
+            type: DEVICE_FEATURE_TYPES.SWITCH.BINARY,
+          },
+          // its index was removed from the publication
+          { ...buildProductionFeatureInDb(`ext:${service.selector}:linky:old_production`, 'removed-index'), id: 'p1' },
+          // its parent is still published, but is not a production index
+          { ...buildProductionFeatureInDb(`ext:${service.selector}:linky:relay_production`, 'binary-in-db'), id: 'p2' },
+        ],
+      });
+      await externalIntegration.setDiscoveredDevices(service, [publishedDevice]);
+      const devices = await externalIntegration.getDiscoveredDevices(service.selector);
+      const productions = devices[0].features.filter(
+        (feature) => feature.type === DEVICE_FEATURE_TYPES.ENERGY_PRODUCTION_SENSOR.THIRTY_MINUTES_PRODUCTION,
+      );
+      expect(productions).to.have.lengthOf(1);
+      expect(productions[0].external_id).to.equal(`ext:${service.selector}:linky:eait_production`);
+      expect(productions[0].id).to.not.be.oneOf(['p1', 'p2']);
+    });
+  });
 });
