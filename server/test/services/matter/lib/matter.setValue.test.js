@@ -238,7 +238,48 @@ describe('Matter.setValue', () => {
     });
 
     await matterHandler.setValue(gladysDevice, gladysFeature, value);
-    assert.calledWith(clusterClient.goToLiftPercentage, { liftPercent100thsValue: 8000 });
+    // gladys position 80 = 80% open = 20% closed in Matter percent100ths
+    assert.calledWith(clusterClient.goToLiftPercentage, { liftPercent100thsValue: 2000 });
+  });
+  it('should round and clamp the position sent to Matter', async () => {
+    const gladysDevice = {
+      external_id: 'matter:12345:1',
+    };
+
+    const gladysFeature = {
+      category: DEVICE_FEATURE_CATEGORIES.SHUTTER,
+      type: DEVICE_FEATURE_TYPES.SHUTTER.POSITION,
+    };
+
+    const clusterClients = new Map();
+
+    const clusterClient = {
+      goToLiftPercentage: fake.resolves(null),
+    };
+    clusterClients.set(258, clusterClient);
+
+    matterHandler.nodesMap.set(12345n, {
+      ...createDisconnectedNode(),
+      getDevices: fake.returns([
+        {
+          number: 1,
+          getClusterClientById: (id) => clusterClients.get(id),
+          getChildEndpoints: () => [],
+        },
+      ]),
+    });
+
+    // (100 - 70.7) * 100 = 2929.9999999999995, which matter.js rejects as a
+    // non-integer uint16
+    await matterHandler.setValue(gladysDevice, gladysFeature, 70.7);
+    assert.calledWith(clusterClient.goToLiftPercentage, { liftPercent100thsValue: 2930 });
+
+    // a position outside 0-100 coming from a scene must stay in uint16 range
+    await matterHandler.setValue(gladysDevice, gladysFeature, 120);
+    assert.calledWith(clusterClient.goToLiftPercentage, { liftPercent100thsValue: 0 });
+
+    await matterHandler.setValue(gladysDevice, gladysFeature, -5);
+    assert.calledWith(clusterClient.goToLiftPercentage, { liftPercent100thsValue: 10000 });
   });
   it('should control of a shutter (state)', async () => {
     const gladysDevice = {

@@ -520,10 +520,51 @@ describe('Matter.listenToStateChange', () => {
       getClusterClientById: (id) => (id === clusterClient.id ? clusterClient : null),
     };
     await matterHandler.listenToStateChange(1234n, '1', device);
+    // 8400 in Matter percent100ths = 84% closed = 16% open in gladys
     assert.calledWith(gladys.event.emit, EVENTS.DEVICE.NEW_STATE, {
       device_feature_external_id: 'matter:1234:1:258:position',
-      state: 84,
+      state: 16,
     });
+  });
+  it('should round and clamp the position reported by Matter', async () => {
+    const clusterClient = {
+      id: WindowCovering.Complete.id,
+      addCurrentPositionLiftPercent100thsAttributeListener: (callback) => {
+        // a fractional device position: (10000 - 2930) / 100 = 70.7
+        callback(2930);
+        // an out-of-range device position: (10000 - 10500) / 100 = -5
+        callback(10500);
+      },
+    };
+    const device = {
+      number: 1,
+      getClusterClientById: (id) => (id === clusterClient.id ? clusterClient : null),
+    };
+    await matterHandler.listenToStateChange(1234n, '1', device);
+    assert.calledWith(gladys.event.emit, EVENTS.DEVICE.NEW_STATE, {
+      device_feature_external_id: 'matter:1234:1:258:position',
+      state: 71,
+    });
+    assert.calledWith(gladys.event.emit, EVENTS.DEVICE.NEW_STATE, {
+      device_feature_external_id: 'matter:1234:1:258:position',
+      state: 0,
+    });
+  });
+  it('should not emit a position when the Matter attribute is null', async () => {
+    const clusterClient = {
+      id: WindowCovering.Complete.id,
+      addCurrentPositionLiftPercent100thsAttributeListener: (callback) => {
+        // CurrentPositionLiftPercent100ths is nullable (cover not calibrated, or
+        // right after a power cut); it must not be reported as a real position
+        callback(null);
+      },
+    };
+    const device = {
+      number: 1,
+      getClusterClientById: (id) => (id === clusterClient.id ? clusterClient : null),
+    };
+    await matterHandler.listenToStateChange(1234n, '1', device);
+    assert.notCalled(gladys.event.emit);
   });
   it('should listen to state change (LevelControl)', async () => {
     const clusterClient = {
