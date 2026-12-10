@@ -188,8 +188,9 @@ async function listenToStateChange(nodeId, devicePath, device) {
       this.gladys.event.emit(EVENTS.DEVICE.NEW_STATE, {
         device_feature_external_id: `matter:${nodeId}:${devicePath}:${WindowCovering.Complete.id}:position`,
         // Matter lift percent100ths (0 = fully open, 10000 = fully closed) is the
-        // mirror of the gladys position (0 = closed, 100 = open)
-        state: (10000 - value) / 100,
+        // mirror of the gladys position (0 = closed, 100 = open); clamp and
+        // round so an out-of-range or fractional device value stays in bounds
+        state: Math.round(Math.min(100, Math.max(0, (10000 - value) / 100))),
       });
     });
   }

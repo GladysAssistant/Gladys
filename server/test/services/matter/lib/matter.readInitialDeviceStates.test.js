@@ -252,6 +252,31 @@ describe('Matter.readInitialDeviceStates', () => {
     expect(gladys.event.emit.callCount).to.be.greaterThan(20);
   });
 
+  it('should round and clamp the initial window covering position', async () => {
+    const windowCovering = {
+      // fractional and out-of-range device values must stay within 0-100
+      getCurrentPositionLiftPercent100thsAttribute: fake((...args) => {
+        windowCovering.calls = (windowCovering.calls || 0) + 1;
+        return windowCovering.calls === 1 ? 2930 : 10500;
+      }),
+    };
+    const device = {
+      getClusterClientById: (id) => (id === WindowCovering.Complete.id ? windowCovering : null),
+    };
+
+    await matterHandler.readInitialDeviceStates(1234n, '1', device);
+    await matterHandler.readInitialDeviceStates(1234n, '1', device);
+
+    assert.calledWith(gladys.event.emit, EVENTS.DEVICE.NEW_STATE, {
+      device_feature_external_id: `matter:1234:1:${WindowCovering.Complete.id}:position`,
+      state: 71,
+    });
+    assert.calledWith(gladys.event.emit, EVENTS.DEVICE.NEW_STATE, {
+      device_feature_external_id: `matter:1234:1:${WindowCovering.Complete.id}:position`,
+      state: 0,
+    });
+  });
+
   it('should skip thermostat system mode when it has no Gladys equivalent', async () => {
     const thermostat = {
       supportedFeatures: { cooling: true },

@@ -130,7 +130,7 @@ async function setValue(gladysDevice, gladysFeature, value) {
       // gladys position (0 = closed, 100 = open) is the mirror of the Matter
       // lift percent100ths (0 = fully open, 10000 = fully closed)
       await windowCovering.goToLiftPercentage({
-        liftPercent100thsValue: (100 - value) * 100,
+        liftPercent100thsValue: Math.round(Math.min(100, Math.max(0, 100 - value)) * 100),
       });
     }
     // Handle device feature shutter state
