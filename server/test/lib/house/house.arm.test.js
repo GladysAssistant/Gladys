@@ -15,6 +15,7 @@ describe('house.arm', () => {
   beforeEach(async () => {
     const session = {
       setTabletModeLocked: fake.resolves(null),
+      unlockTabletMode: fake.resolves(null),
     };
     event = {
       emit: fake.returns(null),
@@ -124,6 +125,27 @@ describe('house.arm', () => {
   it('should return house not found', async () => {
     const promise = house.arm('house-not-found');
     return assertChai.isRejected(promise, 'House not found');
+  });
+  it('should return house is already arming error while the countdown is running', async () => {
+    await house.update('test-house', {
+      alarm_delay_before_arming: 10,
+    });
+    await house.arm('test-house');
+    const promise = house.arm('test-house');
+    await assertChai.isRejected(promise, 'House is already arming');
+    // Cleanup: cancel the pending arming
+    await house.disarm('test-house');
+  });
+  it('should allow arming again after an arming countdown was cancelled', async () => {
+    await house.update('test-house', {
+      alarm_delay_before_arming: 10,
+    });
+    await house.arm('test-house');
+    await house.disarm('test-house');
+    // Arming again must not be blocked by the cancelled countdown
+    await house.arm('test-house');
+    // Cleanup
+    await house.disarm('test-house');
   });
   it('should return house is already armed error', async () => {
     await house.arm('test-house', true);
