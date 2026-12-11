@@ -18,7 +18,21 @@ import normalizeSearchText from '../../utils/normalizeSearchText';
 // of the front on top of it: everything that is not a letter or a digit goes
 // too, so "door open", "door-open" and "dooropen" all match the same icon.
 // Letters of every script count, so a Japanese label or keyword is searchable.
-const normalize = value => normalizeSearchText(value).replace(/[^\p{L}\p{N}]/gu, '');
+// Kana voicing marks are part of the sound, not accents: ベル (bell) must not
+// match ヘルプ (help). NFKC first turns half-width kana into full-width ones, so
+// ﾍﾞﾙ finds ベル, and kana runs then skip the shared fold that drops marks.
+const KANA_RUN = /([\u3040-\u30ff]+)/u;
+const normalize = value => {
+  if (typeof value !== 'string') {
+    return '';
+  }
+  return value
+    .normalize('NFKC')
+    .split(KANA_RUN)
+    .map((part, index) => (index % 2 === 1 ? part : normalizeSearchText(part)))
+    .join('')
+    .replace(/[^\p{L}\p{N}]/gu, '');
+};
 
 const IconSelector = ({ value, onChange, darkModeNoFilter = false, user }) => {
   const [search, setSearch] = useState('');
