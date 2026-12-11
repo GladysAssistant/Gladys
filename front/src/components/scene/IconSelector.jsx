@@ -17,7 +17,8 @@ import normalizeSearchText from '../../utils/normalizeSearchText';
 // "vergrossern" finds "vergrößern". Icons take a stricter fold than the rest
 // of the front on top of it: everything that is not a letter or a digit goes
 // too, so "door open", "door-open" and "dooropen" all match the same icon.
-const normalize = value => normalizeSearchText(value).replace(/[^a-z0-9]/g, '');
+// Letters of every script count, so a Japanese label or keyword is searchable.
+const normalize = value => normalizeSearchText(value).replace(/[^\p{L}\p{N}]/gu, '');
 
 const IconSelector = ({ value, onChange, darkModeNoFilter = false, user }) => {
   const [search, setSearch] = useState('');
