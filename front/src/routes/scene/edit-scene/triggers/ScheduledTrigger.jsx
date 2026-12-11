@@ -9,7 +9,7 @@ import DayPills from '../../../../components/scene/DayPills';
 import PhoneNativeField from '../../../../components/scene/PhoneNativeField';
 import { isMobileViewport } from '../../../../utils/mobileViewport';
 
-import { fr, de, es } from 'date-fns/locale';
+import { fr, de, es, ja } from 'date-fns/locale';
 
 import 'react-datepicker/dist/react-datepicker.css';
 import datePickerStyle from '../../../../components/datePicker.css';
@@ -17,7 +17,7 @@ import TimeRangesTrigger from './TimeRangesTrigger';
 
 const DAYS_OF_THE_MONTH = new Array(31).fill(0, 0, 31).map((val, index) => index + 1);
 
-const LOCALES = { fr, de, es };
+const LOCALES = { fr, de, es, ja };
 
 class TurnOnLight extends Component {
   resetForm = () => {
