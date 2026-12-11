@@ -1,5 +1,6 @@
 import { Component } from 'preact';
 import { Text } from 'preact-i18n';
+import { hideUrlPassword } from '../../../../../utils/url';
 
 // the GLADYS_TRANSPORT* params are already displayed on the card header
 // (transport badge, degraded orange dot + tooltip)
@@ -7,7 +8,8 @@ const INTERNAL_PARAMS = ['GLADYS_TRANSPORT', 'GLADYS_TRANSPORT_DEGRADED', 'GLADY
 
 // Collapsible list of the technical params of a device (IP address, protocol
 // version...), collapsed by default: they help the user understand what the
-// integration sees without cluttering the card
+// integration sees without cluttering the card. The password of a URL param
+// (CAMERA_URL = rtsp://user:password@...) is hidden on screen only.
 class DeviceParams extends Component {
   toggle = e => {
     e.preventDefault();
@@ -33,7 +35,7 @@ class DeviceParams extends Component {
                   <tr>
                     <td class="text-muted">{param.name}</td>
                     <td>
-                      <code>{param.value}</code>
+                      <code>{hideUrlPassword(param.value)}</code>
                     </td>
                   </tr>
                 ))}

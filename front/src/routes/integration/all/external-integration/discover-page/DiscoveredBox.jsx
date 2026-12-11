@@ -4,6 +4,7 @@ import cx from 'classnames';
 
 import DeviceFeatures from '../../../../../components/device/view/DeviceFeatures';
 import DeviceParams from '../components/DeviceParams';
+import { hideUrlPassword } from '../../../../../utils/url';
 import DeviceCreateErrorAlert, { DeviceCreateErrorContent } from '../components/DeviceCreateErrorAlert';
 import { MobilePill } from '../../../../../components/mobile';
 import { MobileDeviceItem } from '../../../../../components/integration/mobile';
@@ -58,7 +59,7 @@ class DiscoveredBox extends Component {
           status={status}
           details={(device.params || [])
             .filter(param => !INTERNAL_PARAMS.includes(param.name))
-            .map(param => ({ label: param.name, value: param.value, mono: true }))}
+            .map(param => ({ label: param.name, value: hideUrlPassword(param.value), mono: true }))}
           detailsFolded
           saveError={
             errorMessage && (

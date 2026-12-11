@@ -7,6 +7,7 @@ import DeviceFeatures from '../../../../../components/device/view/DeviceFeatures
 import BatteryLevelFeature from '../../../../../components/device/view/BatteryLevelFeature';
 import KeepHistoryFeature, { isHistorizableFeature } from './KeepHistoryFeature';
 import DeviceParams from '../components/DeviceParams';
+import { hideUrlPassword } from '../../../../../utils/url';
 import TransportBadge from '../components/TransportBadge';
 import { getDeviceTransport, getDeviceTransportMessage, isDeviceTransportDegraded } from '../utils';
 import { RequestStatus } from '../../../../../utils/consts';
@@ -182,7 +183,7 @@ class DeviceBox extends Component {
         onRevert={this.revertKeepHistory}
         details={(device.params || [])
           .filter(param => !INTERNAL_PARAMS.includes(param.name))
-          .map(param => ({ label: param.name, value: param.value, mono: true }))}
+          .map(param => ({ label: param.name, value: hideUrlPassword(param.value), mono: true }))}
         detailsFolded
         onSave={this.saveDevice}
         saveError={saveError && <Text id="integration.externalIntegration.device.saveError" />}
