@@ -18,7 +18,8 @@ const LANGUAGES = [
   { value: 'en', textId: 'profile.english' },
   { value: 'fr', textId: 'profile.french' },
   { value: 'de', textId: 'profile.german' },
-  { value: 'es', textId: 'profile.spanish' }
+  { value: 'es', textId: 'profile.spanish' },
+  { value: 'ja', textId: 'profile.japanese' }
 ];
 
 // The server refusals of the account creation, in the order the desktop form shows them

@@ -6,6 +6,7 @@ require('dayjs/locale/en');
 require('dayjs/locale/fr');
 require('dayjs/locale/de');
 require('dayjs/locale/es');
+require('dayjs/locale/ja');
 
 const LocalizedFormat = require('dayjs/plugin/localizedFormat');
 const db = require('../../models');
