@@ -56,7 +56,9 @@ class ExternalWidgetBox extends Component {
 
   // --- declaration and status ---------------------------------------------
 
-  loadDeclaration = async () => {
+  // reloadContent: the content on screen may be stale (the socket was down)
+  // and is pulled again even when the card already has one
+  loadDeclaration = async ({ reloadContent = false } = {}) => {
     const { box, httpClient } = this.props;
     try {
       const widgets = await loadWidgetList(httpClient);
@@ -70,7 +72,7 @@ class ExternalWidgetBox extends Component {
         integrationStatus: declaration ? declaration.integration_status : null
       });
       if (declaration && SERVING_STATUSES.includes(declaration.integration_status)) {
-        if (!SERVING_STATUSES.includes(previousStatus) || !this.state.content) {
+        if (reloadContent || !SERVING_STATUSES.includes(previousStatus) || !this.state.content) {
           // setState is asynchronous: the status just learned is passed along
           this.fetchContent(declaration.integration_status);
         }
@@ -188,9 +190,12 @@ class ExternalWidgetBox extends Component {
       this.wasDisconnected = true;
     } else if (this.wasDisconnected) {
       this.wasDisconnected = false;
-      // the statuses may have moved while the socket was down
+      // the statuses may have moved while the socket was down, and the
+      // widget-updated and DEVICE.NEW_STATE events of that time are lost:
+      // the content, with its device-bound features, is pulled again, the
+      // current one staying on screen until the new one arrives
       invalidateWidgetList();
-      this.loadDeclaration();
+      this.loadDeclaration({ reloadContent: true });
     }
   };
 

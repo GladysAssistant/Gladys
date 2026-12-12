@@ -260,6 +260,140 @@ describe('Dashboard integration widget box', () => {
     cy.get('@contentRequest').should('not.have.been.called');
   });
 
+  // The widget-updated and DEVICE.NEW_STATE events sent while the live
+  // connection was down are lost: once it is back, the card pulls its content
+  // and its device states again, without reloading the page.
+  //
+  // The websocket of the tests delivers no message by itself
+  // (support/commands.js): the session is authenticated when the test says so.
+  // After a loss the session opens a new socket about a second later, and the
+  // test waits for it before authenticating it.
+  describe('when the live connection comes back', () => {
+    const authenticated = () => cy.sendWebSocket({ type: 'authentication.connected', payload: {} });
+
+    // keeps the socket of the session at hand, to tell the new one from the lost one
+    const visitDashboard = selector =>
+      cy.visit(`/dashboard/${selector}`, {
+        onBeforeLoad(win) {
+          const TrackedWebSocket = win.WebSocket;
+          win.WebSocket = function WebSocketSpy(...args) {
+            const socket = new TrackedWebSocket(...args);
+            // (the dev server of the front opens a websocket of its own)
+            if (String(args[0]).startsWith(Cypress.env('websocketUrl'))) {
+              win.gladysSocket = socket;
+            }
+            return socket;
+          };
+        }
+      });
+
+    const loseTheLiveConnection = () => {
+      cy.window().then(win => {
+        win.lostSocket = win.gladysSocket;
+      });
+      cy.dropWebSocket();
+    };
+
+    const reconnected = () =>
+      cy.window().should(win => {
+        expect(win.gladysSocket).not.to.equal(win.lostSocket);
+        expect(win.gladysSocket.readyState).to.equal(1);
+      });
+
+    const contentWithState = state => ({
+      expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      content: {
+        version: 1,
+        components: [
+          { type: 'gauge', device_feature_selector: 'roborock-battery', label: 'Battery' },
+          { type: 'status', items: [{ label: 'State', value: state, color: 'success' }] }
+        ]
+      }
+    });
+
+    it('pulls the content and the device states again, the current content staying on screen meanwhile', () => {
+      // what the card was doing when each content request left
+      const contentRequests = [];
+      let moment = 'mount';
+      let battery = 40;
+      cy.intercept('GET', '**/api/v1/external_integration/widget', [buildWidget('RUNNING')]);
+      cy.intercept('GET', CONTENT_URL, req => {
+        contentRequests.push(moment);
+        // the content pulled again comes late: the card must not go blank meanwhile
+        req.reply({
+          body: contentWithState(moment === 'mount' ? 'Docked' : 'Cleaning'),
+          delay: moment === 'mount' ? 0 : 1000
+        });
+      }).as('getContent');
+      cy.intercept('GET', '**/api/v1/device?device_feature_selectors=*', req => {
+        req.reply([{ name: 'Robot', features: [{ selector: 'roborock-battery', last_value: battery }] }]);
+      }).as('getFeatures');
+      createDashboard([{ type: 'external-widget', integration: SELECTOR, widget: WIDGET_KEY }]).then(selector => {
+        dashboardSelector = selector;
+        visitDashboard(selector);
+      });
+      cy.wait('@getContent');
+      cy.wait('@getFeatures');
+      cy.get('[data-cy="external-widget-box"]')
+        .should('contain', 'Docked')
+        .and('contain', '40');
+
+      // the first connection of the page: the card has just pulled its content
+      cy.then(() => {
+        moment = 'first connection';
+      });
+      authenticated();
+
+      // the screen sleeps, the robot leaves its dock meanwhile, the screen wakes up
+      loseTheLiveConnection();
+      reconnected();
+      cy.then(() => {
+        moment = 'reconnection';
+        battery = 75;
+      });
+      authenticated();
+
+      cy.wrap(contentRequests).should('deep.equal', ['mount', 'reconnection']);
+      cy.get('[data-cy="external-widget-box"]')
+        .should('contain', 'Docked')
+        .find('.dimmer')
+        .should('not.exist');
+      cy.get('[data-cy="external-widget-box"]')
+        .should('contain', 'Cleaning')
+        .and('contain', '75');
+      // the same page: nothing reloaded it
+      cy.window()
+        .its('lostSocket')
+        .should('exist');
+    });
+
+    it('pulls nothing when the integration stopped meanwhile', () => {
+      let status = 'RUNNING';
+      cy.intercept('GET', '**/api/v1/external_integration/widget', req => {
+        req.reply([buildWidget(status)]);
+      }).as('getWidgets');
+      cy.intercept('GET', CONTENT_URL, contentWithState('Docked')).as('getContent');
+      createDashboard([{ type: 'external-widget', integration: SELECTOR, widget: WIDGET_KEY }]).then(selector => {
+        dashboardSelector = selector;
+        visitDashboard(selector);
+      });
+      cy.wait('@getWidgets');
+      cy.wait('@getContent');
+      authenticated();
+
+      loseTheLiveConnection();
+      reconnected();
+      cy.then(() => {
+        status = 'STOPPED';
+      });
+      authenticated();
+
+      cy.wait('@getWidgets');
+      cy.get('[data-cy="external-widget-state"]').i18n('dashboard.boxes.external-widget.stopped');
+      cy.get('@getContent.all').should('have.length', 1);
+    });
+  });
+
   it('shows the not-installed, settings, unavailable and newer-Gladys states', () => {
     cy.intercept('GET', '**/api/v1/external_integration/widget', []).as('getWidgets');
     createDashboard([{ type: 'external-widget', integration: SELECTOR, widget: WIDGET_KEY }]).then(selector => {
