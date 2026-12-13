@@ -172,6 +172,22 @@ describe('Dashboard Devices Box last state change', () => {
     doorCell().i18n('dashboard.boxes.devicesInRoom.lastStateChangeError');
   });
 
+  // "No change recorded" may no longer be true after a reconnection: when the history cannot be
+  // read again, the caption says so
+  it('Should say that the date is unavailable when the history cannot be read again', () => {
+    interceptDevices([{ value: 0 }]);
+    interceptLastStateChanges([{ [DOOR]: null }, { statusCode: 500, body: {} }]);
+    visitDashboard();
+    doorCell().i18n('dashboard.boxes.devicesInRoom.noLastStateChange');
+    cy.waitForWebSocket();
+
+    dropAndReconnect();
+    cy.wait('@lastStateChanges');
+    cy.wait('@lastStateChanges');
+    doorCell().i18n('dashboard.boxes.devicesInRoom.lastStateChangeError');
+    doorCell().should('not.contain', Cypress.env('i18n').dashboard.boxes.devicesInRoom.noLastStateChange);
+  });
+
   it('Should not take a state repeated after a reconnection for a state change', () => {
     const closedSince = hoursAgo(50);
     // opened while the websocket was down

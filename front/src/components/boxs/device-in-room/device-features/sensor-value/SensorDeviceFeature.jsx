@@ -125,7 +125,8 @@ const SensorDeviceType = ({ children, ...props }) => {
   // feature the server left out (unknown, or not keeping any history), so nothing is displayed
   // until an answer is known: null then really means the history cannot tell (no state at all, or
   // no change since the oldest state Gladys still keeps). A failed request says so, unless a date
-  // is already known.
+  // is already known: an earlier "no change recorded" gives way to it, it may no longer be true
+  // (the request after a reconnection, for instance).
   const showLastStateChange =
     displayLastStateChange === true &&
     feature.read_only === true &&
@@ -164,8 +165,12 @@ const SensorDeviceType = ({ children, ...props }) => {
             {lastStateChange && (
               <RelativeTime datetime={lastStateChange} language={user ? user.language : null} futureDisabled />
             )}
-            {lastStateChange === null && <Text id="dashboard.boxes.devicesInRoom.noLastStateChange" />}
-            {lastStateChange === undefined && <Text id="dashboard.boxes.devicesInRoom.lastStateChangeError" />}
+            {!lastStateChange && lastStateChangeError === true && (
+              <Text id="dashboard.boxes.devicesInRoom.lastStateChangeError" />
+            )}
+            {lastStateChange === null && lastStateChangeError !== true && (
+              <Text id="dashboard.boxes.devicesInRoom.noLastStateChange" />
+            )}
           </div>
         </td>
       ) : (
