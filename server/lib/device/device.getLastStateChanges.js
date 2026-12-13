@@ -66,28 +66,43 @@ async function splitFeaturesByValueChange(featureIds) {
 }
 
 /**
- * @description Get the date from which the history of the given features is known to be whole.
+ * @description Get the creation date from which the history of a feature is known to be whole.
  *
  * A feature which only ever held one value has been in that state since its first state, but only
  * if no older state was purged: a door closed for six months, with ninety days of history kept,
  * holds "closed" from the purge limit on, which says nothing of when it was closed. The history of
- * a feature created after the purge limit cannot have lost anything: it is whole from its first
- * state, as it is when Gladys keeps every state.
- * @param {object} variable - The variable manager.
- * @returns {Promise<Date|null>} Resolve with the purge limit, or `null` when no state is purged.
+ * a feature created after the purge limit cannot have lost anything.
+ * The current history duration only tells about the purges made since it was set: a longer one, or
+ * none at all, does not bring back the states that a shorter one purged before. Those purges could
+ * only delete states older than the moment the duration was set, so a feature created after that
+ * moment lost nothing to them either.
+ * @returns {Promise<Date|null>} Resolve with the date after which a feature must have been created
+ * for its history to be whole, or `null` when no state was ever purged.
  * @example
- * const purgeLimit = await getStatesPurgeLimit(gladys.variable);
+ * const wholeHistoryLimit = await getWholeHistoryLimit();
  */
-async function getStatesPurgeLimit(variable) {
-  const deviceStateHistoryInDays = parseInt(
-    await variable.getValue(SYSTEM_VARIABLE_NAMES.DEVICE_STATE_HISTORY_IN_DAYS),
-    10,
-  );
-  // Same reading of the variable as device.purgeStates: no integer, or -1, means no purge.
-  if (Number.isNaN(deviceStateHistoryInDays) || deviceStateHistoryInDays === -1) {
+async function getWholeHistoryLimit() {
+  const variable = await db.Variable.findOne({
+    attributes: ['value', 'updated_at'],
+    where: {
+      name: SYSTEM_VARIABLE_NAMES.DEVICE_STATE_HISTORY_IN_DAYS,
+      service_id: null,
+      user_id: null,
+    },
+  });
+  // Never set: device.purgeStates never deleted anything.
+  if (variable === null) {
     return null;
   }
-  return new Date(Date.now() - deviceStateHistoryInDays * ONE_DAY_IN_MS);
+  const historyDurationSetAt = new Date(variable.updated_at);
+  const deviceStateHistoryInDays = parseInt(variable.value, 10);
+  // Same reading of the variable as device.purgeStates: no integer, or -1, means no purge since
+  // it was set.
+  if (Number.isNaN(deviceStateHistoryInDays) || deviceStateHistoryInDays === -1) {
+    return historyDurationSetAt;
+  }
+  const purgeLimit = new Date(Date.now() - deviceStateHistoryInDays * ONE_DAY_IN_MS);
+  return purgeLimit > historyDurationSetAt ? purgeLimit : historyDurationSetAt;
 }
 
 /**
@@ -157,10 +172,10 @@ async function getLastStateChanges(deviceFeatureSelectors) {
       const { changedFeatureIds, firstStateDates } = await splitFeaturesByValueChange(remainingFeatureIds);
       if (firstStateDates.size > 0) {
         // eslint-disable-next-line no-await-in-loop
-        const purgeLimit = await getStatesPurgeLimit(this.variable);
+        const wholeHistoryLimit = await getWholeHistoryLimit();
         firstStateDates.forEach((firstStateAt, featureId) => {
           const { created_at: featureCreatedAt } = deviceFeatureById.get(featureId);
-          if (purgeLimit === null || (featureCreatedAt && new Date(featureCreatedAt) >= purgeLimit)) {
+          if (wholeHistoryLimit === null || (featureCreatedAt && new Date(featureCreatedAt) >= wholeHistoryLimit)) {
             lastStateChanges[selectorByFeatureId.get(featureId)] = firstStateAt;
           }
         });

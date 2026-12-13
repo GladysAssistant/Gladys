@@ -2,8 +2,6 @@ const EventEmitter = require('events');
 const { expect } = require('chai');
 const sinon = require('sinon').createSandbox();
 
-const { fake } = sinon;
-
 const db = require('../../../models');
 const Device = require('../../../lib/device');
 const Job = require('../../../lib/job');
@@ -24,10 +22,23 @@ describe('Device.getLastStateChanges', function Describe() {
   let deviceInstance;
   let now;
   let deviceFeaturesBySelector;
-  let variable;
 
   const minutesAgo = (minutes) => new Date(now.getTime() - minutes * ONE_MINUTE_IN_MS);
   const daysAgo = (days) => new Date(now.getTime() - days * ONE_DAY_IN_MS);
+
+  // The history duration chosen in the settings, last changed at the given date.
+  const setHistoryDuration = (value, setAt) =>
+    db.Variable.create(
+      {
+        name: 'DEVICE_STATE_HISTORY_IN_DAYS',
+        value,
+        service_id: null,
+        user_id: null,
+        created_at: setAt,
+        updated_at: setAt,
+      },
+      { silent: true },
+    );
 
   beforeEach(async () => {
     now = new Date();
@@ -53,10 +64,7 @@ describe('Device.getLastStateChanges', function Describe() {
       get: (entity, selector) => deviceFeaturesBySelector[selector] || null,
     };
     // No purge of the states by default: DEVICE_STATE_HISTORY_IN_DAYS is not set
-    variable = {
-      getValue: fake.resolves(null),
-    };
-    deviceInstance = new Device(event, {}, stateManager, {}, {}, variable, job);
+    deviceInstance = new Device(event, {}, stateManager, {}, {}, {}, job);
   });
 
   afterEach(() => {
@@ -134,7 +142,7 @@ describe('Device.getLastStateChanges', function Describe() {
   // A door sensor just created (in the MQTT integration, for instance) while the door is closed:
   // its only state has no previous one to differ from.
   it('should return the date of the only state of a sensor just added', async () => {
-    variable.getValue = fake.resolves('90');
+    await setHistoryDuration('90', daysAgo(300));
     deviceFeaturesBySelector.door.created_at = minutesAgo(6);
     await db.duckDbBatchInsertState(DOOR_FEATURE_ID, [{ value: 0, created_at: minutesAgo(5) }]);
     await db.duckDbBatchInsertState(WINDOW_FEATURE_ID, [
@@ -148,7 +156,7 @@ describe('Device.getLastStateChanges', function Describe() {
   it('should return null when the value never changed since the oldest state kept by the purge', async () => {
     // 90 days of history are kept, and the door sensor is older than that: it may have been
     // closed long before its oldest state still in the history.
-    variable.getValue = fake.resolves('90');
+    await setHistoryDuration('90', daysAgo(300));
     deviceFeaturesBySelector.door.created_at = daysAgo(200);
     await db.duckDbBatchInsertState(DOOR_FEATURE_ID, [
       { value: 0, created_at: daysAgo(89) },
@@ -159,14 +167,14 @@ describe('Device.getLastStateChanges', function Describe() {
   });
 
   it('should return null when the value never changed and the creation date of the feature is unknown', async () => {
-    variable.getValue = fake.resolves('90');
+    await setHistoryDuration('90', daysAgo(300));
     await db.duckDbBatchInsertState(DOOR_FEATURE_ID, [{ value: 0, created_at: minutesAgo(10) }]);
     const lastStateChanges = await deviceInstance.getLastStateChanges(['door']);
     expect(lastStateChanges).to.deep.equal({ door: null });
   });
 
   it('should return the date of the first state when every state is kept', async () => {
-    variable.getValue = fake.resolves('-1');
+    await setHistoryDuration('-1', daysAgo(900));
     deviceFeaturesBySelector.door.created_at = daysAgo(800);
     await db.duckDbBatchInsertState(DOOR_FEATURE_ID, [
       { value: 0, created_at: daysAgo(700) },
@@ -174,16 +182,62 @@ describe('Device.getLastStateChanges', function Describe() {
     ]);
     const lastStateChanges = await deviceInstance.getLastStateChanges(['door']);
     expect(lastStateChanges).to.deep.equal({ door: daysAgo(700) });
-    expect(variable.getValue.calledOnceWithExactly('DEVICE_STATE_HISTORY_IN_DAYS')).to.equal(true);
+  });
+
+  // 30 days of history were kept, then every state from 10 days ago on: the states purged before
+  // are not back, and the oldest state left says nothing of when the door was closed.
+  it('should return null when states were purged before every state was kept', async () => {
+    await setHistoryDuration('-1', daysAgo(10));
+    deviceFeaturesBySelector.door.created_at = daysAgo(200);
+    await db.duckDbBatchInsertState(DOOR_FEATURE_ID, [
+      { value: 0, created_at: daysAgo(40) },
+      { value: 0, created_at: minutesAgo(10) },
+    ]);
+    const lastStateChanges = await deviceInstance.getLastStateChanges(['door']);
+    expect(lastStateChanges).to.deep.equal({ door: null });
+  });
+
+  it('should return null when a longer history was chosen after the sensor was created', async () => {
+    await setHistoryDuration('365', daysAgo(10));
+    deviceFeaturesBySelector.door.created_at = daysAgo(100);
+    await db.duckDbBatchInsertState(DOOR_FEATURE_ID, [
+      { value: 0, created_at: daysAgo(40) },
+      { value: 0, created_at: minutesAgo(10) },
+    ]);
+    const lastStateChanges = await deviceInstance.getLastStateChanges(['door']);
+    expect(lastStateChanges).to.deep.equal({ door: null });
+  });
+
+  it('should return the date of the first state of a sensor created after the history duration was set', async () => {
+    await setHistoryDuration('-1', daysAgo(10));
+    deviceFeaturesBySelector.door.created_at = daysAgo(5);
+    await db.duckDbBatchInsertState(DOOR_FEATURE_ID, [
+      { value: 0, created_at: daysAgo(5) },
+      { value: 0, created_at: minutesAgo(10) },
+    ]);
+    const lastStateChanges = await deviceInstance.getLastStateChanges(['door']);
+    expect(lastStateChanges).to.deep.equal({ door: daysAgo(5) });
+  });
+
+  // Not an integer: device.purgeStates purges nothing since it was set.
+  it('should read a history duration which is not an integer as no purge since it was set', async () => {
+    await setHistoryDuration('not-a-number', daysAgo(10));
+    deviceFeaturesBySelector.door.created_at = daysAgo(5);
+    deviceFeaturesBySelector.window.created_at = daysAgo(20);
+    await db.duckDbBatchInsertState(DOOR_FEATURE_ID, [{ value: 0, created_at: daysAgo(5) }]);
+    await db.duckDbBatchInsertState(WINDOW_FEATURE_ID, [{ value: 1, created_at: daysAgo(4) }]);
+    const lastStateChanges = await deviceInstance.getLastStateChanges(['door', 'window']);
+    expect(lastStateChanges).to.deep.equal({ door: daysAgo(5), window: null });
   });
 
   it('should not read the history duration when every feature changed at least once', async () => {
+    const findVariableSpy = sinon.spy(db.Variable, 'findOne');
     await db.duckDbBatchInsertState(DOOR_FEATURE_ID, [
       { value: 0, created_at: daysAgo(60) },
       { value: 1, created_at: daysAgo(40) },
     ]);
     await deviceInstance.getLastStateChanges(['door']);
-    expect(variable.getValue.called).to.equal(false);
+    expect(findVariableSpy.called).to.equal(false);
   });
 
   it('should not run the unbounded window function when the value never changed', async () => {
