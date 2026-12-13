@@ -54,6 +54,16 @@ describe('GET /api/v1/scene', () => {
         ]);
       });
   });
+  it('should answer a search repeated in the query string', async () => {
+    // ?search=test&search=scene comes as an array: it is searched as "test,scene"
+    await authenticatedRequest
+      .get('/api/v1/scene?search=test&search=scene')
+      .expect('Content-Type', /json/)
+      .expect(200)
+      .then((res) => {
+        expect(res.body).to.deep.equal([]);
+      });
+  });
   it('should return 0 scenes', async () => {
     await authenticatedRequest
       .get('/api/v1/scene')

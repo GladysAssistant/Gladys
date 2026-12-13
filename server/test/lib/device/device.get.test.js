@@ -63,40 +63,60 @@ describe('Device.get', () => {
       .to.be.instanceOf(Array)
       .and.have.lengthOf(0);
   });
-  it('should search devices by name without the accents being required', async () => {
-    await db.Device.create({
-      id: '0d0d2bb5-8b6d-4f0c-8f3e-0c1a9d0f6b11',
-      service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
-      name: 'Capteur P entrée',
-      selector: 'capteur-p-entree',
-      external_id: 'zigbee2mqtt:capteur P entrée',
-    });
-    await db.Device.create({
-      id: '5c8e2a0d-3f9b-4b3e-9a61-7f2d4e1c8a22',
-      service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
-      name: 'Prise télé',
-      selector: 'prise-tele',
-      external_id: 'prise-tele-external',
-    });
+  it('should search devices by name without regard to case or accents', async () => {
+    // the names of the review of the pull request (lowercase and capital accents, Spanish,
+    // ligature), and German
+    const names = [
+      'Capteur P entrée',
+      'Éclairage salon',
+      'École',
+      'Habitación',
+      'Iluminación cocina',
+      'Cœur de maison',
+      'Küchenlicht Straßenseite',
+    ];
+    await Promise.all(
+      names.map((name, index) =>
+        db.Device.create({
+          service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
+          name,
+          selector: `search-device-${index}`,
+          external_id: `search-device-${index}`,
+        }),
+      ),
+    );
     const searches = {
       entree: ['Capteur P entrée'],
-      Entrée: ['Capteur P entrée'],
       ENTRÉE: ['Capteur P entrée'],
-      tele: ['Prise télé'],
-      'prise télé': ['Prise télé'],
-      'PRISE TELE': ['Prise télé'],
+      Éclairage: ['Éclairage salon'],
+      salon: ['Éclairage salon'],
+      eclairage: ['Éclairage salon'],
+      éclairage: ['Éclairage salon'],
+      ecole: ['École'],
+      école: ['École'],
+      École: ['École'],
+      habitacion: ['Habitación'],
+      habitación: ['Habitación'],
+      iluminacion: ['Iluminación cocina'],
+      coeur: ['Cœur de maison'],
+      cœur: ['Cœur de maison'],
+      kuchenlicht: ['Küchenlicht Straßenseite'],
+      strassenseite: ['Küchenlicht Straßenseite'],
+      straßenseite: ['Küchenlicht Straßenseite'],
     };
-    // paginated like the device list of an integration (Zigbee2mqtt), which nests the search in a subquery
+    // paginated like the device list of an integration (Zigbee2mqtt)
     await Promise.all(
-      Object.entries(searches).map(async ([search, names]) => {
+      Object.entries(searches).map(async ([search, expectedNames]) => {
         const devices = await device.get({ service: 'test-service', search, take: 20, skip: 0 });
-        expect(devices.map((oneDevice) => oneDevice.name)).to.deep.equal(names);
+        expect(
+          devices.map((oneDevice) => oneDevice.name),
+          search,
+        ).to.deep.equal(expectedNames);
       }),
     );
   });
-  it('should search devices by external_id without the accents being required', async () => {
+  it('should search devices by external_id without regard to accents', async () => {
     await db.Device.create({
-      id: '9a4f1e7c-2b6d-4c8a-b3e5-1d7f9c2a6e33',
       service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
       name: 'Living room lamp',
       selector: 'living-room-lamp',
@@ -105,32 +125,39 @@ describe('Device.get', () => {
     const devices = await device.get({ service: 'test-service', search: 'sejour' });
     expect(devices.map((oneDevice) => oneDevice.name)).to.deep.equal(['Living room lamp']);
   });
-  it('should still find a device by its name typed in full, with accents the search does not fold', async () => {
-    // a capital with an accent and ó are not in the accents removed from the columns
+  it('should search a device whose name stores an accent apart from its letter', async () => {
     await db.Device.create({
-      id: '3e7b5d1a-6c2f-4a9e-8b14-2f6d9a0c7e44',
       service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
-      name: 'École',
-      selector: 'ecole',
-      external_id: 'school-1',
+      // "e" followed by the combining acute accent (decomposed form)
+      name: 'Porte entrée',
+      selector: 'porte-entree',
+      external_id: 'door-1',
+    });
+    const devices = await device.get({ search: 'entrée' });
+    expect(devices.map((oneDevice) => oneDevice.name)).to.deep.equal(['Porte entrée']);
+  });
+  it('should search "%" and "_" as plain characters', async () => {
+    await db.Device.create({
+      service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
+      name: 'sonoff_pow',
+      selector: 'sonoff-pow',
+      external_id: 'sonoff-pow-external',
     });
     await db.Device.create({
-      id: '7d2c9f4b-1a8e-4e6b-9c35-8a1f3b6d2e55',
       service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
-      name: 'habitación',
-      selector: 'habitacion',
-      external_id: 'room-1',
+      name: 'sonoffXpow',
+      selector: 'sonoffxpow',
+      external_id: 'sonoffxpow-external',
     });
-    const searches = {
-      École: ['École'],
-      habitación: ['habitación'],
-    };
-    await Promise.all(
-      Object.entries(searches).map(async ([search, names]) => {
-        const devices = await device.get({ service: 'test-service', search, take: 20, skip: 0 });
-        expect(devices.map((oneDevice) => oneDevice.name)).to.deep.equal(names);
-      }),
-    );
+    const devices = await device.get({ search: 'sonoff_pow' });
+    expect(devices.map((oneDevice) => oneDevice.name)).to.deep.equal(['sonoff_pow']);
+    const devicesWithPercent = await device.get({ search: '%' });
+    expect(devicesWithPercent).to.deep.equal([]);
+  });
+  it('should search a parameter repeated in the query string without failing', async () => {
+    // ?search=test&search=device comes as an array: it is searched as "test,device"
+    const devices = await device.get({ search: ['test', 'device'] });
+    expect(devices).to.deep.equal([]);
   });
   it('should get devices filtered by model', async () => {
     const devices = await device.get({

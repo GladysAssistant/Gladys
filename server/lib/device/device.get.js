@@ -5,7 +5,7 @@ const { isNumeric } = require('../../utils/device');
 const { NotFoundError } = require('../../utils/coreErrors');
 const { SYSTEM_VARIABLE_NAMES, DEVICE_FEATURE_CATEGORIES, DEVICE_FEATURE_TYPES } = require('../../utils/constants');
 const { getStandardDeviceIncludes } = require('../../utils/deviceQueryIncludes');
-const { removeAccentsString, replaceAccentsSQlite } = require('../../utils/accents');
+const { removeAccentsString } = require('../../utils/accents');
 
 const DEFAULT_OPTIONS = {
   skip: 0,
@@ -74,29 +74,26 @@ async function get(options) {
     queryParams.limit = optionsWithDefault.take;
   }
 
-  // The accents are optional in a search, as in the scene search: "entree" finds "Capteur entrée",
-  // on the name and on the external_id (which keeps the accents of the name with some integrations,
-  // like Zigbee2mqtt). The search as typed is still compared too: the columns only lose the lowercase
-  // accents listed in utils/accents.js, so "École" or "habitación" typed in full must keep finding
-  // their device.
+  // The search compares the name and the external_id without regard to case or accents
+  // ("entree" finds "Capteur P entrée", "eclairage" finds "Éclairage salon"), with the helper of
+  // the scene search. The texts are compared here, not in SQL: SQLite's lower() only knows ASCII
+  // letters, and each accented letter folded in SQL nests one more REPLACE(), up to the depth
+  // limit of its parser. The devices found are then read like the others.
   if (optionsWithDefault.search) {
-    const search = `%${optionsWithDefault.search}%`;
-    const searchWithoutAccents = `%${removeAccentsString(optionsWithDefault.search)}%`;
+    // a query string parameter repeated in the URL (?search=a&search=b) comes as an array:
+    // String() searches it as "a,b", as before
+    const search = removeAccentsString(String(optionsWithDefault.search).toLowerCase());
+    const matchesSearch = (text) => removeAccentsString(text.toLowerCase()).includes(search);
+    const devicesToSearch = await db.Device.findAll({
+      attributes: ['id', 'name', 'external_id'],
+      raw: true,
+    });
     queryParams.where = {
-      [Op.or]: [
-        Sequelize.where(Sequelize.fn('lower', Sequelize.col('t_device.name')), {
-          [Op.like]: search,
-        }),
-        Sequelize.where(Sequelize.fn('lower', Sequelize.col('t_device.external_id')), {
-          [Op.like]: search,
-        }),
-        Sequelize.where(Sequelize.fn('lower', replaceAccentsSQlite(Sequelize.col('t_device.name'))), {
-          [Op.like]: searchWithoutAccents,
-        }),
-        Sequelize.where(Sequelize.fn('lower', replaceAccentsSQlite(Sequelize.col('t_device.external_id'))), {
-          [Op.like]: searchWithoutAccents,
-        }),
-      ],
+      id: {
+        [Op.in]: devicesToSearch
+          .filter((deviceToSearch) => matchesSearch(deviceToSearch.name) || matchesSearch(deviceToSearch.external_id))
+          .map((deviceToSearch) => deviceToSearch.id),
+      },
     };
   }
 

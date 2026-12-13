@@ -19,6 +19,10 @@ const replaceAccentsSQlite = (column) => {
     ['ï', 'i'],
     ['ç', 'c'],
     ['ñ', 'n'],
+    // ligatures and ß: they have no decomposition, removeAccentsString expands them the same way
+    ['œ', 'oe'],
+    ['æ', 'ae'],
+    ['ß', 'ss'],
   ];
 
   return replacements.reduce(
@@ -28,7 +32,14 @@ const replaceAccentsSQlite = (column) => {
 };
 
 const removeAccentsString = (str) => {
-  return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  // ligatures and ß first: NFD leaves them whole, so "coeur" would never find "Cœur" nor
+  // "strasse" "Straße"
+  return str
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 };
 
 module.exports = {

@@ -154,6 +154,17 @@ describe('Matter devices', () => {
       .should('contain', 'Washing machine plug');
   });
 
+  it('should find a paired device without regard to case or accents, like the Gladys devices', () => {
+    visitWithPairedDevice({
+      ...pairedDevice,
+      name: 'Legrand (Prise connectée) 2',
+      features: [indexFeature, powerFeature]
+    });
+
+    cy.get('.page-options input[type=text]').type('PRISE CONNECTEE');
+    cy.get('[data-cy=matter-paired-device]').should('have.length', 1);
+  });
+
   it('should keep the name, the room and the core params of the device a re-paired device replaces', () => {
     const NEW_EXTERNAL_ID = 'matter:5678:2';
     const rePairedIndexFeature = {
