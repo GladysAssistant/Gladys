@@ -106,9 +106,15 @@ class DevicesComponent extends Component {
     this.state = {
       deviceFeatures: [],
       lastStateChanges: {},
+      lastStateChangesError: false,
       status: RequestStatus.Getting
     };
     this.wasDisconnected = false;
+    // Selectors whose displayed value may be older than a state missed while the websocket was
+    // down. A state compared with such a value says nothing of a state change: with 0 on display,
+    // a missed 1, then the same 1 reported again after the reconnection, that report would be
+    // taken for the change. It updates the value, which is current again from then on.
+    this.staleValueSelectors = new Set();
     this.pendingCommands = new Map();
   }
 
@@ -116,6 +122,7 @@ class DevicesComponent extends Component {
     // When the websocket is disconnected, we refresh the data when the websocket is reconnected
     if (!connected) {
       this.wasDisconnected = true;
+      this.staleValueSelectors = new Set(this.state.deviceFeatures.map(feature => feature.selector));
     } else if (this.wasDisconnected) {
       this.refreshData();
       this.wasDisconnected = false;
@@ -167,6 +174,10 @@ class DevicesComponent extends Component {
         });
       });
       const deviceFeatures = this.sortAndName(deviceFeaturesFlat);
+      // values fetched while the websocket is down may already be outdated when it comes back
+      this.staleValueSelectors = this.wasDisconnected
+        ? new Set(deviceFeatures.map(feature => feature.selector))
+        : new Set();
       this.setState({
         deviceFeatures,
         status: RequestStatus.Success
@@ -185,7 +196,14 @@ class DevicesComponent extends Component {
   // `last_value_changed` is refreshed on every state report, even when the device re-publishes
   // the value it already had, so the real date of the last state change is asked to the server,
   // which reads it from the state history.
+  // Only the answer to the latest request is applied, as in getDeviceFeatures: the features of the
+  // box may have been fetched again, or the option switched again, while it was on its way.
   getLastStateChanges = async deviceFeatures => {
+    this.lastStateChangesRequestId = (this.lastStateChangesRequestId || 0) + 1;
+    const lastStateChangesRequestId = this.lastStateChangesRequestId;
+    const { requestId } = this;
+    const isOutdated = () =>
+      requestId !== this.requestId || lastStateChangesRequestId !== this.lastStateChangesRequestId;
     if (!this.props.box.display_last_state_change) {
       return;
     }
@@ -197,11 +215,20 @@ class DevicesComponent extends Component {
       const lastStateChanges = await this.props.httpClient.get('/api/v1/device_feature/last_state_changes', {
         device_feature_selectors: binarySensorSelectors.join(',')
       });
+      if (isOutdated()) {
+        return;
+      }
       this.setState(previousState => ({
-        lastStateChanges: mergeLastStateChanges(previousState.lastStateChanges, lastStateChanges)
+        lastStateChanges: mergeLastStateChanges(previousState.lastStateChanges, lastStateChanges),
+        lastStateChangesError: false
       }));
     } catch (e) {
       console.error(e);
+      if (isOutdated()) {
+        return;
+      }
+      // the sensors without a known date say so, instead of looking like the option is off
+      this.setState({ lastStateChangesError: true });
     }
   };
 
@@ -222,6 +249,7 @@ class DevicesComponent extends Component {
     if (!hasDeviceFeature(this.state.deviceFeatures, payload.device_feature_selector)) {
       return;
     }
+    const valueWasStale = this.staleValueSelectors.delete(payload.device_feature_selector);
     // from the state being applied, not from this.state: two states received before the next
     // render (two features of the same box) must not undo one another
     this.setState(({ deviceFeatures, lastStateChanges }) => ({
@@ -231,13 +259,15 @@ class DevicesComponent extends Component {
         payload.last_value,
         payload.last_value_changed
       ),
-      lastStateChanges: getUpdatedLastStateChanges(
-        lastStateChanges,
-        deviceFeatures,
-        payload.device_feature_selector,
-        payload.last_value,
-        payload.last_value_changed
-      )
+      lastStateChanges: valueWasStale
+        ? lastStateChanges
+        : getUpdatedLastStateChanges(
+            lastStateChanges,
+            deviceFeatures,
+            payload.device_feature_selector,
+            payload.last_value,
+            payload.last_value_changed
+          )
     }));
   };
   updateDeviceTextWebsocket = payload => {
@@ -431,7 +461,7 @@ class DevicesComponent extends Component {
     this.props.session.dispatcher.removeListener('websocket.connected', this.handleWebsocketConnected);
   }
 
-  render(props, { deviceFeatures, lastStateChanges, status }) {
+  render(props, { deviceFeatures, lastStateChanges, lastStateChangesError, status }) {
     const boxTitle = props.box.name;
     const loading = status === RequestStatus.Getting;
     const roomLightStatus = this.getLightStatus();
@@ -443,6 +473,7 @@ class DevicesComponent extends Component {
         boxTitle={boxTitle}
         deviceFeatures={deviceFeatures}
         lastStateChanges={lastStateChanges}
+        lastStateChangesError={lastStateChangesError}
         roomLightStatus={roomLightStatus}
         updateValue={this.updateValue}
         updateValueWithDebounce={this.updateValueWithDebounce}

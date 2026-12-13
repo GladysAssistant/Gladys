@@ -19,7 +19,15 @@ const isLightBinaryFeature = (feature, featureSelectors) => {
 };
 
 const DeviceCard = ({ children, ...props }) => {
-  const { boxTitle, roomLightStatus, loading, deviceFeatures = [], lastStateChanges = {}, box = {} } = props;
+  const {
+    boxTitle,
+    roomLightStatus,
+    loading,
+    deviceFeatures = [],
+    lastStateChanges = {},
+    lastStateChangesError = false,
+    box = {}
+  } = props;
   const { device_features: featureSelectors = [] } = box;
 
   const hasAtLeastTwoLightBinaryFeature = countLightBinaryFeature(deviceFeatures, featureSelectors) >= 2;
@@ -114,6 +122,7 @@ const DeviceCard = ({ children, ...props }) => {
                         deviceFeature={row.deviceFeature}
                         displayLastStateChange={box.display_last_state_change === true}
                         lastStateChange={lastStateChanges[row.deviceFeature.selector]}
+                        lastStateChangeError={lastStateChangesError}
                         roomIndex={props.roomIndex}
                         deviceFeatureIndex={row.index}
                         updateValue={props.updateValue}

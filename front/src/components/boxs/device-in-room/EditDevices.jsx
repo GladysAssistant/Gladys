@@ -204,6 +204,7 @@ class EditDevices extends Component {
   };
 
   updateDisplayLastStateChange = e => {
+    this.dismissUndo();
     this.props.updateBoxConfig(this.props.x, this.props.y, { display_last_state_change: e.target.checked });
   };
 

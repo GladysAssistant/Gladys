@@ -113,7 +113,7 @@ const DEVICE_FEATURES_WITHOUT_EXPIRATION = [
 ];
 
 const SensorDeviceType = ({ children, ...props }) => {
-  const { deviceFeature: feature, displayLastStateChange, lastStateChange, user } = props;
+  const { deviceFeature: feature, displayLastStateChange, lastStateChange, lastStateChangeError, user } = props;
   const { category, type } = feature;
 
   // Enabled per box in the box editor. A binary state alone does not tell when the door was
@@ -124,12 +124,13 @@ const SensorDeviceType = ({ children, ...props }) => {
   // `lastStateChange` is undefined while the request is in flight, and stays undefined for a
   // feature the server left out (unknown, or not keeping any history), so nothing is displayed
   // until an answer is known: null then really means the history cannot tell (no state at all, or
-  // no change since the oldest state Gladys still keeps).
+  // no change since the oldest state Gladys still keeps). A failed request says so, unless a date
+  // is already known.
   const showLastStateChange =
     displayLastStateChange === true &&
     feature.read_only === true &&
     type === DEVICE_FEATURE_TYPES.SENSOR.BINARY &&
-    lastStateChange !== undefined;
+    (lastStateChange !== undefined || lastStateChangeError === true);
 
   let elementType = get(DISPLAY_BY_FEATURE_CATEGORY_AND_TYPE, `${category}.${type}`);
 
@@ -160,11 +161,11 @@ const SensorDeviceType = ({ children, ...props }) => {
         <td>
           <div>{props.rowName}</div>
           <div class={style.lastStateChange}>
-            {lastStateChange ? (
+            {lastStateChange && (
               <RelativeTime datetime={lastStateChange} language={user ? user.language : null} futureDisabled />
-            ) : (
-              <Text id="dashboard.boxes.devicesInRoom.noLastStateChange" />
             )}
+            {lastStateChange === null && <Text id="dashboard.boxes.devicesInRoom.noLastStateChange" />}
+            {lastStateChange === undefined && <Text id="dashboard.boxes.devicesInRoom.lastStateChangeError" />}
           </div>
         </td>
       ) : (
