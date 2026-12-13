@@ -8,7 +8,7 @@ const logger = require('../../../../utils/logger');
 
 const serviceId = 'f87b7af2-ca8e-44fc-b754-444354b42fee';
 
-const Z2M_IMAGE = 'koenkk/zigbee2mqtt:2.14.2';
+const Z2M_IMAGE = 'koenkk/zigbee2mqtt:2.14.4';
 const MQTT_IMAGE = 'eclipse-mosquitto:2.0.15';
 
 describe('zigbee2mqtt pullImage', () => {
@@ -211,7 +211,7 @@ describe('zigbee2mqtt pullImage', () => {
       const error = await zigbee2mqttManager.pullImage(Z2M_IMAGE).catch((e) => e);
       // ASSERT
       expect(error.message).to.equal(
-        'Not enough disk space to download koenkk/zigbee2mqtt:2.14.2: 714000000 bytes needed, 713999999 bytes free',
+        'Not enough disk space to download koenkk/zigbee2mqtt:2.14.4: 714000000 bytes needed, 713999999 bytes free',
       );
       assert.notCalled(gladys.system.pull);
       expect(phase('pull_z2m').state).to.equal('failed');
@@ -255,15 +255,15 @@ describe('zigbee2mqtt pullImage', () => {
       ]);
       assert.calledWithExactly(
         infoStub,
-        'Zigbee2mqtt: image koenkk/zigbee2mqtt:1.42.0 removed to download koenkk/zigbee2mqtt:2.14.2',
+        'Zigbee2mqtt: image koenkk/zigbee2mqtt:1.42.0 removed to download koenkk/zigbee2mqtt:2.14.4',
       );
       assert.calledWithExactly(
         infoStub,
-        'Zigbee2mqtt: image docker.io/koenkk/zigbee2mqtt:1.30.0 removed to download koenkk/zigbee2mqtt:2.14.2',
+        'Zigbee2mqtt: image docker.io/koenkk/zigbee2mqtt:1.30.0 removed to download koenkk/zigbee2mqtt:2.14.4',
       );
       assert.neverCalledWith(
         infoStub,
-        'Zigbee2mqtt: image koenkk/zigbee2mqtt:2.6.0 removed to download koenkk/zigbee2mqtt:2.14.2',
+        'Zigbee2mqtt: image koenkk/zigbee2mqtt:2.6.0 removed to download koenkk/zigbee2mqtt:2.14.4',
       );
       assert.calledTwice(gladys.system.getDiskSpace);
       assert.callOrder(gladys.system.removeImage, gladys.system.pull);
@@ -404,7 +404,7 @@ describe('zigbee2mqtt pullImage', () => {
 
   it('should fail at once, without downloading again, on a download failed in the last pullMissingImages', async () => {
     // PREPARE
-    const error = new Error('Download of koenkk/zigbee2mqtt:2.14.2 stalled: no progress for 5 min');
+    const error = new Error('Download of koenkk/zigbee2mqtt:2.14.4 stalled: no progress for 5 min');
     zigbee2mqttManager.imagePullFailures = { [Z2M_IMAGE]: error };
     zigbee2mqttManager.startInstallation('install');
     // EXECUTE
@@ -467,7 +467,7 @@ describe('zigbee2mqtt pullImage', () => {
       // PREPARE
       const promise = zigbee2mqttManager.pullImage(Z2M_IMAGE);
       const rejection = expect(promise).to.be.rejectedWith(
-        'Download of koenkk/zigbee2mqtt:2.14.2 stalled: no progress for 5 min',
+        'Download of koenkk/zigbee2mqtt:2.14.4 stalled: no progress for 5 min',
       );
       await waitForPull();
       // EXECUTE

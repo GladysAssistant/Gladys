@@ -20,7 +20,7 @@ import { answerPairing, sendPermitJoin } from './pairingFixtures';
 
 const T = 'integration.zigbee2mqtt.setup.dashboard';
 
-// The setup page of a configured installation (docs/specs/zigbee2mqtt-installation.md, N); a first installation goes
+// The setup page of a configured installation (zigbee2mqtt/docs/installation.md, N); a first installation goes
 // through the wizard (Zigbee2MqttWizard.cy.js)
 describe('Zigbee2mqtt dashboard', () => {
   beforeEach(() => {
@@ -71,7 +71,7 @@ describe('Zigbee2mqtt dashboard', () => {
     });
 
     it('should not count the devices Zigbee2mqtt does not support', () => {
-      // docs/specs/zigbee2mqtt-pairing.md, E.5: they wait in a section of their own of the Discover tab
+      // zigbee2mqtt/docs/pairing.md, E.5: they wait in a section of their own of the Discover tab
       visitDashboard({
         discovered: [
           { name: 'Lamp', external_id: 'zigbee2mqtt:lamp', zigbee2mqtt_support: 'native' },
@@ -88,7 +88,7 @@ describe('Zigbee2mqtt dashboard', () => {
       answerPairing();
 
       cy.get('[data-cy=z2m-dashboard-pair]').click();
-      // The window asks Zigbee2mqtt to permit joining as it opens (docs/specs/zigbee2mqtt-pairing.md, D)
+      // The window asks Zigbee2mqtt to permit joining as it opens (zigbee2mqtt/docs/pairing.md, D)
       cy.get('[data-cy=z2m-pairing-screen]').should('exist');
       cy.wait('@permitJoin')
         .its('request.body')

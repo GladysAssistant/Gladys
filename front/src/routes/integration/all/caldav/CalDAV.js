@@ -45,7 +45,7 @@ const CalDAV = ({ children, user }) => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="caldav" />
     {children}
   </IntegrationSubPageLayout>
 );

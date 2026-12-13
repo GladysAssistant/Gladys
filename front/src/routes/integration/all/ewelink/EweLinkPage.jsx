@@ -45,7 +45,7 @@ const EweLinkPage = ({ children, user }) => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="eWeLink" />
     {children}
   </IntegrationSubPageLayout>
 );

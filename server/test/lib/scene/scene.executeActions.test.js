@@ -148,6 +148,36 @@ describe('scene.executeActions', () => {
     );
     assert.calledOnceWithExactly(device.setValue, device, deviceFeature, 0);
   });
+  it('should execute light toggle on when the light never reported its state', async () => {
+    const deviceFeature = {
+      category: DEVICE_FEATURE_CATEGORIES.LIGHT,
+      type: DEVICE_FEATURE_TYPES.LIGHT.BINARY,
+      last_value: null,
+    };
+    const device = {
+      setValue: fake.resolves(null),
+      features: {
+        category: DEVICE_FEATURE_CATEGORIES.LIGHT,
+        type: DEVICE_FEATURE_TYPES.LIGHT.BINARY,
+        find: fake.returns(deviceFeature),
+      },
+    };
+
+    stateManager.setState('device', 'light-1', device);
+    await executeActions(
+      { stateManager, event, device },
+      [
+        [
+          {
+            type: ACTIONS.LIGHT.TOGGLE,
+            devices: ['light-1'],
+          },
+        ],
+      ],
+      {},
+    );
+    assert.calledOnceWithExactly(device.setValue, device, deviceFeature, 1);
+  });
   it('should execute light toggle error', async () => {
     const device = {
       setValue: fake.resolves(null),

@@ -1,4 +1,4 @@
-// The API answers of the pairing window (docs/specs/zigbee2mqtt-pairing.md)
+// The API answers of the pairing window (zigbee2mqtt/docs/pairing.md)
 
 const closedJoining = { allowed: false, remainingSeconds: null };
 
@@ -37,7 +37,7 @@ const readyBulb = {
   }
 };
 
-// A model Zigbee2mqtt does not know, with the generic features it deduced (docs/specs/zigbee2mqtt-pairing.md, E)
+// A model Zigbee2mqtt does not know, with the generic features it deduced (zigbee2mqtt/docs/pairing.md, E)
 const genericSwitch = {
   ieee_address: '0xa4c138000000f00d',
   friendly_name: '0xa4c138000000f00d',

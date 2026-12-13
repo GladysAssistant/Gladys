@@ -15,7 +15,7 @@ const { getSupport, getZigbee2mqttInfo, hasUsefulFeature } = require('../utils/s
  */
 function getDiscoveredDevices(filters = {}, defaultElectricMeterDeviceFeatureId) {
   let devices = Object.values(this.discoveredDevices)
-    // Convert to Gladys device, with what Gladys can do with it (docs/specs/zigbee2mqtt-pairing.md, E.2)
+    // Convert to Gladys device, with what Gladys can do with it (zigbee2mqtt/docs/pairing.md, E.2)
     .map((d) => {
       const device = convertDevice(d, this.serviceId);
       const support = getSupport(d, device.features);

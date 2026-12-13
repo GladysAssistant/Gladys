@@ -23,7 +23,7 @@ import {
 
 const T = 'integration.zigbee2mqtt.setup.dashboard';
 
-// The settings of a configured installation (docs/specs/zigbee2mqtt-installation.md, N): the change of dongle, the
+// The settings of a configured installation (zigbee2mqtt/docs/installation.md, N): the change of dongle, the
 // advanced settings, an external broker.
 describe('Zigbee2mqtt dashboard settings', () => {
   beforeEach(() => {

@@ -292,7 +292,7 @@ class MobileHousePage extends Component {
                 type="search"
                 class={kitStyle.searchInput}
                 value={props.housesSearch || ''}
-                onInput={props.debouncedSearch}
+                onInput={props.search}
                 placeholder={<Text id="housesSettings.searchPlaceholder" />}
                 aria-label={<Text id="housesSettings.searchPlaceholder" />}
                 enterkeyhint="search"

@@ -219,14 +219,22 @@
   transition: stroke-dasharray 0.4s ease;
 }
 
-/* centered on y = 50 of the viewBox (which ends at the round caps of the
-   arc, y = 66), between the two arc ends */
+/* centered on the center of the arc circle, y = 62 - sqrt(34² - 24²) ≈ 37.9
+   of the viewBox (which ends at the round caps of the arc, y = 66), where
+   the inside of the arc is the widest. A value wider than the inside of the
+   arc is scaled down by the component (--gauge-value-scale) to fit it, so it
+   is never cut: a cut number would read as another value. Centered by flex,
+   which keeps a value wider than the tile centered before it is scaled down
+   (text-align lets it overflow on the right only). */
 .gaugeValue {
   position: absolute;
   left: 0;
   right: 0;
-  top: 75.75%;
-  transform: translateY(-50%);
+  top: 57.45%;
+  display: flex;
+  justify-content: center;
+  overflow: visible;
+  transform: translateY(-50%) scale(var(--gauge-value-scale, 1));
 }
 
 /* --- status list --- */

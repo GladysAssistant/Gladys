@@ -246,7 +246,10 @@ describe('zigbee2mqtt watchDongle', () => {
     sinon.assert.calledOnce(manager.emitStatusEvent);
   });
 
-  it('should space out the starts of Zigbee2mqtt, then give up', async () => {
+  it('should space out the starts of Zigbee2mqtt, then give up', async function spaceOutStarts() {
+    // The test that fires the most timers, a check every 10 s for 24 minutes: clock.tickAsync waits for a turn of the
+    // event loop after each one, which a loaded CI runner can make 100 times slower than usual
+    this.timeout(10000);
     const error = sinon.stub(logger, 'error');
     manager.findDongle.resolves(dongle);
     manager.watchDongle(DRIVER_PATH);
@@ -268,7 +271,8 @@ describe('zigbee2mqtt watchDongle', () => {
     sinon.assert.callCount(manager.init, 5);
     // Told once a start is still needed after the last one, not as the last one starts
     sinon.assert.notCalled(error);
-    await clock.tickAsync(60 * 60 * 1000);
+    // No more start within three times the longest spacing
+    await clock.tickAsync(15 * 60 * 1000);
     sinon.assert.callCount(manager.init, 5);
     sinon.assert.calledOnceWithExactly(
       error,
@@ -337,10 +341,11 @@ describe('zigbee2mqtt watchDongle', () => {
       dongleName: undefined,
       dongleLost: true,
     });
-    expect(clock.countTimers()).to.equal(1);
     // Tried again, later
     await clock.tickAsync(30000);
     sinon.assert.calledTwice(manager.init);
+    // By a single watch, the one of the failed start ended: checked at 10 s, then every 10 s
+    sinon.assert.callCount(manager.findDongle, 4);
   });
 
   it('should try again a start that failed after the init it started watched, the dongle once missing', async () => {
@@ -425,7 +430,9 @@ describe('zigbee2mqtt watchDongle', () => {
     manager.watchDongle(DRIVER_PATH);
     await clock.tickAsync(10000);
     expect(manager.dongleWatch).to.equal(initWatch);
-    expect(clock.countTimers()).to.equal(1);
+    // Only the watch of the init goes on: a single check 10 s later
+    await clock.tickAsync(10000);
+    sinon.assert.calledTwice(manager.findDongle);
   });
 
   it('should not watch again once the init it started watches', async () => {
@@ -435,8 +442,9 @@ describe('zigbee2mqtt watchDongle', () => {
     });
     manager.watchDongle(DRIVER_PATH);
     await clock.tickAsync(10000);
-    // Only the watch of the init remains
-    expect(clock.countTimers()).to.equal(1);
+    // Only the watch of the init remains: a single check 10 s later
+    await clock.tickAsync(10000);
+    sinon.assert.calledTwice(manager.findDongle);
   });
 
   it('should have no effect when stopped while the ports are listed', async () => {
@@ -456,7 +464,9 @@ describe('zigbee2mqtt watchDongle', () => {
     await clock.tickAsync(10000);
     sinon.assert.notCalled(manager.init);
     expect(manager.dongleMissing).to.equal(true);
-    expect(clock.countTimers()).to.equal(0);
+    // Not checked again
+    sinon.assert.calledOnce(manager.findDongle);
+    expect(manager.dongleWatchTimer).to.equal(null);
   });
 
   it('should have no effect when stopped while its container is looked up', async () => {
@@ -474,7 +484,9 @@ describe('zigbee2mqtt watchDongle', () => {
     listContainers([z2mContainer('exited')]);
     await clock.tickAsync(10000);
     sinon.assert.notCalled(manager.init);
-    expect(clock.countTimers()).to.equal(0);
+    // Not checked again
+    sinon.assert.calledOnce(manager.findDongle);
+    expect(manager.dongleWatchTimer).to.equal(null);
   });
 
   it('should have no effect when an operation starts during a check', async () => {

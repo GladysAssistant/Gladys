@@ -87,7 +87,7 @@ function createActions(store) {
           feature.name = featureName;
         }
       });
-      // What GET /discovered adds for the page is not saved with the device (docs/specs/zigbee2mqtt-pairing.md, E.2)
+      // What GET /discovered adds for the page is not saved with the device (zigbee2mqtt/docs/pairing.md, E.2)
       const savedDevice = await state.httpClient.post(
         `/api/v1/device`,
         stripDeviceStatesForSave(withoutSupportFields(device))

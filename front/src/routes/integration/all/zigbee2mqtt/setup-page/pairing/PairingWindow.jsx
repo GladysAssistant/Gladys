@@ -109,7 +109,7 @@ const Timeline = ({ status, inline }) => {
 };
 
 /**
- * @description The pairing window (docs/specs/zigbee2mqtt-pairing.md, D): joining and its countdown, and each device
+ * @description The pairing window (zigbee2mqtt/docs/pairing.md, D): joining and its countdown, and each device
  * seen joining with where it stands, a ready one as a card to add to Gladys. Shown by step ④ of the wizard and by
  * "Pair" on the dashboard; it asks Zigbee2mqtt to permit joining when it opens.
  */
@@ -315,7 +315,7 @@ class PairingWindow extends Component {
           return featureName ? { ...feature, name: featureName } : feature;
         })
       };
-      // What GET /pairing adds for the page is not saved with the device (docs/specs/zigbee2mqtt-pairing.md, E.2)
+      // What GET /pairing adds for the page is not saved with the device (zigbee2mqtt/docs/pairing.md, E.2)
       const saved = await this.props.httpClient.post(
         '/api/v1/device',
         stripDeviceStatesForSave(withoutSupportFields(device))

@@ -38,7 +38,7 @@ const GoogleCastPage = ({ children, user }) => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="google-cast" />
     {children}
   </IntegrationSubPageLayout>
 );

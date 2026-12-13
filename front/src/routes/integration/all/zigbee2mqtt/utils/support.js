@@ -1,6 +1,6 @@
 import { DEVICE_FEATURE_CATEGORIES } from '../../../../../../../server/utils/constants';
 
-// What Gladys can do with a device of the network, as GET /discovered tells it (docs/specs/zigbee2mqtt-pairing.md, E.2)
+// What Gladys can do with a device of the network, as GET /discovered tells it (zigbee2mqtt/docs/pairing.md, E.2)
 export const ZIGBEE2MQTT_SUPPORT = {
   NATIVE: 'native',
   GENERIC: 'generic',

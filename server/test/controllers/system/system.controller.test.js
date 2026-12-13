@@ -2,7 +2,7 @@ const { expect } = require('chai');
 const sinon = require('sinon').createSandbox();
 
 const db = require('../../../models');
-const { USER_ROLE } = require('../../../utils/constants');
+const { USER_ROLE, EVENTS } = require('../../../utils/constants');
 const { authenticatedRequest, nonAdminRequest, NON_ADMIN_USER_ID } = require('../request.test');
 
 const seedNonAdminUser = () =>
@@ -44,6 +44,34 @@ describe('GET /api/v1/system/clock', () => {
         expect(serverTime).to.be.at.least(before);
         expect(serverTime).to.be.at.most(Date.now());
       });
+  });
+  it('should return the current time of the server through the Gladys Gateway', (done) => {
+    const user = {
+      id: '0cd30aef-9c4e-4a23-88e3-3547971296e5',
+      firstname: 'John',
+      lastname: 'Doe',
+      selector: 'john',
+      email: 'demo@demo.com',
+      language: 'en',
+    };
+    const before = Date.now();
+    // The gateway response object carries no header: the controller setting
+    // Cache-Control must answer the time instead of crashing on it.
+    // @ts-ignore
+    global.TEST_GLADYS_INSTANCE.event.emit(
+      EVENTS.GATEWAY.NEW_MESSAGE_API_CALL,
+      user,
+      'GET',
+      '/api/v1/system/clock',
+      {},
+      {},
+      (data) => {
+        const serverTime = Date.parse(data.server_time);
+        expect(serverTime).to.be.at.least(before);
+        expect(serverTime).to.be.at.most(Date.now());
+        done();
+      },
+    );
   });
 });
 

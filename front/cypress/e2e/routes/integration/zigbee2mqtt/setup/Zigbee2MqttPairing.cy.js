@@ -4,7 +4,7 @@ import { readyBulb, genericSwitch, atStep, answerPairing, sendPermitJoin, sendPa
 
 const T = 'integration.zigbee2mqtt.pairing';
 
-// The pairing window (docs/specs/zigbee2mqtt-pairing.md, D), opened by "Pair" on the dashboard; step ④ of the wizard
+// The pairing window (zigbee2mqtt/docs/pairing.md, D), opened by "Pair" on the dashboard; step ④ of the wizard
 // shows the same component (Zigbee2MqttWizard.cy.js)
 const openPairing = options => {
   visitDashboard();
@@ -471,7 +471,7 @@ describe('Zigbee2mqtt pairing window', () => {
     });
 
     it('should add a device Zigbee2mqtt does not know with its generic features once the user confirmed it', () => {
-      // docs/specs/zigbee2mqtt-pairing.md, E.3
+      // zigbee2mqtt/docs/pairing.md, E.3
       const serverUrl = Cypress.env('serverUrl');
       openPairing();
       sendPairing([genericSwitch]);

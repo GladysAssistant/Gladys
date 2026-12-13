@@ -64,7 +64,7 @@ const INSTALLATION_STATE = {
   FAILED: 'failed',
 };
 
-// Where a device that joins the network stands (docs/specs/zigbee2mqtt-pairing.md, C)
+// Where a device that joins the network stands (zigbee2mqtt/docs/pairing.md, C)
 const PAIRING_STATUS = {
   JOINED: 'joined',
   INTERVIEWING: 'interviewing',
@@ -75,7 +75,7 @@ const PAIRING_STATUS = {
   LEFT: 'left',
 };
 
-// What Gladys can do with a device of the network (docs/specs/zigbee2mqtt-pairing.md, E.2)
+// What Gladys can do with a device of the network (zigbee2mqtt/docs/pairing.md, E.2)
 const ZIGBEE2MQTT_SUPPORT = {
   NATIVE: 'native',
   GENERIC: 'generic',
@@ -148,7 +148,7 @@ const INSTALLATION_ERROR = {
 // containerd image store), in November 2026: the download itself is smaller (47.7 MB and 6.2 MB compressed), but its
 // layers are extracted. To measure again when a descriptor changes its image.
 const IMAGE_SIZE_IN_BYTES = {
-  'koenkk/zigbee2mqtt:2.14.2': 214000000,
+  'koenkk/zigbee2mqtt:2.14.4': 214000000,
   'eclipse-mosquitto:2.0.15': 22400000,
 };
 
@@ -198,7 +198,7 @@ const DEFAULT = {
     'zigbee2mqtt/#', // Default zigbee2mqtt topic
   ],
   DOCKER_MQTT_VERSION: '4', // Last version of MQTT docker file
-  DOCKER_Z2M_VERSION: '13', // Last version of Z2M docker file,
+  DOCKER_Z2M_VERSION: '14', // Last version of Z2M docker file,
   CONFIGURATION_PATH: 'zigbee2mqtt/z2m/configuration.yaml',
   CONFIGURATION_CONTENT: {
     homeassistant: false,

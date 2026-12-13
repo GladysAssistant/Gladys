@@ -210,7 +210,7 @@ class AdvancedSettings extends Component {
   cancelReset = () => this.setState({ confirmReset: false });
 
   // The phone layout: the broker of an external Zigbee2mqtt edited in fields of the kit, saved from the bottom bar,
-  // and a leave guard while something is not saved (docs/specs/zigbee2mqtt-installation.md, N.5)
+  // and a leave guard while something is not saved (zigbee2mqtt/docs/installation.md, N.5)
   updateBroker = (field, value) => this.setState(prevState => ({ broker: { ...prevState.broker, [field]: value } }));
 
   isDirty = () => {

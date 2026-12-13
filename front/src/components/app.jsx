@@ -9,6 +9,7 @@ import { IntlProvider } from 'preact-i18n';
 import translations from '../config/i18n';
 import actions from '../actions/main';
 import { SESSION_REFUSED_EVENT } from '../utils/Session';
+import { WEBSOCKET_MESSAGE_TYPES } from '../../../server/utils/constants';
 import { EXTERNAL_INTEGRATION_UPDATES_REFRESH_INTERVAL_MS } from '../actions/externalIntegrationUpdates';
 import { catalogCategories } from '../config/integrations';
 
@@ -511,15 +512,33 @@ class MainApp extends Component {
     this.props.checkSession();
   };
 
+  // The AI work is followed here rather than by the chat: Gladys says once that it starts and
+  // once that it is done, so the chat would miss either while another page is displayed
+  handleAiThinking = payload => {
+    this.props.setGladysThinkingStatus(payload);
+  };
+
+  // What Gladys sends while the socket is down is lost, the end of the AI work included: the
+  // chat must not show it working forever
+  handleWebsocketConnected = ({ connected }) => {
+    if (!connected) {
+      this.props.setGladysThinkingStatus({ thinking: false });
+    }
+  };
+
   listenToSession = session => {
     if (session && session.dispatcher) {
       session.dispatcher.addListener(SESSION_REFUSED_EVENT, this.handleSessionRefused);
+      session.dispatcher.addListener(WEBSOCKET_MESSAGE_TYPES.MESSAGE.AI_THINKING, this.handleAiThinking);
+      session.dispatcher.addListener('websocket.connected', this.handleWebsocketConnected);
     }
   };
 
   stopListeningToSession = session => {
     if (session && session.dispatcher) {
       session.dispatcher.removeListener(SESSION_REFUSED_EVENT, this.handleSessionRefused);
+      session.dispatcher.removeListener(WEBSOCKET_MESSAGE_TYPES.MESSAGE.AI_THINKING, this.handleAiThinking);
+      session.dispatcher.removeListener('websocket.connected', this.handleWebsocketConnected);
     }
   };
 

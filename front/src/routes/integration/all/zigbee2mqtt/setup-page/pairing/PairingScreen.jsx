@@ -17,7 +17,7 @@ const CLOSE_FALLBACK_MS = 400;
 const readEntryId = () => (window.history.state && window.history.state[ENTRY_KEY]) || null;
 
 /**
- * @description The pairing window on a screen of its own (docs/specs/zigbee2mqtt-pairing.md, D.1), opened by "Pair a
+ * @description The pairing window on a screen of its own (zigbee2mqtt/docs/pairing.md, D.1), opened by "Pair a
  * device" on the dashboard and on the Discover tab, closed back to where it was opened (its button, or "back"). Joining
  * goes on by itself once closed.
  * @param {object} props - `backLabelId`: the screen it goes back to, on a phone.

@@ -153,11 +153,22 @@ const matchDeviceNewState = (self, sceneSelector, event, trigger) => {
     );
     // Create a timeout
     const timeoutId = setTimeout(() => {
-      const lastValue = self.stateManager.get('deviceFeature', event.device_feature).last_value;
+      // The feature may be gone when the timer fires (its device was deleted in the
+      // meantime): there is nothing left to check, and the timer has to be dropped or
+      // its key would stay in the map and a feature re-created with the same selector
+      // could never start a new timer again
+      const deviceFeature = self.stateManager.get('deviceFeature', event.device_feature);
+      if (!deviceFeature) {
+        logger.info(
+          `Scene trigger device.new-state: feature ${event.device_feature} no longer exists, dropping the timer.`,
+        );
+        self.checkTriggersDurationTimer.delete(triggerDurationKey);
+        return;
+      }
       self.event.emit(EVENTS.TRIGGERS.CHECK, {
         ...cloneDeep(event),
         previous_value: event.last_value,
-        last_value: lastValue,
+        last_value: deviceFeature.last_value,
         for_duration_finished: true,
         trigger_duration_key: triggerDurationKey,
       });

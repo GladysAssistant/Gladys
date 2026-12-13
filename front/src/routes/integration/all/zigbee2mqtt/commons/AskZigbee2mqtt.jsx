@@ -9,7 +9,7 @@ import { BigButton, kitStyle } from '../../../../../components/mobile';
 const T = 'integration.zigbee2mqtt.support';
 
 /**
- * @description For a model Zigbee2mqtt does not know (docs/specs/zigbee2mqtt-pairing.md, E.4 a): the page of
+ * @description For a model Zigbee2mqtt does not know (zigbee2mqtt/docs/pairing.md, E.4 a): the page of
  * Zigbee2mqtt that tells how to ask for it, and the information to paste there. A copy the browser refuses shows the
  * text, to select by hand. Without `zigbee2mqtt_info` (the device not known by Gladys yet), the link only.
  */

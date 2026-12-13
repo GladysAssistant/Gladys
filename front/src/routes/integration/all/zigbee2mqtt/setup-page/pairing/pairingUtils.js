@@ -3,7 +3,7 @@ import get from 'get-value';
 import { getDeviceIcon } from '../../../../../../components/integration/mobile/utils';
 import { SECONDARY_CATEGORIES } from '../../utils/support';
 
-// docs/specs/zigbee2mqtt-pairing.md
+// zigbee2mqtt/docs/pairing.md
 
 const PHOTO_URL = 'https://www.zigbee2mqtt.io/images/devices';
 

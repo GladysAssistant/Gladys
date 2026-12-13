@@ -87,7 +87,7 @@ async function handleMqttMessage(topic, message) {
 
       devices
         // Remove Coordinator. The devices Zigbee2mqtt does not support are kept: added with their generic features,
-        // they are controlled like the others (docs/specs/zigbee2mqtt-pairing.md, E.2)
+        // they are controlled like the others (zigbee2mqtt/docs/pairing.md, E.2)
         .filter((d) => d.type !== 'Coordinator')
         .forEach((device) => {
           this.discoveredDevices[device.friendly_name] = device;

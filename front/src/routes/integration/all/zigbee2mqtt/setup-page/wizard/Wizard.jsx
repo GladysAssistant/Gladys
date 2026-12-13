@@ -61,7 +61,7 @@ const getSavedSetup = saved => {
 };
 
 /**
- * @description Where a first installation not finished resumes (docs/specs/zigbee2mqtt-installation.md, M.1): on the
+ * @description Where a first installation not finished resumes (zigbee2mqtt/docs/installation.md, M.1): on the
  * installation that the status follows (running, failed, done), with what was saved, or on the first step with the
  * saved choice filled in when Gladys restarted since (nothing followed any more).
  * @param {object} saved - The saved configuration.
@@ -118,7 +118,7 @@ const computeInstallView = ({ zigbee2mqttStatus }, { installReady, previousInsta
 };
 
 /**
- * @description First installation of Zigbee2mqtt (docs/specs/zigbee2mqtt-installation.md, M): ① the dongle,
+ * @description First installation of Zigbee2mqtt (zigbee2mqtt/docs/installation.md, M): ① the dongle,
  * ② the installation, ③ the network ready, ④ the first device. Holds the logic, a presentation per screen size
  * shows it. The status, the configuration and their saving come from the setup page.
  */
@@ -550,7 +550,7 @@ class Wizard extends Component {
       saving: props.setupZigee2mqttStatus === RequestStatus.Getting,
       setupZigee2mqttStatus: state.saveRequested ? props.setupZigee2mqttStatus : null,
       setupZigee2mqttError: state.saveRequested ? props.setupZigee2mqttError : null,
-      // Step ④: joining asked as it opens (docs/specs/zigbee2mqtt-pairing.md, D)
+      // Step ④: joining asked as it opens (zigbee2mqtt/docs/pairing.md, D)
       pairingWindow: state.step === STEP.PAIR && (
         <PairingWindow
           httpClient={props.httpClient}

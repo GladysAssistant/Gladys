@@ -1,4 +1,4 @@
-// The devices Zigbee2MQTT does not support, in the Discover tab (docs/specs/zigbee2mqtt-pairing.md, E): the section
+// The devices Zigbee2MQTT does not support, in the Discover tab (zigbee2mqtt/docs/pairing.md, E): the section
 // after the list, the generic features added after a confirmation, the reports to Zigbee2MQTT and to the forum. The
 // list, the status of Zigbee2MQTT and the writes are stubbed, as in the other specs of the tab.
 describe('Zigbee2MQTT devices not supported', () => {

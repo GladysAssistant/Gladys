@@ -31,7 +31,7 @@ const CallMeBotPage = ({ children, user }) => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="callmebot" />
     {children}
   </IntegrationSubPageLayout>
 );

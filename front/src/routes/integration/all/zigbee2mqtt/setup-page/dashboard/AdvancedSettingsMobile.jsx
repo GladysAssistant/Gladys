@@ -232,7 +232,7 @@ class InterfacePasswordMobile extends Component {
 }
 
 /**
- * @description The advanced settings on a phone (docs/specs/zigbee2mqtt-installation.md, N.5): a focus page, the port
+ * @description The advanced settings on a phone (zigbee2mqtt/docs/installation.md, N.5): a focus page, the port
  * of the interface or the broker of an external Zigbee2mqtt saved from the bottom bar, the state of each component, the
  * MQTT access, and the reset confirmed in a sheet. The state and the handlers are those of AdvancedSettings.
  */

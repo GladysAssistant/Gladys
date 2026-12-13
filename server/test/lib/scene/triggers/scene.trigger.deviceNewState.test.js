@@ -1144,6 +1144,57 @@ describe('scene.triggers.deviceNewState', () => {
       }
     });
 
+    it('should drop a "for_duration" timer whose feature no longer exists', async () => {
+      const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const duration = 10 * 60 * 1000;
+      const doorOpenedEvent = {
+        type: EVENTS.DEVICE.NEW_STATE,
+        device_feature: 'garage-door-opening',
+        previous_value: 1,
+        last_value: 0,
+      };
+      try {
+        const execute = sinon.spy(sceneManager, 'execute');
+        await sceneManager.addScene({
+          selector: 'my-scene',
+          active: true,
+          actions: [[{ type: ACTIONS.LIGHT.TURN_ON, devices: ['light-1'] }]],
+          triggers: [
+            {
+              type: EVENTS.DEVICE.NEW_STATE,
+              device_feature: 'garage-door-opening',
+              value: 0,
+              operator: '=',
+              for_duration: duration,
+            },
+          ],
+        });
+        sceneManager.checkTrigger(doorOpenedEvent);
+        expect(sceneManager.checkTriggersDurationTimer.size).to.equal(1);
+
+        // the device is deleted while the timer is pending, which removes the feature state
+        sceneManager.stateManager.deleteState('deviceFeature', 'garage-door-opening');
+        clock.tick(duration);
+        assert.notCalled(execute);
+        expect(sceneManager.checkTriggersDurationTimer.size).to.equal(0);
+
+        // a feature re-created with the same selector (device paired again) must be
+        // able to start a new timer, instead of hitting "already exist, not re-creating"
+        sceneManager.stateManager.setState('deviceFeature', 'garage-door-opening', {
+          name: 'Opening',
+          selector: 'garage-door-opening',
+          device_id: 'garage-door-id',
+          last_value: 0,
+        });
+        sceneManager.checkTrigger(doorOpenedEvent);
+        expect(sceneManager.checkTriggersDurationTimer.size).to.equal(1);
+        clock.tick(duration);
+        assert.calledOnce(execute);
+      } finally {
+        clock.restore();
+      }
+    });
+
     it('should leave the device empty when the state does not hold it', async () => {
       sceneManager.stateManager.deleteState('deviceById', 'garage-door-id');
       const execute = sinon.spy(sceneManager, 'execute');

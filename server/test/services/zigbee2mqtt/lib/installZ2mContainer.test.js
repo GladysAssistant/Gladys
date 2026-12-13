@@ -953,7 +953,7 @@ describe('zigbee2mqtt installz2mContainer', () => {
       await zigbee2mqttManager.installZ2mContainer({ z2mDriverPath: '/dev/ttyUSB0' });
       // ASSERT
       // Faster, and works offline: Docker would ask the registry
-      assert.calledOnceWithExactly(gladys.system.imageExists, 'koenkk/zigbee2mqtt:2.14.2');
+      assert.calledOnceWithExactly(gladys.system.imageExists, 'koenkk/zigbee2mqtt:2.14.4');
       assert.notCalled(gladys.system.pull);
       assert.calledOnce(gladys.system.createContainer);
       expect(phase('pull_z2m')).to.deep.equal({ key: 'pull_z2m', state: 'skipped', progress: 100 });

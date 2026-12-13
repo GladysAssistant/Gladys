@@ -10,7 +10,7 @@ const S = 'integration.zigbee2mqtt.support';
 
 /**
  * @description The devices Zigbee2mqtt does not support, after the list of the Discover tab
- * (docs/specs/zigbee2mqtt-pairing.md, E.5): generic ones to add after a confirmation, the others to report. Folded by
+ * (zigbee2mqtt/docs/pairing.md, E.5): generic ones to add after a confirmation, the others to report. Folded by
  * default, unless it holds a generic device not in Gladys: one the user can add, which its title counts. Each keeps
  * its index in the list of the page, which the actions of its card use.
  */

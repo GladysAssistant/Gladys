@@ -16,7 +16,7 @@ import {
 } from './wizardFixtures';
 import { answerPairing, sendPermitJoin } from './pairingFixtures';
 
-// The setup wizard on a phone (docs/specs/zigbee2mqtt-installation.md, M.3)
+// The setup wizard on a phone (zigbee2mqtt/docs/installation.md, M.3)
 describe('Zigbee2mqtt setup wizard on a phone', () => {
   const install = () => {
     cy.get('[data-cy=z2m-wizard-install]')
@@ -62,7 +62,7 @@ describe('Zigbee2mqtt setup wizard on a phone', () => {
 
     answerPairing();
     cy.get('[data-cy=z2m-wizard-pair]').click();
-    // Step ④ is the pairing window, which asks for joining as it opens (docs/specs/zigbee2mqtt-pairing.md, D)
+    // Step ④ is the pairing window, which asks for joining as it opens (zigbee2mqtt/docs/pairing.md, D)
     cy.get('[data-cy=z2m-wizard-pair-step] [data-cy=z2m-pairing]').should('exist');
     cy.wait('@permitJoin')
       .its('request.body')

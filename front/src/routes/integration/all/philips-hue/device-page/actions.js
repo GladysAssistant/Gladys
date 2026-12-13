@@ -30,32 +30,9 @@ function createActions(store) {
           philipsHueDevicesMap,
           getPhilipsHueDevicesStatus: RequestStatus.Success
         });
-        actions.getPhilipsHueNewDevices(store.getState());
       } catch (e) {
         store.setState({
           getPhilipsHueDevicesStatus: RequestStatus.Error
-        });
-      }
-    },
-    async getPhilipsHueNewDevices(state) {
-      store.setState({
-        getPhilipsHueNewDevicesStatus: RequestStatus.Getting
-      });
-      try {
-        const philipsHueNewDevices = await state.httpClient.get('/api/v1/service/philips-hue/light');
-        const philipsHueNewDevicesFiltered = philipsHueNewDevices.filter(device => {
-          if (!state.philipsHueDevicesMap) {
-            return true;
-          }
-          return !state.philipsHueDevicesMap.has(device.external_id);
-        });
-        store.setState({
-          philipsHueNewDevices: philipsHueNewDevicesFiltered,
-          getPhilipsHueNewDevicesStatus: RequestStatus.Success
-        });
-      } catch (e) {
-        store.setState({
-          getPhilipsHueNewDevicesStatus: RequestStatus.Error
         });
       }
     },
@@ -67,22 +44,6 @@ function createActions(store) {
         }
       });
       store.setState(newState);
-    },
-    async createDevice(state, device) {
-      store.setState({
-        getPhilipsHueCreateDeviceStatus: RequestStatus.Getting
-      });
-      try {
-        await state.httpClient.post('/api/v1/device', stripDeviceStatesForSave(device));
-        store.setState({
-          getPhilipsHueCreateDeviceStatus: RequestStatus.Success
-        });
-        actions.getPhilipsHueDevices(store.getState());
-      } catch (e) {
-        store.setState({
-          getPhilipsHueCreateDeviceStatus: RequestStatus.Error
-        });
-      }
     },
     updateDeviceProperty(state, index, property, value) {
       const newState = update(state, {

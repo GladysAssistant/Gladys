@@ -1,4 +1,5 @@
 const { defineConfig } = require('cypress');
+const { specsOfShard } = require('./split-specs');
 
 const VARIABLES = {};
 
@@ -33,6 +34,11 @@ module.exports = defineConfig({
       const i18n = require(`../src/config/i18n/${language}.json`);
       config.env.i18n = i18n;
 
+      // The CI splits the specs between several jobs: this one only runs its share, in that order
+      if (process.env.SPEC_SHARD) {
+        config.specPattern = specsOfShard(process.env.SPEC_SHARD);
+      }
+
       return config;
     },
     // The signup spec must run first: every other spec logs in through
@@ -40,7 +46,8 @@ module.exports = defineConfig({
     // is not configured yet, and the interactive signup flow only works on a
     // fresh instance. Cypress discovers specs in filesystem order (not
     // alphabetical), so make the order explicit instead of relying on the
-    // 0- prefix.
+    // 0- prefix. When the CI splits the specs between several jobs (SPEC_SHARD), the signup spec
+    // runs first in job 1 (see split-specs.js).
     specPattern: ['cypress/e2e/routes/0-signup/**/*.cy.js', 'cypress/e2e/**/*.cy.js'],
     video: false,
     screenshotOnRunFailure: false,

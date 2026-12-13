@@ -9,7 +9,7 @@ const fitsTheScreen = () =>
     expect(doc.documentElement.scrollWidth).to.be.at.most(doc.documentElement.clientWidth);
   });
 
-// The pairing window on a phone (docs/specs/zigbee2mqtt-pairing.md, D.2): a ready device is the row and the sheet of
+// The pairing window on a phone (zigbee2mqtt/docs/pairing.md, D.2): a ready device is the row and the sheet of
 // the Discover tab
 describe('Zigbee2mqtt pairing window on a phone', () => {
   beforeEach(() => {
@@ -91,7 +91,7 @@ describe('Zigbee2mqtt pairing window on a phone', () => {
   });
 
   it('should add a device Zigbee2mqtt does not know after the confirmation sheet', () => {
-    // docs/specs/zigbee2mqtt-pairing.md, E.3
+    // zigbee2mqtt/docs/pairing.md, E.3
     const serverUrl = Cypress.env('serverUrl');
     visitDashboard();
     answerPairing({ pairing: [genericSwitch] });
@@ -133,7 +133,7 @@ describe('Zigbee2mqtt pairing window on a phone', () => {
   });
 
   it('should tell what to do about a device Zigbee2mqtt does not know, without an empty list of features', () => {
-    // docs/specs/zigbee2mqtt-pairing.md, E.4
+    // zigbee2mqtt/docs/pairing.md, E.4
     const unsupported = {
       ...genericSwitch,
       status: 'unsupported',
