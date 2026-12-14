@@ -155,6 +155,16 @@
       },
       "inProgress": "In progress · ends {{relative}}",
       "ended": "Ended"
+    },
+    "agendaView": {
+      "inProgress": "In progress",
+      "tomorrow": "Tomorrow",
+      "allDay": "All day",
+      "until": "Until {{date}}",
+      "dayOf": "day {{day}}/{{total}}",
+      "endsIn": "ends {{relative}}",
+      "nothingOnDay": "Nothing planned on {{date}}",
+      "nothingFromTo": "Nothing planned from {{start}} to {{end}}"
     }
   },
   "device": {

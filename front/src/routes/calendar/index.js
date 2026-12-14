@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import actions from '../../actions/calendar';
 import { isBright } from '../../utils/color';
 import withIntlAsProp from '../../utils/withIntlAsProp';
+import { isMobileViewport } from '../../utils/mobileViewport';
 import { WEBSOCKET_MESSAGE_TYPES } from '../../../../server/utils/constants';
 import { Calendar, dayjsLocalizer } from 'react-big-calendar';
 
@@ -14,6 +15,7 @@ import dashboardStyle from '../dashboard/style.css';
 import NoCalendarConnected from './NoCalendarConnected';
 import CalendarLegend from './CalendarLegend';
 import EventDetails from './EventDetails';
+import AgendaView from './AgendaView';
 import { CalendarEvent, MonthEvent } from './CalendarEvent';
 import { getCalendarOwnerName, isCurrentEvent, isPastEvent } from './utils';
 
@@ -37,9 +39,9 @@ localizer.getTotalMin = (start, end) => getTotalMin(start, end) + localizer.getD
 const HIDDEN_CALENDARS_KEY = 'calendar_hidden_calendars';
 const TIME_GRID_VIEWS = ['week', 'work_week', 'day'];
 const MINUTE = 60 * 1000;
-// what shows an event in the views: the pills of the grids and the cells of
-// react-big-calendar's agenda table
-const EVENT_SELECTOR = '.rbc-event, .rbc-agenda-event-cell';
+// what shows an event in the views: the pills of the grids and the rows of
+// Gladys' agenda
+const EVENT_SELECTOR = `.rbc-event, .${style.agendaEvent}`;
 // the card describes the event the keyboard focus is on
 const EVENT_DETAILS_ID = 'calendar-event-details';
 
@@ -87,6 +89,12 @@ const getVisibleRect = element => {
   return visible;
 };
 
+// The view the page opens on: the last one used in this browser, else the
+// agenda on a phone (the phone rule of the mobile pages: the seven columns of
+// a week leave a few letters of each event there), the week elsewhere.
+// Decided once, at opening: turning the phone does not switch views.
+const getInitialView = () => localStorage.getItem('calendar_last_view') || (isMobileViewport() ? 'agenda' : 'week');
+
 const readHiddenCalendars = () => {
   try {
     const hiddenCalendars = JSON.parse(localStorage.getItem(HIDDEN_CALENDARS_KEY));
@@ -108,11 +116,12 @@ class CalendarPage extends Component {
     // also kept here, up to date at once: the clicks of a double-click come
     // before the render of the first one
     this.hiddenCalendars = readHiddenCalendars();
+    this.initialView = getInitialView();
     this.state = {
       hiddenCalendars: this.hiddenCalendars,
       // past events fade and the current one is ringed: re-rendered every minute
       now: new Date(),
-      view: localStorage.getItem('calendar_last_view') || 'week',
+      view: this.initialView,
       details: null
     };
     // stable references: react-big-calendar remounts what changes identity
@@ -122,6 +131,8 @@ class CalendarPage extends Component {
       week: { header: WeekHeader },
       timeGutterWrapper: this.renderTimeGutter
     };
+    // the agenda is Gladys' own list, in place of react-big-calendar's table
+    this.views = { month: true, week: true, day: true, agenda: AgendaView };
   }
 
   setHiddenCalendars = hiddenCalendars => {
@@ -175,12 +186,32 @@ class CalendarPage extends Component {
 
   // the card of the event under the pointer (a tap on touch screens)
   onCalendarMouseOver = e => {
+    // a row of the agenda already writes what the card would repeat over it:
+    // there the card opens on a click or a tap
+    if (this.state.view === 'agenda') {
+      return;
+    }
     const eventElement = e.target && e.target.closest ? e.target.closest(EVENT_SELECTOR) : null;
     if (eventElement === this.hoveredEvent) {
       return;
     }
     this.hoveredEvent = eventElement;
     this.showDetails(eventElement, { x: e.clientX, y: e.clientY });
+  };
+
+  // a click or a tap on a row of the agenda: its card, under it (a tap does
+  // not always focus the row, on iOS); elsewhere in the agenda, none
+  onCalendarClick = e => {
+    if (this.state.view !== 'agenda') {
+      return;
+    }
+    const eventElement = e.target && e.target.closest ? e.target.closest(EVENT_SELECTOR) : null;
+    if (!eventElement) {
+      this.hideDetails();
+    } else if (eventElement !== this.hoveredEvent || !this.state.details) {
+      this.hoveredEvent = eventElement;
+      this.showDetails(eventElement, null);
+    }
   };
 
   // ...or of the event the keyboard focus is on, next to it
@@ -231,7 +262,11 @@ class CalendarPage extends Component {
         .add(1, 'day')
         .toDate();
     } else {
-      from = dayjs(range.start).toDate();
+      // from the midnight of the first day: the agenda's range keeps the
+      // clock time of the date it starts from, and shows that whole day
+      from = dayjs(range.start)
+        .startOf('day')
+        .toDate();
       // `to` is exclusive: ask up to the midnight after the last visible day,
       // which the month (end of the week) and agenda (end of the day) views
       // still display
@@ -287,7 +322,7 @@ class CalendarPage extends Component {
       .add(1, 'day')
       .toDate();
 
-    switch (localStorage.getItem('calendar_last_view')) {
+    switch (this.initialView) {
       case 'month':
         from = dayjs()
           .startOf('month')
@@ -306,12 +341,22 @@ class CalendarPage extends Component {
           .add(1, 'day')
           .toDate();
         break;
-      case 'agenda':
-        from = dayjs().toDate();
-        to = dayjs()
-          .add(1, 'month')
+      case 'agenda': {
+        // the whole of today (its events already over included) and every day
+        // the agenda shows, as onRangeChange asks them
+        const range = AgendaView.range(
+          dayjs()
+            .startOf('day')
+            .toDate(),
+          { localizer }
+        );
+        from = range.start;
+        to = dayjs(range.end)
+          .add(1, 'day')
+          .startOf('day')
           .toDate();
         break;
+      }
     }
     this.currentRange = { from, to };
     this.props.getEventsInRange(from, to);
@@ -397,6 +442,7 @@ class CalendarPage extends Component {
                         <div
                           class={style.calendarMain}
                           onMouseOver={this.onCalendarMouseOver}
+                          onClick={this.onCalendarClick}
                           onMouseLeave={this.hideDetails}
                           onFocusIn={this.onCalendarFocusIn}
                           onFocusOut={this.hideDetails}
@@ -407,7 +453,7 @@ class CalendarPage extends Component {
                             events={events}
                             popup
                             onRangeChange={this.onRangeChange}
-                            defaultView={localStorage.getItem('calendar_last_view') || 'week'}
+                            defaultView={this.initialView}
                             onView={this.onViewChange}
                             culture={props.user.language}
                             messages={this.props.intl.dictionary.calendar}
@@ -416,6 +462,14 @@ class CalendarPage extends Component {
                               .toDate()}
                             eventPropGetter={this.eventPropGetter}
                             components={this.components}
+                            views={this.views}
+                            // what the agenda view needs beyond the events
+                            calendarContext={{
+                              calendars,
+                              users: props.calendarUsers,
+                              user: props.user,
+                              now
+                            }}
                             // the event card replaces the browser tooltip, which
                             // only repeated the title written in the event
                             tooltipAccessor={null}
