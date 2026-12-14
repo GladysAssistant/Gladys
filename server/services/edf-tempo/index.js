@@ -36,9 +36,11 @@ module.exports = function EdfTempoService(gladys, serviceId) {
    * @description Publish the Tempo colours into the `tempo` tariff calendar (internal
    * provider of the energy contracts, docs/specs/energy-contracts.md 9.2): declares the
    * calendar, then upserts every day returned by Gladys Plus since the last known day, and
-   * tomorrow's colour once it is known. Each source may fail alone: what the other one gave is
-   * still published, except tomorrow's colour when the history fails while the calendar does not
-   * hold today yet (nothing is published, the next run asks for the missing days again).
+   * tomorrow's colour once it is known. Tomorrow's colour is only published when the calendar
+   * will hold today (in the history answer, or already known): the next runs only ask for the
+   * days after the last known one, so tomorrow alone would leave the missing days out for good.
+   * Each source may fail alone: what the other one gave is still published; a run where the
+   * history fails and nothing else can be published fails.
    * @returns {Promise<object|null>} The publication result, null when nothing to publish.
    * @example
    * await publishTempoCalendar();
@@ -46,35 +48,28 @@ module.exports = function EdfTempoService(gladys, serviceId) {
   async function publishTempoCalendar() {
     // the clock is read before any network call
     const now = dayjs().tz('Europe/Paris');
+    const today = now.format('YYYY-MM-DD');
     const { calendar } = await gladys.energyContract.declareCalendar(TEMPO_CALENDAR, serviceId);
-    const from = calendar.last_at
-      ? dayjs(calendar.last_at)
-          .tz('Europe/Paris')
-          .subtract(2, 'day')
-      : now.subtract(HISTORY_DAYS, 'day');
+    const lastKnown = calendar.last_at ? dayjs(calendar.last_at).tz('Europe/Paris') : null;
+    const from = lastKnown ? lastKnown.subtract(2, 'day') : now.subtract(HISTORY_DAYS, 'day');
+    let days = [];
+    let historyError = null;
+    try {
+      days = await gladys.gateway.getEdfTempoHistorical(from.format('YYYY-MM-DD'), HISTORY_TAKE);
+    } catch (e) {
+      historyError = e;
+    }
     // one colour per date: a day given twice is published once, tomorrow's answer winning
     const colours = new Map();
-    try {
-      const days = await gladys.gateway.getEdfTempoHistorical(from.format('YYYY-MM-DD'), HISTORY_TAKE);
-      (days || [])
-        .filter((day) => TEMPO_CALENDAR.values.includes(day.day_type))
-        .forEach((day) => colours.set(day.created_at, day.day_type));
-    } catch (e) {
-      // the next runs only ask for the days after the last known one: publishing tomorrow alone
-      // while the calendar does not hold today yet would leave the missing days out for good
-      const lastKnownDay = calendar.last_at
-        ? dayjs(calendar.last_at)
-            .tz('Europe/Paris')
-            .format('YYYY-MM-DD')
-        : null;
-      if (lastKnownDay === null || lastKnownDay < now.format('YYYY-MM-DD')) {
-        throw e;
-      }
-      logger.warn(`EDF Tempo: unable to get the colours history (${e.message})`);
-    }
+    (days || [])
+      .filter((day) => TEMPO_CALENDAR.values.includes(day.day_type))
+      .forEach((day) => colours.set(day.created_at, day.day_type));
+    // the next runs only ask for the days after the last known one: tomorrow alone, over days
+    // the calendar does not hold yet, would leave them out for good
+    const holdsToday = colours.has(today) || (lastKnown !== null && lastKnown.format('YYYY-MM-DD') >= today);
     // the history stops at today: tomorrow's colour comes from the today / tomorrow answer
     const minutes = now.hour() * 60 + now.minute();
-    if (minutes >= TOMORROW_FROM_MINUTES && minutes < TOMORROW_UNTIL_MINUTES) {
+    if (holdsToday && minutes >= TOMORROW_FROM_MINUTES && minutes < TOMORROW_UNTIL_MINUTES) {
       try {
         const { tomorrow } = await gladys.gateway.getEdfTempo();
         if (TEMPO_CALENDAR.values.includes(tomorrow)) {
@@ -83,6 +78,13 @@ module.exports = function EdfTempoService(gladys, serviceId) {
       } catch (e) {
         logger.warn(`EDF Tempo: unable to get tomorrow's colour (${e.message})`);
       }
+    }
+    if (historyError) {
+      // nothing else to publish: the run failed, it is not a run with nothing new
+      if (colours.size === 0) {
+        throw historyError;
+      }
+      logger.warn(`EDF Tempo: unable to get the colours history (${historyError.message})`);
     }
     const entries = Array.from(colours, ([date, value]) => ({ date, value }));
     if (entries.length === 0) {

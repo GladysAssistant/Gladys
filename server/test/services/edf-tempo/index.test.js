@@ -172,6 +172,57 @@ describe('EdfTempoService', () => {
     await assert.isRejected(edfTempoService.publishTempoCalendar(), 'offline');
     expect(gladys.energyContract.publishCalendarEntries.callCount).to.equal(0);
   });
+  it('should not publish tomorrow alone when the history answers but does not reach today', async () => {
+    clock.setSystemTime(Date.parse('2022-12-09T10:15:00Z'));
+    const gladys = buildGladys();
+    // the calendar stops five days ago
+    gladys.energyContract.declareCalendar = fake.resolves({
+      calendar: { key: 'tempo', last_at: new Date('2022-12-04T05:00:00Z') },
+      accepted: true,
+    });
+    gladys.gateway.getEdfTempo = fake.resolves({ today: 'red', tomorrow: 'red' });
+    const edfTempoService = EdfTempoService(gladys, SERVICE_ID);
+    // an empty history: nothing is published, the next run asks for the same days again
+    gladys.gateway.getEdfTempoHistorical = fake.resolves([]);
+    expect(await edfTempoService.publishTempoCalendar()).to.equal(null);
+    expect(gladys.energyContract.publishCalendarEntries.callCount).to.equal(0);
+    // a history that stops before today: its days are published, tomorrow is not
+    gladys.gateway.getEdfTempoHistorical = fake.resolves([
+      { created_at: '2022-12-05', day_type: 'blue' },
+      { created_at: '2022-12-06', day_type: 'white' },
+    ]);
+    await edfTempoService.publishTempoCalendar();
+    expect(gladys.energyContract.publishCalendarEntries.firstCall.args[1]).to.deep.equal([
+      { date: '2022-12-05', value: 'blue' },
+      { date: '2022-12-06', value: 'white' },
+    ]);
+    expect(gladys.gateway.getEdfTempo.callCount).to.equal(0);
+  });
+  it('should fail the run when the history cannot be read and there is nothing else to publish', async () => {
+    // 06:23 in Paris: tomorrow's colour is not read yet
+    const gladys = buildGladys();
+    gladys.energyContract.declareCalendar = fake.resolves({
+      calendar: { key: 'tempo', last_at: new Date('2022-12-09T05:00:00Z') },
+      accepted: true,
+    });
+    gladys.gateway.getEdfTempoHistorical = fake.rejects(new Error('offline'));
+    const edfTempoService = EdfTempoService(gladys, SERVICE_ID);
+    await assert.isRejected(edfTempoService.publishTempoCalendar(), 'offline');
+    expect(gladys.energyContract.publishCalendarEntries.callCount).to.equal(0);
+  });
+  it('should not take a history answer of an unexpected shape for an unreachable history', async () => {
+    clock.setSystemTime(Date.parse('2022-12-09T10:15:00Z'));
+    const gladys = buildGladys();
+    gladys.energyContract.declareCalendar = fake.resolves({
+      calendar: { key: 'tempo', last_at: new Date('2022-12-09T05:00:00Z') },
+      accepted: true,
+    });
+    gladys.gateway.getEdfTempoHistorical = fake.resolves({ status: 'error' });
+    gladys.gateway.getEdfTempo = fake.resolves({ today: 'red', tomorrow: 'red' });
+    const edfTempoService = EdfTempoService(gladys, SERVICE_ID);
+    await assert.isRejected(edfTempoService.publishTempoCalendar(), TypeError);
+    expect(gladys.energyContract.publishCalendarEntries.callCount).to.equal(0);
+  });
   it('should start even when the calendar cannot be published', async () => {
     const gladys = buildGladys();
     gladys.energyContract.declareCalendar = fake.rejects(new Error('db down'));
