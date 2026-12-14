@@ -115,6 +115,19 @@ describe('Device.get', () => {
       }),
     );
   });
+  it('should only read the devices of the service when searching in a service', async () => {
+    const findAll = sinon.spy(db.Device, 'findAll');
+    try {
+      await device.get({ service: 'test-service', search: 'test', take: 20, skip: 0 });
+      // first query: the devices the search compares
+      expect(findAll.firstCall.args[0].where).to.deep.equal({ service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279' });
+      findAll.resetHistory();
+      await device.get({ search: 'test' });
+      expect(findAll.firstCall.args[0].where).to.deep.equal({});
+    } finally {
+      findAll.restore();
+    }
+  });
   it('should search devices by external_id without regard to accents', async () => {
     await db.Device.create({
       service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',

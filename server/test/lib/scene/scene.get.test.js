@@ -79,12 +79,21 @@ describe('SceneManager.get', () => {
       triggers: [],
       actions: [[]],
     });
-    // œ, æ and ß have no decomposition: both sides expand them (utils/accents.js)
+    await db.Scene.create({
+      name: 'Œil de bœuf',
+      icon: 'fe fe-bell',
+      triggers: [],
+      actions: [[]],
+    });
+    // œ, æ and ß have no decomposition: both sides expand them (utils/accents.js), uppercase too
     const searches = {
       coeur: ['Cœur de maison'],
       cœur: ['Cœur de maison'],
       strassenlicht: ['Straßenlicht'],
       straßenlicht: ['Straßenlicht'],
+      STRAẞENLICHT: ['Straßenlicht'],
+      oeil: ['Œil de bœuf'],
+      'ŒIL DE BŒUF': ['Œil de bœuf'],
     };
     await Promise.map(Object.entries(searches), async ([stringToSearch, expectedNames]) => {
       // paginated, as the scene list: the folding stays under the depth limit of the SQLite parser
