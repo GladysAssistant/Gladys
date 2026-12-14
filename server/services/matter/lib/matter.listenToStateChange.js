@@ -145,12 +145,15 @@ async function listenToStateChange(nodeId, devicePath, device) {
     this.stateChangeListeners.add(illuminance);
     // Subscribe to IlluminanceMeasurement attribute changes
     illuminance.addMeasuredValueAttributeListener((value) => {
-      const luxValue = Math.round(10 ** ((value - 1) / 10000));
-      logger.debug(`Matter: Illuminance attribute changed to ${value} (Converted to ${luxValue} lux)`);
-      this.gladys.event.emit(EVENTS.DEVICE.NEW_STATE, {
-        device_feature_external_id: `matter:${nodeId}:${devicePath}:${IlluminanceMeasurement.Complete.id}`,
-        state: luxValue,
-      });
+      // MeasuredValue is nullable; null means "value unknown" (spec 2.2.6.1)
+      if (value !== null && value !== undefined) {
+        const luxValue = Math.round(10 ** ((value - 1) / 10000));
+        logger.debug(`Matter: Illuminance attribute changed to ${value} (Converted to ${luxValue} lux)`);
+        this.gladys.event.emit(EVENTS.DEVICE.NEW_STATE, {
+          device_feature_external_id: `matter:${nodeId}:${devicePath}:${IlluminanceMeasurement.Complete.id}`,
+          state: luxValue,
+        });
+      }
     });
   }
 

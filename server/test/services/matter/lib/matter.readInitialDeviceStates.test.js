@@ -570,6 +570,21 @@ describe('Matter.readInitialDeviceStates', () => {
     assert.notCalled(gladys.event.emit);
   });
 
+  it('should skip illuminance when read returns null', async () => {
+    // null means "value unknown" (Matter spec 2.2.6.1); 10 ** ((null - 1) / 10000)
+    // would emit a bogus 1 lux reading
+    const illuminance = {
+      getMeasuredValueAttribute: fake.resolves(null),
+    };
+    const device = {
+      getClusterClientById: (id) => (id === IlluminanceMeasurement.Complete.id ? illuminance : null),
+    };
+
+    await matterHandler.readInitialDeviceStates(1234n, '1', device);
+
+    assert.notCalled(gladys.event.emit);
+  });
+
   it('should read onOff off state and boolean on state', async () => {
     const clusterClients = {
       [OnOff.Complete.id]: {

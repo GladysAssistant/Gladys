@@ -106,7 +106,9 @@ async function readInitialDeviceStates(nodeId, devicePath, device) {
   const illuminance = device.getClusterClientById(IlluminanceMeasurement.Complete.id);
   if (illuminance) {
     const value = await safeReadAttribute(() => illuminance.getMeasuredValueAttribute());
-    if (value !== undefined) {
+    // MeasuredValue is nullable; null means "value unknown" (spec 2.2.6.1), and
+    // 10 ** ((null - 1) / 10000) would emit a bogus 1 lux reading
+    if (value !== null && value !== undefined) {
       emitState(
         `matter:${nodeId}:${devicePath}:${IlluminanceMeasurement.Complete.id}`,
         Math.round(10 ** ((value - 1) / 10000)),
