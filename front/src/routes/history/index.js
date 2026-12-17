@@ -4,6 +4,7 @@ import debounce from 'debounce';
 import dayjs from 'dayjs';
 
 import { WEBSOCKET_MESSAGE_TYPES } from '../../../../server/utils/constants';
+import normalizeSearchText from '../../utils/normalizeSearchText';
 import HistoryPage from './HistoryPage';
 import { ALL_GROUPS } from './categoryGroups';
 
@@ -270,7 +271,8 @@ class History extends Component {
     if (selectedRoomId && (!event.room || event.room.id !== selectedRoomId)) {
       return false;
     }
-    if (search && search.length && !event.device.name.toLowerCase().includes(search.toLowerCase())) {
+    // without regard to case or accents, like the history the server sends
+    if (search && search.length && !normalizeSearchText(event.device.name).includes(normalizeSearchText(search))) {
       return false;
     }
     return true;

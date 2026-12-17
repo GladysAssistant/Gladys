@@ -65,6 +65,51 @@ describe('SceneManager.get', () => {
       ]);
     });
   });
+  it('should search scene with a ligature or ß, typed or not', async () => {
+    const sceneManager = new SceneManager({}, event);
+    await db.Scene.create({
+      name: 'Cœur de maison',
+      icon: 'fe fe-bell',
+      triggers: [],
+      actions: [[]],
+    });
+    await db.Scene.create({
+      name: 'Straßenlicht',
+      icon: 'fe fe-bell',
+      triggers: [],
+      actions: [[]],
+    });
+    await db.Scene.create({
+      name: 'Œil de bœuf',
+      icon: 'fe fe-bell',
+      triggers: [],
+      actions: [[]],
+    });
+    // œ, æ and ß have no decomposition: both sides expand them (utils/accents.js), uppercase too
+    const searches = {
+      coeur: ['Cœur de maison'],
+      cœur: ['Cœur de maison'],
+      strassenlicht: ['Straßenlicht'],
+      straßenlicht: ['Straßenlicht'],
+      STRAẞENLICHT: ['Straßenlicht'],
+      oeil: ['Œil de bœuf'],
+      'ŒIL DE BŒUF': ['Œil de bœuf'],
+    };
+    await Promise.map(Object.entries(searches), async ([stringToSearch, expectedNames]) => {
+      // paginated, as the scene list: the folding stays under the depth limit of the SQLite parser
+      const scenes = await sceneManager.get({ search: stringToSearch, take: 20, skip: 0 });
+      expect(
+        scenes.map((scene) => scene.name),
+        stringToSearch,
+      ).to.deep.equal(expectedNames);
+    });
+  });
+  it('should search a parameter repeated in the query string without failing', async () => {
+    const sceneManager = new SceneManager({}, event);
+    // ?search=test&search=scene comes as an array: it is searched as "test,scene"
+    const scenes = await sceneManager.get({ search: ['test', 'scene'] });
+    expect(scenes).to.deep.equal([]);
+  });
   it('should search scene by tag', async () => {
     const sceneManager = new SceneManager({}, event);
     const scenes = await sceneManager.get({

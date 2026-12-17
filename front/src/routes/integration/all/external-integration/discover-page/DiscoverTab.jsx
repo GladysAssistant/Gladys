@@ -5,6 +5,7 @@ import get from 'get-value';
 import DiscoveredBox from './DiscoveredBox';
 import style from './style.css';
 import { RequestStatus } from '../../../../../utils/consts';
+import normalizeSearchText from '../../../../../utils/normalizeSearchText';
 import {
   MobileSectionHeader,
   MobileGroup,
@@ -23,9 +24,10 @@ import {
 
 // client-side filter: the discovered list is already fully loaded (a
 // network integration can publish ~1000 devices, one per client on the
-// network) and never paginated server-side
+// network) and never paginated server-side; without regard to case or accents, like the
+// device search of the server
 const matchesSearch = (device, search) =>
-  device.name.toLowerCase().includes(search) || device.external_id.toLowerCase().includes(search);
+  normalizeSearchText(device.name).includes(search) || normalizeSearchText(device.external_id).includes(search);
 
 const DiscoverTab = ({
   selector,
@@ -40,7 +42,7 @@ const DiscoverTab = ({
   createDevice,
   isMobile
 }) => {
-  const search = (deviceSearch || '').trim().toLowerCase();
+  const search = normalizeSearchText((deviceSearch || '').trim());
   const filteredDevices =
     discoveredDevices && search ? discoveredDevices.filter(device => matchesSearch(device, search)) : discoveredDevices;
   const scanning = scanStatus === RequestStatus.Getting;

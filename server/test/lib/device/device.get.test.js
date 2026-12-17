@@ -63,6 +63,115 @@ describe('Device.get', () => {
       .to.be.instanceOf(Array)
       .and.have.lengthOf(0);
   });
+  it('should search devices by name without regard to case or accents', async () => {
+    // the names of the review of the pull request (lowercase and capital accents, Spanish,
+    // ligature), and German
+    const names = [
+      'Capteur P entrée',
+      'Éclairage salon',
+      'École',
+      'Habitación',
+      'Iluminación cocina',
+      'Cœur de maison',
+      'Küchenlicht Straßenseite',
+    ];
+    await Promise.all(
+      names.map((name, index) =>
+        db.Device.create({
+          service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
+          name,
+          selector: `search-device-${index}`,
+          external_id: `search-device-${index}`,
+        }),
+      ),
+    );
+    const searches = {
+      entree: ['Capteur P entrée'],
+      ENTRÉE: ['Capteur P entrée'],
+      Éclairage: ['Éclairage salon'],
+      salon: ['Éclairage salon'],
+      eclairage: ['Éclairage salon'],
+      éclairage: ['Éclairage salon'],
+      ecole: ['École'],
+      école: ['École'],
+      École: ['École'],
+      habitacion: ['Habitación'],
+      habitación: ['Habitación'],
+      iluminacion: ['Iluminación cocina'],
+      coeur: ['Cœur de maison'],
+      cœur: ['Cœur de maison'],
+      kuchenlicht: ['Küchenlicht Straßenseite'],
+      strassenseite: ['Küchenlicht Straßenseite'],
+      straßenseite: ['Küchenlicht Straßenseite'],
+    };
+    // paginated like the device list of an integration (Zigbee2mqtt)
+    await Promise.all(
+      Object.entries(searches).map(async ([search, expectedNames]) => {
+        const devices = await device.get({ service: 'test-service', search, take: 20, skip: 0 });
+        expect(
+          devices.map((oneDevice) => oneDevice.name),
+          search,
+        ).to.deep.equal(expectedNames);
+      }),
+    );
+  });
+  it('should only read the devices of the service when searching in a service', async () => {
+    const findAll = sinon.spy(db.Device, 'findAll');
+    try {
+      await device.get({ service: 'test-service', search: 'test', take: 20, skip: 0 });
+      // first query: the devices the search compares
+      expect(findAll.firstCall.args[0].where).to.deep.equal({ service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279' });
+      findAll.resetHistory();
+      await device.get({ search: 'test' });
+      expect(findAll.firstCall.args[0].where).to.deep.equal({});
+    } finally {
+      findAll.restore();
+    }
+  });
+  it('should search devices by external_id without regard to accents', async () => {
+    await db.Device.create({
+      service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
+      name: 'Living room lamp',
+      selector: 'living-room-lamp',
+      external_id: 'zigbee2mqtt:lampe séjour',
+    });
+    const devices = await device.get({ service: 'test-service', search: 'sejour' });
+    expect(devices.map((oneDevice) => oneDevice.name)).to.deep.equal(['Living room lamp']);
+  });
+  it('should search a device whose name stores an accent apart from its letter', async () => {
+    await db.Device.create({
+      service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
+      // "e" followed by the combining acute accent (decomposed form)
+      name: 'Porte entrée',
+      selector: 'porte-entree',
+      external_id: 'door-1',
+    });
+    const devices = await device.get({ search: 'entrée' });
+    expect(devices.map((oneDevice) => oneDevice.name)).to.deep.equal(['Porte entrée']);
+  });
+  it('should search "%" and "_" as plain characters', async () => {
+    await db.Device.create({
+      service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
+      name: 'sonoff_pow',
+      selector: 'sonoff-pow',
+      external_id: 'sonoff-pow-external',
+    });
+    await db.Device.create({
+      service_id: 'a810b8db-6d04-4697-bed3-c4b72c996279',
+      name: 'sonoffXpow',
+      selector: 'sonoffxpow',
+      external_id: 'sonoffxpow-external',
+    });
+    const devices = await device.get({ search: 'sonoff_pow' });
+    expect(devices.map((oneDevice) => oneDevice.name)).to.deep.equal(['sonoff_pow']);
+    const devicesWithPercent = await device.get({ search: '%' });
+    expect(devicesWithPercent).to.deep.equal([]);
+  });
+  it('should search a parameter repeated in the query string without failing', async () => {
+    // ?search=test&search=device comes as an array: it is searched as "test,device"
+    const devices = await device.get({ search: ['test', 'device'] });
+    expect(devices).to.deep.equal([]);
+  });
   it('should get devices filtered by model', async () => {
     const devices = await device.get({
       model: 'my-unknown-model',

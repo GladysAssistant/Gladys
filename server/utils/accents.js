@@ -19,6 +19,14 @@ const replaceAccentsSQlite = (column) => {
     ['ï', 'i'],
     ['ç', 'c'],
     ['ñ', 'n'],
+    // ligatures and ß: they have no decomposition, removeAccentsString expands them the same way.
+    // Uppercase too: lower() only folds ASCII letters, and it runs after these REPLACE
+    ['œ', 'oe'],
+    ['æ', 'ae'],
+    ['ß', 'ss'],
+    ['Œ', 'OE'],
+    ['Æ', 'AE'],
+    ['ẞ', 'SS'],
   ];
 
   return replacements.reduce(
@@ -28,7 +36,17 @@ const replaceAccentsSQlite = (column) => {
 };
 
 const removeAccentsString = (str) => {
-  return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  // ligatures and ß first: NFD leaves them whole, so "coeur" would never find "Cœur" nor
+  // "strasse" "Straße". Uppercase too: the scene search does not lowercase its query
+  return str
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
+    .replace(/ß/g, 'ss')
+    .replace(/Œ/g, 'OE')
+    .replace(/Æ/g, 'AE')
+    .replace(/ẞ/g, 'SS')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 };
 
 module.exports = {

@@ -17,6 +17,7 @@ import MatterPage from './MatterPage';
 import DeviceFeatures from '../../../../components/device/view/DeviceFeatures';
 import { getDeviceParam, stripDeviceStatesForSave } from '../../../../utils/device';
 import withIntlAsProp from '../../../../utils/withIntlAsProp';
+import normalizeSearchText from '../../../../utils/normalizeSearchText';
 import { MATTER_WEBSOCKET_MESSAGE_TYPES } from '../../../../../../server/services/matter/utils/constants';
 import { UnavailableTag } from './MatterAvailability';
 import {
@@ -492,10 +493,11 @@ class MatterDevices extends Component {
         return true;
       }
 
-      // Search in the name shown on the card, the name and the model published by Matter
-      const searchLower = search.toLowerCase();
-      return [getPairedDeviceTitle(device), device.name, device.model].some(
-        value => value && value.toLowerCase().includes(searchLower)
+      // Search in the name shown on the card, the name and the model published by Matter,
+      // without regard to case or accents, like the Gladys devices searched by the server
+      const searchText = normalizeSearchText(search);
+      return [getPairedDeviceTitle(device), device.name, device.model].some(value =>
+        normalizeSearchText(value).includes(searchText)
       );
     });
 

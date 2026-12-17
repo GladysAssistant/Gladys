@@ -76,6 +76,38 @@ describe('GET /api/v1/device/:device_selector', () => {
   });
 });
 
+describe('GET /api/v1/device (search)', () => {
+  it('should search devices without regard to case or accents', async () => {
+    await authenticatedRequest
+      .get('/api/v1/device')
+      .query({ search: 'TÉST DÉVICE 2' })
+      .expect('Content-Type', /json/)
+      .expect(200)
+      .then((res) => {
+        expect(res.body.map((device) => device.selector)).to.deep.equal(['test-device-2']);
+      });
+  });
+  it('should answer a search repeated in the query string', async () => {
+    // ?search=test&search=device comes as an array: it is searched as "test,device"
+    await authenticatedRequest
+      .get('/api/v1/device?search=test&search=device')
+      .expect('Content-Type', /json/)
+      .expect(200)
+      .then((res) => {
+        expect(res.body).to.deep.equal([]);
+      });
+  });
+  it('should answer a search repeated in the query string of the devices of an integration', async () => {
+    await authenticatedRequest
+      .get('/api/v1/service/test-service/device?search=test&search=device')
+      .expect('Content-Type', /json/)
+      .expect(200)
+      .then((res) => {
+        expect(res.body).to.deep.equal([]);
+      });
+  });
+});
+
 describe('GET /api/v1/device_feature/aggregated_states', () => {
   beforeEach(async function BeforeEach() {
     this.timeout(10000);
