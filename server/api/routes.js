@@ -317,6 +317,10 @@ function getRoutes(gladys) {
       authenticated: true,
       controller: deviceController.getDeviceStatesHistory,
     },
+    'get /api/v1/device_feature/last_state_changes': {
+      authenticated: true,
+      controller: deviceController.getLastStateChanges,
+    },
     'get /api/v1/device_feature/states_csv': {
       authenticated: true,
       controller: deviceController.exportStatesToCsv,
