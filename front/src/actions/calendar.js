@@ -24,6 +24,58 @@ const toLocalMidnight = date => {
   return localMidnight;
 };
 
+const URL_PATTERN = /\bhttps?:\/\/[^\s<>"']+/gi;
+const TRAILING_PUNCTUATION = /[).,;:!?]+$/;
+
+/**
+ * A link stands for its site: a meeting, ticket or map link runs to hundreds
+ * of characters, and the views cannot open it anyway ("teams.microsoft.com"
+ * says what the event needs).
+ */
+const shortenLinks = text =>
+  text &&
+  text.replace(URL_PATTERN, link => {
+    const trailing = (link.match(TRAILING_PUNCTUATION) || [''])[0];
+    const url = link.slice(0, link.length - trailing.length);
+    try {
+      return new URL(url).hostname.replace(/^www\./, '') + trailing;
+    } catch (e) {
+      return link;
+    }
+  });
+
+const HTML_PATTERN = /<\/?[a-z][^>]*>|&(#?[a-z0-9]+);/i;
+// a line of separators only: Google Meet's "-::~:~::~…::-", Teams' "____…"
+const SEPARATOR_LINE = /^[-_=~:*.\s]{8,}$/;
+
+/**
+ * The description as text. Google and Outlook invitations put HTML in it
+ * (stored as received): its line breaks are kept, its tags dropped, its
+ * entities decoded; the separator lines of the meeting invitations go too.
+ */
+const toPlainText = text => {
+  if (!text) {
+    return text;
+  }
+  let plainText = text;
+  if (HTML_PATTERN.test(plainText)) {
+    const html = plainText
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|li|tr|h[1-6])>/gi, '\n')
+      .replace(/<li[^>]*>/gi, '• ');
+    const parsed = new DOMParser().parseFromString(html, 'text/html');
+    parsed.querySelectorAll('script, style').forEach(element => element.remove());
+    plainText = parsed.body.textContent || '';
+  }
+  return plainText
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => !SEPARATOR_LINE.test(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+};
+
 function createActions(store) {
   const actions = {
     async getEventsInRange(state, from, to) {
@@ -46,11 +98,18 @@ function createActions(store) {
           // point-in-time events): new Date(null) would render in 1970
           const end = new Date(event.end || event.start);
           return {
+            id: event.id,
             title: event.name,
             start: event.full_day ? toLocalMidnight(start) : start,
             end: event.full_day ? toLocalMidnight(end) : end,
             allDay: event.full_day,
-            color: (calendar && calendar.color) || null
+            color: (calendar && calendar.color) || null,
+            // the legend hides events by calendar, the event card says where
+            // the event comes from and where it takes place: as text to
+            // read, links shortened to their site
+            calendarId: event.calendar_id,
+            location: shortenLinks(event.location) || null,
+            description: shortenLinks(toPlainText(event.description)) || null
           };
         });
         store.setState({
@@ -62,6 +121,18 @@ function createActions(store) {
         store.setState({
           DeviceGetStatus: CalendarGetEventsStatus.Error
         });
+      }
+    },
+    // the members of the household: the legend groups the calendars by their
+    // owner, a calendar shared by another member is labelled with their name
+    async getCalendarUsers(state) {
+      try {
+        // their first name only: the legend needs nothing else (no email)
+        const users = await state.httpClient.get('/api/v1/user', { fields: 'id,firstname,selector' });
+        store.setState({ calendarUsers: users || [] });
+      } catch (e) {
+        // without the list the legend still works, without the names
+        store.setState({ calendarUsers: [] });
       }
     },
     // the installed external integrations of type "calendar": when the user
