@@ -9,6 +9,7 @@ import cx from 'classnames';
 
 import { RequestStatus } from '../../../utils/consts';
 import { WEBSOCKET_MESSAGE_TYPES } from '../../../../../server/utils/constants';
+import style from './style.css';
 
 dayjs.extend(relativeTime);
 
@@ -51,21 +52,21 @@ const UserPresence = ({ children, ...props }) => (
             {props.usersWithPresence &&
               props.usersWithPresence.map(user => (
                 <li class="list-separated-item">
-                  <div class="row align-items-center">
+                  <div class={cx('row align-items-center', style.userRow)}>
                     <div class="col-auto">
                       <span class="avatar avatar-md d-block" style={`background-image: url(${user.picture})`} />
                     </div>
-                    <div class="col">
-                      <div>{user.firstname}</div>
+                    <div class={cx('col', style.userName)}>
+                      <div class="text-truncate">{user.firstname}</div>
                     </div>
-                    <div class="col-auto">
+                    <div class={cx('col-auto', style.statusColumn)}>
                       {user.current_house_id && (
-                        <span class="badge badge-success">
+                        <span class={cx('badge badge-success', style.statusBadge)}>
                           <Text id="dashboard.boxes.userPresence.atHome" />
                         </span>
                       )}
                       {!user.current_house_id && user.last_house_changed && (
-                        <span class="badge badge-danger">
+                        <span class={cx('badge badge-danger', style.statusBadge)}>
                           <Text
                             id="dashboard.boxes.userPresence.left"
                             fields={{ since: user.last_house_changed_relative_to_now }}
@@ -73,7 +74,7 @@ const UserPresence = ({ children, ...props }) => (
                         </span>
                       )}
                       {!user.current_house_id && user.last_house_changed === null && (
-                        <span class="badge badge-danger">
+                        <span class={cx('badge badge-danger', style.statusBadge)}>
                           {' '}
                           <Text id="dashboard.boxes.userPresence.neverSeenAtHome" />
                         </span>
