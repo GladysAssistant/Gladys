@@ -1,5 +1,6 @@
 const db = require('../../models');
 const { NotFoundError, BadParameters } = require('../../utils/coreErrors');
+const { getValuesInForce } = require('./device.getValuesInForce');
 
 const NON_BINARY_QUERY = `
   WITH intervals AS (
@@ -121,10 +122,15 @@ async function getDeviceFeaturesAggregates(
     throw new BadParameters('Invalid offset parameter. Must be a positive number.');
   }
 
-  const endDate = new Date(Date.now() - offset * 60 * 1000);
+  // Real bounds of the period, for the values in force
+  const realEndDate = new Date(Date.now() - offset * 60 * 1000);
+  const realStartDate = new Date(Date.now() - (offset + interval) * 60 * 1000);
+
+  // Same bounds, shifted the way the DuckDB queries expect them
+  const endDate = new Date(realEndDate.getTime());
   endDate.setMinutes(endDate.getMinutes() - endDate.getTimezoneOffset());
 
-  const startDate = new Date(Date.now() - (offset + interval) * 60 * 1000);
+  const startDate = new Date(realStartDate.getTime());
   startDate.setMinutes(startDate.getMinutes() - startDate.getTimezoneOffset());
 
   let values;
@@ -157,6 +163,24 @@ async function getDeviceFeaturesAggregates(
     }));
   }
 
+  // A value that is set and does not move (a setpoint, a switch left on for days) has no state in the
+  // period. The value in force is returned next to the recorded values, which stay strictly what was
+  // recorded: the chart box draws the hold. A push is an event, not a state that lasts, and a grouped
+  // chart sums or averages periods, so neither gets one.
+  const valuesInForce =
+    deviceFeature.type === 'push' || (!isBinary && groupBy)
+      ? { value_at_start: null, value_at_end: null }
+      : await getValuesInForce({
+          deviceFeature,
+          values,
+          startDate: realStartDate,
+          endDate: realEndDate,
+          startDateForQuery: startDate,
+          endDateForQuery: endDate,
+          // A timeline already carries its last segment to the end of the period
+          withEnd: !isBinary,
+        });
+
   return {
     device: {
       name: device.name,
@@ -166,6 +190,7 @@ async function getDeviceFeaturesAggregates(
       unit: deviceFeature.unit,
     },
     values,
+    ...valuesInForce,
   };
 }
 

@@ -146,6 +146,11 @@ module.exports = function DeviceController(gladys) {
    * @api {get} /api/v1/device_feature/aggregated_states getDeviceFeaturesAggregated
    * @apiName getDeviceFeaturesAggregated
    * @apiGroup Device
+   * @apiSuccess {object[]} values The states recorded during the period, aggregated: only what was recorded.
+   * @apiSuccess {number} value_at_start The value in force at the start of the period, for a feature
+   * that is set (read_only false) and keeps its history; null otherwise, for a push or a grouped chart.
+   * @apiSuccess {number} value_at_end The last state recorded at the end of the period, under the same
+   * conditions, for a line chart only (null on a timeline, which carries its last segment itself).
    */
   async function getDeviceFeaturesAggregated(req, res) {
     // Query string values are strings: they are normalized here so the
