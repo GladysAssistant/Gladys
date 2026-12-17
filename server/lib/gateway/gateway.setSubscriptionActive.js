@@ -1,6 +1,28 @@
 const logger = require('../../utils/logger');
 const { EVENTS, SYSTEM_VARIABLE_NAMES, USER_ROLE, WEBSOCKET_MESSAGE_TYPES } = require('../../utils/constants');
 
+const FALLBACK_LANGUAGE = 'en';
+
+/**
+ * @description Get the message of an intent in the language of an admin, in
+ * English when the brain has no answers in that language (the brain answers
+ * exist in en / fr / es, the interface has more languages).
+ * @param {object} brain - The brain instance.
+ * @param {string} language - The language of the admin.
+ * @param {string} intent - The brain intent.
+ * @returns {string} The message.
+ * @example
+ * getReply(gateway.brain, 'de', 'gateway.payment-required');
+ */
+function getReply(brain, language, intent) {
+  try {
+    return brain.getReply(language, intent);
+  } catch (e) {
+    logger.debug(`No "${intent}" answer in language ${language}, falling back to English`);
+    return brain.getReply(FALLBACK_LANGUAGE, intent);
+  }
+}
+
 /**
  * @description Tell the admins of this instance that the subscription state changed.
  * Best effort: a missing user/message/brain module (or a failure there) must not
@@ -15,7 +37,7 @@ async function notifyAdmins(gateway, intent) {
     const admins = await gateway.user.getByRole(USER_ROLE.ADMIN);
     await Promise.all(
       admins.map(async (admin) => {
-        const text = gateway.brain.getReply(admin.language, intent);
+        const text = getReply(gateway.brain, admin.language, intent);
         await gateway.message.sendSystemMessage(admin.selector, text, null, { messageType: 'notification' });
       }),
     );

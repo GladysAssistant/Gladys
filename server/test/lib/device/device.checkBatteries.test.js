@@ -141,6 +141,37 @@ describe('Device check batteries', () => {
       { messageType: 'notification' },
     );
   });
+  it('should send the warning in English to an admin whose language has no brain answers', async () => {
+    const japaneseAdmin = {
+      getByRole: stub().returns([{ selector: 'admin', language: 'ja' }]),
+    };
+    const stateManager = new StateManager(event);
+    const service = {
+      getService: () => null,
+    };
+    const variables = {
+      getValue: (key) => {
+        if (key === SYSTEM_VARIABLE_NAMES.DEVICE_BATTERY_LEVEL_WARNING_ENABLED) {
+          return true;
+        }
+        return 30;
+      },
+    };
+    const messageManager = {
+      sendSystemMessage: stub().returns(null),
+    };
+    const device = new Device(event, messageManager, stateManager, service, {}, variables, job, brain, japaneseAdmin);
+
+    await device.checkBatteries();
+
+    assert.calledOnceWithExactly(
+      messageManager.sendSystemMessage,
+      'admin',
+      'Warning ! Battery level on Test device is under 30% (current: 20%)',
+      null,
+      { messageType: 'notification' },
+    );
+  });
   it('should send a message if battery is low', async () => {
     // Update the feature to be a "battery low" feature
     const feature = await db.DeviceFeature.findOne({
