@@ -36,8 +36,9 @@ const getSignature = (device, extraSignature) =>
  *   never saved has nothing to differ from); with `guard` (the default with onSave),
  *   closing the sheet with unsaved changes asks first;
  * - primaryAction { label, onClick, icon, disabled, toast, dataCy, confirm }: the action of a
- *   discovered device ("Add to Gladys"); with `confirm` ({ title, text, confirmLabel }) it asks
- *   first, in a sheet over this one (a device added with generic features);
+ *   discovered device ("Add to Gladys"); with `confirm` ({ title, text, confirmLabel, destructive })
+ *   it asks first, in a sheet over this one (a device added with generic features; `destructive`
+ *   when the action deletes something, its confirming button is then red);
  * - actions [{ label, href | onClick, icon, toast, keepOpen, disabled, dataCy }]: the other ones
  *   ("Edit");
  *   with `keepOpen` a success leaves the sheet open (its result shows in it: a connection test);
@@ -520,6 +521,7 @@ class MobileDeviceItem extends Component {
           title={props.primaryAction.confirm.title}
           text={props.primaryAction.confirm.text}
           confirmLabel={props.primaryAction.confirm.confirmLabel}
+          destructive={props.primaryAction.confirm.destructive}
           loading={busy === 'primary'}
           onConfirm={this.runPrimary}
           onCancel={this.cancelPrimary}

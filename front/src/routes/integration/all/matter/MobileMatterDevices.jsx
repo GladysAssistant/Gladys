@@ -23,11 +23,28 @@ import { MatterDeviceSaveErrorContent } from './MatterDeviceSaveErrorAlert';
 
 // A device paired with the Matter controller that Gladys does not have yet, or has differently:
 // what its desktop card says and does, behind a row
-const PairedDevice = ({ item, addDeviceToGladys, replaceGladysDevice }) => {
-  const { device, title, pairedError, isNodeIdChanged, isUpdate, availability } = item;
+const PairedDevice = ({ item, addDeviceToGladys, replaceGladysDevice, regroupDevices }) => {
+  const {
+    device,
+    title,
+    pairedError,
+    isNodeIdChanged,
+    isUpdate,
+    devicesToRegroup,
+    regroupConfirm,
+    availability
+  } = item;
   const hasFeatures = Boolean(device.features) && device.features.length > 0;
   let primaryAction;
-  if (isNodeIdChanged) {
+  if (devicesToRegroup) {
+    // the devices added before, one per endpoint, are deleted with their history: asked first
+    primaryAction = {
+      label: <Text id="integration.matter.device.regroup" />,
+      onClick: () => regroupDevices(device),
+      toast: <Text id="mobileDeviceList.updated" />,
+      confirm: regroupConfirm
+    };
+  } else if (isNodeIdChanged) {
     primaryAction = {
       label: <Text id="integration.matter.device.replaceExisting" />,
       onClick: () => replaceGladysDevice(device),
@@ -56,7 +73,7 @@ const PairedDevice = ({ item, addDeviceToGladys, replaceGladysDevice }) => {
       }
       pills={availability && availability.available === false ? <UnavailablePill availability={availability} /> : null}
       status={
-        (isNodeIdChanged || isUpdate) && (
+        (devicesToRegroup || isNodeIdChanged || isUpdate) && (
           <MobilePill tone="accent">
             <Text id="mobileDeviceList.updateAvailable" />
           </MobilePill>
@@ -72,7 +89,15 @@ const PairedDevice = ({ item, addDeviceToGladys, replaceGladysDevice }) => {
             <UnavailableReason reason={availability.reason} />
           </MobileNotice>
         ),
-        (isNodeIdChanged || isUpdate) && (
+        devicesToRegroup && (
+          <MobileNotice icon="info" data-cy="matter-paired-device-regroup-notice">
+            <Text
+              id="integration.matter.device.regroupNotice"
+              fields={{ devices: devicesToRegroup.map(gladysDevice => gladysDevice.name).join(', ') }}
+            />
+          </MobileNotice>
+        ),
+        !devicesToRegroup && (isNodeIdChanged || isUpdate) && (
           <MobileNotice icon="info">
             <Text
               id={
@@ -121,7 +146,8 @@ const MobileMatterDevices = ({
   housesWithRooms,
   nodesStatus,
   addDeviceToGladys,
-  replaceGladysDevice
+  replaceGladysDevice,
+  regroupDevices
 }) => (
   <MobileIntegrationTab dataCy="matter-devices-mobile">
     <MobileListToolbar searchValue={search} onSearch={onSearch} orderDir={orderDir} onOrderChange={onOrderChange}>
@@ -162,6 +188,7 @@ const MobileMatterDevices = ({
               item={item}
               addDeviceToGladys={addDeviceToGladys}
               replaceGladysDevice={replaceGladysDevice}
+              regroupDevices={regroupDevices}
             />
           ))}
         </MobileGroup>

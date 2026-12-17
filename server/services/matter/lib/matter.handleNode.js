@@ -5,8 +5,9 @@ const { BridgedDeviceBasicInformation } = require('@matter/main/clusters');
 const logger = require('../../../utils/logger');
 const { convertToGladysDevice } = require('../utils/convertToGladysDevice');
 const { ensureNodeConnected } = require('../utils/ensureNodeConnected');
-const { getEndpointRole } = require('../utils/endpointRoleMapping');
+const { getEndpointRole, isAggregatorEndpoint } = require('../utils/endpointRoleMapping');
 const { firstFilledLabel } = require('../utils/matterNodeInformation');
+const { buildProductDevice } = require('../utils/buildProductDevice');
 
 const BRIDGED_INFORMATION_ATTRIBUTES = [
   'vendorName',
@@ -45,8 +46,21 @@ async function watchReachability(matterHandler, nodeId, devicePath, clusterClien
   }
 }
 
-const handleDevice = async (context, device, deviceBasicInformation, devicePath) => {
-  const { matterHandler, nodeId, devices } = context;
+/**
+ * @description Handles an endpoint and its children: each endpoint with features is converted and
+ * followed on its own, then added to the product it belongs to (docs/names-and-nodes.md, A.4).
+ * @param {object} context - The node being handled: { matterHandler, nodeId, products }, products
+ * listing the products with features, in the order of their first endpoint with features.
+ * @param {object} device - The Matter endpoint.
+ * @param {object} deviceBasicInformation - The information of the product above the endpoint.
+ * @param {string} devicePath - The path of the parent endpoint (empty at the top of the node).
+ * @param {object} product - The product of the parent endpoint: { path, naming, endpoints }.
+ * @param {boolean} parentIsAggregator - Whether the parent endpoint is the aggregator of a bridge.
+ * @example
+ * await handleDevice(context, device, nodeInformations, '', nodeProduct, false);
+ */
+const handleDevice = async (context, device, deviceBasicInformation, devicePath, product, parentIsAggregator) => {
+  const { matterHandler, nodeId, products } = context;
   // Create a completely new object for child informations
   const childInformations = {
     vendorName: deviceBasicInformation.vendorName,
@@ -102,6 +116,17 @@ const handleDevice = async (context, device, deviceBasicInformation, devicePath)
     await watchReachability(matterHandler, nodeId, newDevicePath, bridgedDeviceBasicInformationClusterClient);
   }
 
+  // A bridged device is a product of its own, with its own endpoints: a bridge stays a bridge of
+  // several devices. A child of an aggregator is one too, even when the bridge does not describe it.
+  let endpointProduct = product;
+  if (bridgedDeviceBasicInformationClusterClient || parentIsAggregator) {
+    endpointProduct = {
+      path: newDevicePath,
+      naming: { product: childInformations.namingProduct, group: childInformations.namingGroup },
+      endpoints: [],
+    };
+  }
+
   const gladysDevice = await convertToGladysDevice(
     matterHandler.serviceId,
     nodeId,
@@ -110,22 +135,28 @@ const handleDevice = async (context, device, deviceBasicInformation, devicePath)
     newDevicePath,
   );
 
-  // If the device has features that Gladys can handle, we add it to Gladys, otherwise we don't add it
-  // to avoid bloating Gladys
+  // Only the endpoints with features Gladys can handle make the device of their product: a
+  // product without any is not added, to avoid bloating Gladys
   if (gladysDevice.features.length > 0) {
     await matterHandler.listenToStateChange(nodeId, newDevicePath, device);
-    gladysDevice.matter_naming = {
-      product: childInformations.namingProduct,
-      role: getEndpointRole(device),
-      group: childInformations.namingGroup,
-    };
-    devices.push(gladysDevice);
+    if (endpointProduct.endpoints.length === 0) {
+      products.push(endpointProduct);
+    }
+    endpointProduct.endpoints.push({ devicePath: newDevicePath, gladysDevice, role: getEndpointRole(device) });
   }
 
   const childEndpoints = device.getChildEndpoints();
   if (childEndpoints && childEndpoints.length > 0) {
+    const isAggregator = isAggregatorEndpoint(device);
     await Promise.each(childEndpoints, async (childDevice) => {
-      await handleDevice(context, childDevice, childInformations, `${newDevicePath}:child_endpoint`);
+      await handleDevice(
+        context,
+        childDevice,
+        childInformations,
+        `${newDevicePath}:child_endpoint`,
+        endpointProduct,
+        isAggregator,
+      );
     });
   }
 };
@@ -204,17 +235,24 @@ async function handleNode(nodeDetail) {
     ]),
     namingGroup: '',
   };
-  // the devices of this node only: several nodes are handled at the same time (refreshDevices)
-  const nodeDevices = [];
-  const context = { matterHandler: this, nodeId: nodeDetail.nodeId, devices: nodeDevices };
+  // the products of this node only: several nodes are handled at the same time (refreshDevices)
+  const nodeProduct = {
+    path: null,
+    naming: { product: nodeInformations.namingProduct, group: nodeInformations.namingGroup },
+    endpoints: [],
+  };
+  const context = { matterHandler: this, nodeId: nodeDetail.nodeId, products: [] };
+  let nodeDevices = [];
   try {
     await Promise.each(node.getDevices(), async (device) => {
       logger.debug(`Matter: Handling device ${device.number}`);
-      await handleDevice(context, device, nodeInformations, '');
+      await handleDevice(context, device, nodeInformations, '', nodeProduct, false);
     });
   } finally {
-    // an endpoint which fails (a bridged device that can not be read) does not hide the devices
-    // already discovered on this node; the error still goes up to the caller
+    // one Gladys device per product (docs/names-and-nodes.md, A.4). An endpoint which fails (a
+    // bridged device that can not be read) does not hide the devices already discovered on this
+    // node; the error still goes up to the caller
+    nodeDevices = context.products.map((product) => buildProductDevice(nodeDetail.nodeId, product));
     completeNamingHints(nodeDevices);
     this.devices.push(...nodeDevices);
   }
