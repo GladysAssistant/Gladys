@@ -58,6 +58,45 @@ describe('addProductionFeatures', () => {
     expect(result.features.map((f) => f.id)).to.deep.equal(['index-id', 'production-id']);
   });
 
+  it('should add a thirty-minutes production feature to the Linky injected energy index (EAIT)', () => {
+    const device = {
+      features: [
+        {
+          category: DEVICE_FEATURE_CATEGORIES.TELEINFORMATION,
+          type: DEVICE_FEATURE_TYPES.TELEINFORMATION.EAST,
+          external_id: 'zigbee2mqtt:linky:teleinformation:east',
+          name: 'Energie active soutirée totale',
+          unit: DEVICE_FEATURE_UNITS.KILOWATT_HOUR,
+        },
+        {
+          category: DEVICE_FEATURE_CATEGORIES.TELEINFORMATION,
+          type: DEVICE_FEATURE_TYPES.TELEINFORMATION.EAIT,
+          external_id: 'zigbee2mqtt:linky:teleinformation:eait',
+          name: 'Energie active injectée totale',
+          selector: 'zigbee2mqtt-linky-teleinformation-eait',
+          unit: DEVICE_FEATURE_UNITS.KILOWATT_HOUR,
+        },
+      ],
+    };
+
+    const result = addProductionFeatures(device);
+
+    // only EAIT is a production index: EAST is a consumption index
+    expect(result.features).to.have.lengthOf(3);
+    const [east, eait, production] = result.features;
+    expect(east.id).to.equal(undefined);
+    expect(eait.id).to.be.a('string');
+    expect(eait.energy_parent_id).to.equal(undefined);
+    expect(production).to.deep.include({
+      category: DEVICE_FEATURE_CATEGORIES.ENERGY_PRODUCTION_SENSOR,
+      type: DEVICE_FEATURE_TYPES.ENERGY_PRODUCTION_SENSOR.THIRTY_MINUTES_PRODUCTION,
+      energy_parent_id: eait.id,
+      unit: DEVICE_FEATURE_UNITS.KILOWATT_HOUR,
+      external_id: 'zigbee2mqtt:linky:teleinformation:eait_production',
+      name: 'Energie active injectée totale (production)',
+    });
+  });
+
   it('should not derive anything from a consumption index', () => {
     const device = {
       features: [
