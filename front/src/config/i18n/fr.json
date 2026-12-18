@@ -8497,6 +8497,7 @@
     "subtitle": "Suivez tout ce qui se passe dans votre maison, en temps réel.",
     "live": "En direct",
     "jumpToDate": "Aller à une date",
+    "datePlaceholder": "Date",
     "browsingPast": "Vous consultez l'historique du {{date}}.",
     "backToLive": "Revenir au direct",
     "allRooms": "Toutes les pièces",
