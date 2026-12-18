@@ -136,9 +136,56 @@
   color: var(--gl-muted);
 }
 
+.dateField {
+  min-width: 10rem;
+}
+
 .dateInput {
+  position: relative;
+  width: 100%;
+}
+
+/* Chromium paints its own calendar button at the right end of the field,
+   over the label below and next to the icon on the left: it is stretched,
+   invisible, over the whole field, so a click anywhere opens the picker */
+.dateInput::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
   width: auto;
-  min-width: 150px;
+  height: auto;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Empty and not being edited: the browser's own mask (dd/mm/yyyy) gives way
+   to the label below, which stands in for the placeholder a date field does
+   not support */
+.dateInputEmpty:not(:focus) {
+  color: transparent;
+}
+
+/* dark-mode.css paints every input's ink with !important */
+:global(.dark-mode) .dateInput.dateInputEmpty:not(:focus) {
+  color: transparent !important;
+}
+
+.datePlaceholder {
+  position: absolute;
+  top: 50%;
+  left: 2.5rem;
+  right: 0.75rem;
+  transform: translateY(-50%);
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--gl-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.dateInput:focus ~ .datePlaceholder {
+  display: none;
 }
 
 .roomSelect {
@@ -152,7 +199,7 @@
     margin-top: 0.75rem;
   }
 
-  .dateInput,
+  .dateField,
   .roomSelect {
     flex: 1 1 0;
     min-width: 0;
@@ -270,6 +317,10 @@
   padding: 0;
   color: var(--gl-ink);
   background: var(--gl-surface-strong);
+  /* the chips scroll under the arrow: frosted like the capsule so they do
+     not show through it */
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
   border: 1px solid var(--gl-border);
   border-radius: 50%;
   box-shadow: var(--gl-shadow-soft);
@@ -288,16 +339,6 @@
 
 .groupChipsScrollBtnRight {
   right: 6px;
-}
-
-/* keep the first/last chip clear of the overflow arrow (6px offset + its
-   width + a small gap), so the padding follows the coarse-pointer size */
-.groupChipsWrapper:has(.groupChipsScrollBtnLeft) .groupChips {
-  padding-left: calc(var(--hz-scroll-btn) + 0.5rem);
-}
-
-.groupChipsWrapper:has(.groupChipsScrollBtnRight) .groupChips {
-  padding-right: calc(var(--hz-scroll-btn) + 0.5rem);
 }
 
 .groupChip {

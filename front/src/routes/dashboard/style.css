@@ -1443,6 +1443,13 @@
   padding-bottom: 16px;
 }
 
+/* A widget left without a name has no header: the 8px above sat right under
+   the card's top edge, half the air under the last row. The rows get the same
+   frame above and below. */
+:global(.glass-theme .device-widget-table.device-widget-table-untitled) {
+  padding-top: 16px;
+}
+
 :global(.glass-theme .device-widget-table tr) {
   display: flex;
   /* stretch (default): the three cells paint one equal-height pill */

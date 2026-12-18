@@ -4,9 +4,17 @@
   }
 }
 
+/* The controls are spaced by the gap alone, never by a margin on one side:
+   once they wrap on several rows (phone, tablet), a side margin pushed one
+   pill off the left or right edge of the others */
 .pageOptions {
   flex-wrap: wrap;
-  row-gap: 0.5rem;
+  gap: 0.5rem;
+}
+
+/* the search field of the shared CardFilter carries a Bootstrap ml-2 */
+.pageOptions > :global(.ml-2) {
+  margin-left: 0 !important;
 }
 
 .devicesListContainer {
@@ -297,6 +305,16 @@
   border: 1px solid var(--gl-border);
   border-radius: 14px;
   color: var(--gl-ink);
+}
+
+/* Tabler squares the outer corners of the first and last item of a list in a
+   card, and drops their outer border — made for edge-to-edge rows. These
+   items are inset pills: the first and last get back the pill of the others
+   (the selectors outweigh `.card > .list-group:first-child …`) */
+.devicesPage :global(.card > .list-group-flush:first-child .list-group-item:first-child),
+.devicesPage :global(.card > .list-group-flush:last-child .list-group-item:last-child) {
+  border: 1px solid var(--gl-border);
+  border-radius: 14px;
 }
 
 /* dark-mode.css paints .list-group-item with a solid !important background:
