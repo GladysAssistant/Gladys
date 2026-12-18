@@ -443,9 +443,12 @@
   color: var(--gl-muted);
 }
 
-/* Mobile sort/search fields: frosted pills like the desktop page options */
-:global(.glass-theme) .mobileSort,
-:global(.glass-theme) .mobileSearch :global(.form-control) {
+/* Mobile sort/search fields: frosted pills like the desktop page options.
+   Scoped under .page like the theme's `.glass-theme .page .form-control`
+   (12px corners), which out-weighed the sort pill and left it a rounded box
+   unlike the sort pill of the other pages */
+:global(.glass-theme .page) .mobileSort,
+:global(.glass-theme .page) .mobileSearch :global(.form-control) {
   border-radius: 999px;
   border: 1px solid var(--gl-border);
   background-color: var(--gl-card-bg);
