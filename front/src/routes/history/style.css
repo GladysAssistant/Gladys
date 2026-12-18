@@ -270,6 +270,10 @@
   padding: 0;
   color: var(--gl-ink);
   background: var(--gl-surface-strong);
+  /* the chips scroll under the arrow: frosted like the capsule so they do
+     not show through it */
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
   border: 1px solid var(--gl-border);
   border-radius: 50%;
   box-shadow: var(--gl-shadow-soft);
@@ -288,16 +292,6 @@
 
 .groupChipsScrollBtnRight {
   right: 6px;
-}
-
-/* keep the first/last chip clear of the overflow arrow (6px offset + its
-   width + a small gap), so the padding follows the coarse-pointer size */
-.groupChipsWrapper:has(.groupChipsScrollBtnLeft) .groupChips {
-  padding-left: calc(var(--hz-scroll-btn) + 0.5rem);
-}
-
-.groupChipsWrapper:has(.groupChipsScrollBtnRight) .groupChips {
-  padding-right: calc(var(--hz-scroll-btn) + 0.5rem);
 }
 
 .groupChip {
