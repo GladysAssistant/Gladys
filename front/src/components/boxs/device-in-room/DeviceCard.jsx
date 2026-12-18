@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import cx from 'classnames';
 import DeviceRow from './DeviceRow';
 import LightDeviceFeature from './device-features/light/LightDeviceFeature';
 import { buildDeviceRows } from './device-features/light/lightFeatures';
@@ -79,7 +80,11 @@ const DeviceCard = ({ children, ...props }) => {
               device-widget-table narrows the rules that only make sense for
               the widget's icon/name/control triplet: the devices page shares
               device-list-table but lays its rows out on six columns. */}
-          <table class="table card-table table-vcenter device-list-table device-widget-table">
+          <table
+            class={cx('table card-table table-vcenter device-list-table device-widget-table', {
+              'device-widget-table-untitled': !boxTitle
+            })}
+          >
             <tbody ref={tbodyRef}>
               {loading
                 ? placeholderRows.map((_, index) => (
