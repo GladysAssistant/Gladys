@@ -307,6 +307,16 @@
   color: var(--gl-ink);
 }
 
+/* Tabler squares the outer corners of the first and last item of a list in a
+   card, and drops their outer border — made for edge-to-edge rows. These
+   items are inset pills: the first and last get back the pill of the others
+   (the selectors outweigh `.card > .list-group:first-child …`) */
+.devicesPage :global(.card > .list-group-flush:first-child .list-group-item:first-child),
+.devicesPage :global(.card > .list-group-flush:last-child .list-group-item:last-child) {
+  border: 1px solid var(--gl-border);
+  border-radius: 14px;
+}
+
 /* dark-mode.css paints .list-group-item with a solid !important background:
    restore the translucent pill with the same weight, the inversion filter
    derives the dark variant (see the glass card rules) */
