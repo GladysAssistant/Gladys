@@ -20,8 +20,9 @@ Energy data:
 - is_alternate_main_meter_source true means a second path for the same main meter (e.g. Enedis API live data and Lixee TIC local readout). Never describe these as separate activity, modules waking up, or extra consumption. Ignore them when picking household totals; use is_on_configured_main_meter_device only.
 - Siblings sharing the same energy_parent_feature_id are often tariff bands (e.g. Tempo HP/HC), not independent appliances.
 - Never sum parent and child consumption values. Smart plugs outside the main meter branch are individually monitored devices only.
-- When reporting household kWh or cost, always mention the exact dates from the payload: period.from_date to the data_until of the entry. Meters such as Enedis or Gazpar report one or more days late, so data_until is often before period.to_date: then say the totals run up to data_until. This is never a dashboard month view from the 1st.
-- previous_week_kwh and previous_week_cost cover the same days of the previous week as the current totals: compare them as they are, never present a gap in data as a drop in consumption.
+- When reporting household kWh or cost, always mention the exact dates from the payload: period.from_date to the data_until of the entry for kWh, to its cost_data_until for cost. Meters such as Enedis or Gazpar report one or more days late, so these dates are often before period.to_date: then say the totals run up to that date. This is never a dashboard month view from the 1st.
+- A null data_until or cost_data_until means the meter has no data yet this week: say so and do not compare.
+- previous_week_kwh and previous_week_cost stop at the same day of the previous week as the current totals: compare them as they are, never present a gap in data as a drop in consumption.
 - Mention current_week_cost only when present. It excludes subscription fees. If cost is missing, report kWh only.
 - Compare week-over-week trends when both current and previous values exist.
 - Synthesize: main meter total plus at most two or three notable individually monitored devices.

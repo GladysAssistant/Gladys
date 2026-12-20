@@ -763,6 +763,85 @@ describe('energy digest helpers', () => {
     });
   });
 
+  it('should cut the cost on its own last day with data', async () => {
+    // the cost of 18 December is not computed yet while its consumption is there
+    const lastDayByDisplayMode = { kwh: '2026-12-18', currency: '2026-12-17' };
+    const days = ['2026-12-07', '2026-12-08', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18'];
+    const getConsumptionByDates = fake(async (selectors, options) => [
+      {
+        deviceFeature: { name: 'Consumption', currency_unit: 'euro' },
+        values: days
+          .filter((day) => day <= lastDayByDisplayMode[options.display_mode])
+          .map((day) => ({ created_at: new Date(`${day}T00:00:00`), sum_value: 1 }))
+          .filter((entry) => entry.created_at >= options.from && entry.created_at < options.to),
+      },
+    ]);
+    const context = { device: { energySensorManager: { getConsumptionByDates } } };
+
+    const result = await fetchEnergyConsumptionForFeature(
+      context,
+      {
+        device: {
+          id: 'meter-1',
+          name: 'Main meter',
+          features: [
+            {
+              id: 'cost-feature-1',
+              selector: 'meter-consumption-cost',
+              type: DEVICE_FEATURE_TYPES.ENERGY_SENSOR.DAILY_CONSUMPTION_COST,
+              energy_parent_id: 'consumption-feature-1',
+            },
+          ],
+        },
+        feature: {
+          id: 'consumption-feature-1',
+          name: 'Consumption',
+          selector: 'meter-consumption',
+          type: DAILY_CONSUMPTION,
+        },
+      },
+      new Date('2026-12-14T00:00:00'),
+      new Date('2026-12-21T00:00:00'),
+      new Date('2026-12-07T00:00:00'),
+      'meter-1',
+      [],
+    );
+
+    expect(result).to.deep.include({
+      data_until: '2026-12-18',
+      current_week_kwh: 5,
+      cost_data_until: '2026-12-17',
+      current_week_cost: 4,
+    });
+  });
+
+  it('should compare with the whole previous week when the current week has no data', async () => {
+    const getConsumptionByDates = fake(async (selectors, options) =>
+      options.from.getDate() === 14 ? [{ values: [] }] : [{ values: [{ sum_value: 8 }] }],
+    );
+    const context = { device: { energySensorManager: { getConsumptionByDates } } };
+
+    const result = await fetchEnergyConsumptionForFeature(
+      context,
+      {
+        device: { id: 'gazpar-1', name: 'Gazpar', features: [] },
+        feature: { id: 'feature-1', name: 'Consumption', selector: 'gazpar-consumption', type: DAILY_CONSUMPTION },
+      },
+      new Date('2026-12-14T00:00:00'),
+      new Date('2026-12-21T00:00:00'),
+      new Date('2026-12-07T00:00:00'),
+      null,
+      [],
+    );
+
+    expect(getConsumptionByDates.getCall(1).args[1].to).to.deep.equal(new Date('2026-12-14T00:00:00'));
+    expect(result).to.deep.include({
+      data_until: null,
+      current_week_kwh: null,
+      previous_week_kwh: 8,
+    });
+  });
+
   it('should flag alternate main meter sources in the energy branch', async () => {
     const devices = [
       {
@@ -979,9 +1058,19 @@ describe('getReportedDaysCount', () => {
     ).to.equal(3);
   });
 
-  it('should keep the whole week when the current week has no data', () => {
-    expect(getReportedDaysCount([], periodStart)).to.equal(7);
-    expect(getReportedDaysCount([{ values: [] }], periodStart)).to.equal(7);
+  it('should map a bucket starting at midnight in another timezone onto its day', () => {
+    // midnight 18 December in Europe/Paris, against a period starting at midnight UTC
+    expect(
+      getReportedDaysCount(
+        [{ values: [{ created_at: new Date('2026-12-17T23:00:00.000Z'), sum_value: 12 }] }],
+        new Date('2026-12-14T00:00:00.000Z'),
+      ),
+    ).to.equal(5);
+  });
+
+  it('should return null when the current week has no data', () => {
+    expect(getReportedDaysCount([], periodStart)).to.equal(null);
+    expect(getReportedDaysCount([{ values: [] }], periodStart)).to.equal(null);
   });
 });
 

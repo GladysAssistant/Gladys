@@ -168,7 +168,7 @@ function buildDigestPeriods(now = new Date()) {
       aggregation: 'sum_of_daily_buckets',
       comparison_window: 'same_days_of_previous_week',
       note:
-        'Seven calendar days including today, using local midnight boundaries like the energy dashboard day view. This is not the same as a dashboard month view from the 1st of the month.',
+        'Seven calendar days including today, using local midnight boundaries like the energy dashboard day view. This is not the same as a dashboard month view from the 1st of the month. Energy totals stop at the data_until (kWh) and cost_data_until (cost) of each energy entry, often before to_date.',
     },
   };
 }
@@ -234,14 +234,14 @@ function getConsumptionEntry(consumptionResults) {
  * period must be cut to the same number of days for a like-for-like comparison.
  * @param {Array} consumptionResults - Consumption query results of the current period, grouped by day.
  * @param {Date} periodStart - Current period start.
- * @returns {number} Number of days, from 1 to 7 (7 when the period has no data).
+ * @returns {number|null} Number of days, from 1 to 7, or null when the period has no data.
  * @example
  * getReportedDaysCount([{ values: [{ created_at: new Date('2026-12-18'), sum_value: 12 }] }], new Date('2026-12-14'));
  */
 function getReportedDaysCount(consumptionResults, periodStart) {
   const values = getConsumptionEntry(consumptionResults)?.values;
   if (!values?.length) {
-    return DIGEST_DAYS_COUNT;
+    return null;
   }
 
   // daily buckets start at midnight in the Gladys timezone, the period at midnight in
@@ -301,7 +301,7 @@ function roundDigestValue(value, decimals) {
  * @param {Date} periodEnd - Current period end.
  * @param {Date} previousPeriodStart - Previous period start.
  * @param {string} displayMode - Consumption display mode.
- * @returns {Promise<object>} Current and previous totals, and the last day with data.
+ * @returns {Promise<object>} Current and previous totals, and the last day with data (null without current data).
  * @example
  * fetchConsumptionTotals(context, 'meter', new Date(), new Date(), new Date(), 'kwh');
  */
@@ -316,7 +316,7 @@ async function fetchConsumptionTotals(context, selector, periodStart, periodEnd,
   const previousWeekResults = await context.device.energySensorManager.getConsumptionByDates([selector], {
     from: previousPeriodStart,
     to: dayjs(previousPeriodStart)
-      .add(reportedDaysCount, 'day')
+      .add(reportedDaysCount ?? DIGEST_DAYS_COUNT, 'day')
       .toDate(),
     group_by: 'day',
     display_mode: displayMode,
@@ -325,9 +325,12 @@ async function fetchConsumptionTotals(context, selector, periodStart, periodEnd,
   return {
     current: sumConsumptionValues(currentWeekResults),
     previous: sumConsumptionValues(previousWeekResults),
-    dataUntil: dayjs(periodStart)
-      .add(reportedDaysCount - 1, 'day')
-      .format('YYYY-MM-DD'),
+    dataUntil:
+      reportedDaysCount === null
+        ? null
+        : dayjs(periodStart)
+            .add(reportedDaysCount - 1, 'day')
+            .format('YYYY-MM-DD'),
     currencyUnit: currentWeekResults?.[0]?.deviceFeature?.currency_unit,
   };
 }
@@ -411,6 +414,7 @@ async function fetchEnergyConsumptionForFeature(
             current_week_cost: roundDigestValue(costTotals.current, COST_DECIMALS),
             previous_week_cost: roundDigestValue(costTotals.previous, COST_DECIMALS),
             cost_unit: costTotals.currencyUnit ?? costFeature?.unit ?? null,
+            cost_data_until: costTotals.dataUntil,
           }
         : {}),
     };
@@ -560,7 +564,7 @@ async function buildWeeklyDigestData() {
       configured_main_meter_device_id: mainMeterDeviceId,
       feature_count: energy.length,
       note:
-        'energy entries include all leaf consumption features with energy_parent_feature_id hierarchy. Siblings under the same parent are often tariff bands (e.g. Tempo HP/HC), not separate appliances. is_alternate_main_meter_source true means another view of the same main meter (e.g. Enedis API vs local Lixee TIC), not a separate load or activity trend. Do not sum parent and child values or duplicate main-meter sources. is_on_configured_main_meter_device marks the device linked to the energy price contract. current_week_* cover period.from_date to the data_until of each entry (meters such as Enedis or Gazpar report one or more days late); previous_week_* cover the same days of the previous week, so the comparison is like-for-like. current_week_cost comes from linked daily-consumption-cost features only and excludes subscription charges.',
+        'energy entries include all leaf consumption features with energy_parent_feature_id hierarchy. Siblings under the same parent are often tariff bands (e.g. Tempo HP/HC), not separate appliances. is_alternate_main_meter_source true means another view of the same main meter (e.g. Enedis API vs local Lixee TIC), not a separate load or activity trend. Do not sum parent and child values or duplicate main-meter sources. is_on_configured_main_meter_device marks the device linked to the energy price contract. current_week_kwh covers period.from_date to the data_until of each entry, current_week_cost to its cost_data_until (meters such as Enedis or Gazpar report one or more days late; null means no data this week); previous_week_kwh and previous_week_cost stop at the same day of the previous week. current_week_cost comes from linked daily-consumption-cost features only and excludes subscription charges.',
     },
     recent_scenes: recentlyExecutedScenes,
   };
