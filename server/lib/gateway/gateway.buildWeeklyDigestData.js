@@ -1,7 +1,12 @@
 const dayjs = require('dayjs');
+const utc = require('dayjs/plugin/utc');
+const timezonePlugin = require('dayjs/plugin/timezone');
 
 const { DEVICE_FEATURE_CATEGORIES, DEVICE_FEATURE_TYPES, SYSTEM_VARIABLE_NAMES } = require('../../utils/constants');
 const { isSensorFeature } = require('../../services/mcp/lib/selectFeature');
+
+dayjs.extend(utc);
+dayjs.extend(timezonePlugin);
 
 const DEFAULT_DEVICE_STATE_NUMBER_OF_HOURS_BEFORE_STATE_IS_OUTDATED = 48;
 
@@ -11,7 +16,6 @@ const KWH_DECIMALS = 2;
 const COST_DECIMALS = 2;
 
 const DIGEST_DAYS_COUNT = 7;
-const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 const CONSUMPTION_FEATURE_TYPES = [
   DEVICE_FEATURE_TYPES.ENERGY_SENSOR.THIRTY_MINUTES_CONSUMPTION,
@@ -234,20 +238,24 @@ function getConsumptionEntry(consumptionResults) {
  * period must be cut to the same number of days for a like-for-like comparison.
  * @param {Array} consumptionResults - Consumption query results of the current period, grouped by day.
  * @param {Date} periodStart - Current period start.
+ * @param {string} timezone - Gladys timezone.
  * @returns {number|null} Number of days, from 1 to 7, or null when the period has no data.
  * @example
- * getReportedDaysCount([{ values: [{ created_at: new Date('2026-12-18'), sum_value: 12 }] }], new Date('2026-12-14'));
+ * getReportedDaysCount([{ values: [{ created_at: new Date('2026-12-18') }] }], new Date('2026-12-14'), 'Europe/Paris');
  */
-function getReportedDaysCount(consumptionResults, periodStart) {
+function getReportedDaysCount(consumptionResults, periodStart, timezone) {
   const values = getConsumptionEntry(consumptionResults)?.values;
   if (!values?.length) {
     return null;
   }
 
   // daily buckets start at midnight in the Gladys timezone, the period at midnight in
-  // the timezone of the Node process: rounding absorbs any offset between the two
-  const lastDayDate = new Date(values[values.length - 1].created_at);
-  const lastDayOffset = Math.round((lastDayDate.getTime() - periodStart.getTime()) / DAY_IN_MS);
+  // the timezone of the Node process: compare their calendar days, not their instants
+  const lastDay = dayjs(values[values.length - 1].created_at)
+    .tz(timezone)
+    .format('YYYY-MM-DD');
+  const firstDay = dayjs(periodStart).format('YYYY-MM-DD');
+  const lastDayOffset = dayjs(lastDay).diff(dayjs(firstDay), 'day');
   return Math.min(Math.max(lastDayOffset + 1, 1), DIGEST_DAYS_COUNT);
 }
 
@@ -301,18 +309,27 @@ function roundDigestValue(value, decimals) {
  * @param {Date} periodEnd - Current period end.
  * @param {Date} previousPeriodStart - Previous period start.
  * @param {string} displayMode - Consumption display mode.
+ * @param {string} timezone - Gladys timezone.
  * @returns {Promise<object>} Current and previous totals, and the last day with data (null without current data).
  * @example
- * fetchConsumptionTotals(context, 'meter', new Date(), new Date(), new Date(), 'kwh');
+ * fetchConsumptionTotals(context, 'meter', new Date(), new Date(), new Date(), 'kwh', 'Europe/Paris');
  */
-async function fetchConsumptionTotals(context, selector, periodStart, periodEnd, previousPeriodStart, displayMode) {
+async function fetchConsumptionTotals(
+  context,
+  selector,
+  periodStart,
+  periodEnd,
+  previousPeriodStart,
+  displayMode,
+  timezone,
+) {
   const currentWeekResults = await context.device.energySensorManager.getConsumptionByDates([selector], {
     from: periodStart,
     to: periodEnd,
     group_by: 'day',
     display_mode: displayMode,
   });
-  const reportedDaysCount = getReportedDaysCount(currentWeekResults, periodStart);
+  const reportedDaysCount = getReportedDaysCount(currentWeekResults, periodStart, timezone);
   const previousWeekResults = await context.device.energySensorManager.getConsumptionByDates([selector], {
     from: previousPeriodStart,
     to: dayjs(previousPeriodStart)
@@ -344,9 +361,10 @@ async function fetchConsumptionTotals(context, selector, periodStart, periodEnd,
  * @param {Date} previousPeriodStart - Previous period start.
  * @param {string|null} mainMeterDeviceId - Configured main meter device id.
  * @param {Array<object>} devices - All devices with features.
+ * @param {string} timezone - Gladys timezone.
  * @returns {Promise<object|null>} Consumption entry or null.
  * @example
- * fetchEnergyConsumptionForFeature(context, candidate, new Date(), new Date(), new Date(), 'meter-id', []);
+ * fetchEnergyConsumptionForFeature(context, candidate, new Date(), new Date(), new Date(), 'meter-id', [], 'UTC');
  */
 async function fetchEnergyConsumptionForFeature(
   context,
@@ -356,6 +374,7 @@ async function fetchEnergyConsumptionForFeature(
   previousPeriodStart,
   mainMeterDeviceId,
   devices,
+  timezone,
 ) {
   try {
     const kwhTotals = await fetchConsumptionTotals(
@@ -365,6 +384,7 @@ async function fetchEnergyConsumptionForFeature(
       periodEnd,
       previousPeriodStart,
       'kwh',
+      timezone,
     );
 
     const costFeature = findCostFeatureForConsumption(candidate.device, candidate.feature);
@@ -378,6 +398,7 @@ async function fetchEnergyConsumptionForFeature(
           periodEnd,
           previousPeriodStart,
           'currency',
+          timezone,
         );
       } catch (e) {
         costTotals = null;
@@ -456,12 +477,14 @@ async function buildWeeklyDigestData() {
   const now = new Date();
   const { periodStart, periodEnd, previousPeriodStart, metadata: periodMetadata } = buildDigestPeriods(now);
 
-  const [devices, scenes, batteryThresholdRaw, outdatedHoursRaw] = await Promise.all([
+  const [devices, scenes, batteryThresholdRaw, outdatedHoursRaw, timezoneRaw] = await Promise.all([
     this.device.get(),
     this.scene.get(),
     this.variable.getValue(SYSTEM_VARIABLE_NAMES.DEVICE_BATTERY_LEVEL_WARNING_THRESHOLD),
     this.variable.getValue(SYSTEM_VARIABLE_NAMES.DEVICE_STATE_NUMBER_OF_HOURS_BEFORE_STATE_IS_OUTDATED),
+    this.variable.getValue(SYSTEM_VARIABLE_NAMES.TIMEZONE),
   ]);
+  const timezone = timezoneRaw || 'UTC';
 
   const mainMeterDeviceId = await getMainMeterDeviceId(this, devices);
 
@@ -533,6 +556,7 @@ async function buildWeeklyDigestData() {
         previousPeriodStart,
         mainMeterDeviceId,
         devices,
+        timezone,
       ),
     ),
   );

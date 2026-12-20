@@ -19,7 +19,10 @@ const {
   shouldCheckFeatureForStale,
   formatSilentDuration,
 } = require('../../../lib/gateway/gateway.buildWeeklyDigestData');
-const { DEVICE_FEATURE_CATEGORIES, DEVICE_FEATURE_TYPES } = require('../../../utils/constants');
+const { DEVICE_FEATURE_CATEGORIES, DEVICE_FEATURE_TYPES, SYSTEM_VARIABLE_NAMES } = require('../../../utils/constants');
+
+// the tests build their daily buckets at local midnight, like a Gladys running in the timezone of the process
+const localTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const {
   ENERGY_SENSOR: { DAILY_CONSUMPTION, THIRTY_MINUTES_CONSUMPTION },
@@ -203,7 +206,7 @@ describe('gateway.buildWeeklyDigestData', () => {
         get: fake.resolves([]),
       },
       variable: {
-        getValue: fake.resolves('10'),
+        getValue: fake(async (key) => (key === SYSTEM_VARIABLE_NAMES.TIMEZONE ? null : '10')),
       },
       energyPrice: {
         getDefaultElectricMeterFeatureId: fake.resolves('meter-feature'),
@@ -283,7 +286,7 @@ describe('gateway.buildWeeklyDigestData', () => {
         get: fake.resolves([]),
       },
       variable: {
-        getValue: fake.resolves('10'),
+        getValue: fake(async (key) => (key === SYSTEM_VARIABLE_NAMES.TIMEZONE ? 'Europe/Paris' : '10')),
       },
       energyPrice: {
         getDefaultElectricMeterFeatureId: fake.resolves('index-feature'),
@@ -749,6 +752,7 @@ describe('energy digest helpers', () => {
       new Date('2026-12-07T00:00:00'),
       null,
       [],
+      localTimezone,
     );
 
     expect(getConsumptionByDates.getCall(1).args[1]).to.deep.include({
@@ -805,6 +809,7 @@ describe('energy digest helpers', () => {
       new Date('2026-12-07T00:00:00'),
       'meter-1',
       [],
+      localTimezone,
     );
 
     expect(result).to.deep.include({
@@ -832,6 +837,7 @@ describe('energy digest helpers', () => {
       new Date('2026-12-07T00:00:00'),
       null,
       [],
+      localTimezone,
     );
 
     expect(getConsumptionByDates.getCall(1).args[1].to).to.deep.equal(new Date('2026-12-14T00:00:00'));
@@ -1030,13 +1036,18 @@ describe('getReportedDaysCount', () => {
           },
         ],
         periodStart,
+        localTimezone,
       ),
     ).to.equal(5);
   });
 
   it('should keep the whole week when the last day has data', () => {
     expect(
-      getReportedDaysCount([{ values: [{ created_at: new Date('2026-12-20T00:00:00'), sum_value: 12 }] }], periodStart),
+      getReportedDaysCount(
+        [{ values: [{ created_at: new Date('2026-12-20T00:00:00'), sum_value: 12 }] }],
+        periodStart,
+        localTimezone,
+      ),
     ).to.equal(7);
   });
 
@@ -1054,16 +1065,29 @@ describe('getReportedDaysCount', () => {
           },
         ],
         periodStart,
+        localTimezone,
       ),
     ).to.equal(3);
   });
 
   it('should map a bucket starting at midnight in another timezone onto its day', () => {
-    // midnight 18 December in Europe/Paris, against a period starting at midnight UTC
+    // midnight 18 December in Europe/Paris, whatever the timezone of the process
     expect(
       getReportedDaysCount(
         [{ values: [{ created_at: new Date('2026-12-17T23:00:00.000Z'), sum_value: 12 }] }],
-        new Date('2026-12-14T00:00:00.000Z'),
+        periodStart,
+        'Europe/Paris',
+      ),
+    ).to.equal(5);
+  });
+
+  it('should map a bucket of a timezone more than 12 hours ahead onto its day', () => {
+    // midnight 18 December in Pacific/Auckland is still 17 December in UTC
+    expect(
+      getReportedDaysCount(
+        [{ values: [{ created_at: new Date('2026-12-17T11:00:00.000Z'), sum_value: 12 }] }],
+        periodStart,
+        'Pacific/Auckland',
       ),
     ).to.equal(5);
   });
