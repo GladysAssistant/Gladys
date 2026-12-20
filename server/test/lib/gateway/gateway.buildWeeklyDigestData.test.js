@@ -6,6 +6,7 @@ const { fake } = sinon;
 const {
   buildWeeklyDigestData,
   sumConsumptionValues,
+  getReportedDaysCount,
   roundDigestValue,
   isConsumptionFeature,
   getConsumptionFeaturesForDigest,
@@ -710,6 +711,58 @@ describe('energy digest helpers', () => {
     expect(result).to.not.have.property('current_week_cost');
   });
 
+  it('should compare the current week with the same days of the previous week', async () => {
+    // Gazpar reports two days late: on Sunday 20 December the current week only has
+    // data until Friday 18, while the previous week is complete
+    const dailyKwh = {
+      '2026-12-07': 30,
+      '2026-12-08': 31,
+      '2026-12-09': 32,
+      '2026-12-10': 33,
+      '2026-12-11': 34,
+      '2026-12-12': 35,
+      '2026-12-13': 36,
+      '2026-12-14': 40,
+      '2026-12-15': 41,
+      '2026-12-16': 42,
+      '2026-12-17': 43,
+      '2026-12-18': 44,
+    };
+    const getConsumptionByDates = fake(async (selectors, options) => [
+      {
+        deviceFeature: { name: 'Gas consumption' },
+        values: Object.entries(dailyKwh)
+          .map(([day, sumValue]) => ({ created_at: new Date(`${day}T00:00:00`), sum_value: sumValue }))
+          .filter((entry) => entry.created_at >= options.from && entry.created_at < options.to),
+      },
+    ]);
+    const context = { device: { energySensorManager: { getConsumptionByDates } } };
+
+    const result = await fetchEnergyConsumptionForFeature(
+      context,
+      {
+        device: { id: 'gazpar-1', name: 'Gazpar', features: [] },
+        feature: { id: 'feature-1', name: 'Consumption', selector: 'gazpar-consumption', type: DAILY_CONSUMPTION },
+      },
+      new Date('2026-12-14T00:00:00'),
+      new Date('2026-12-21T00:00:00'),
+      new Date('2026-12-07T00:00:00'),
+      null,
+      [],
+    );
+
+    expect(getConsumptionByDates.getCall(1).args[1]).to.deep.include({
+      from: new Date('2026-12-07T00:00:00'),
+      to: new Date('2026-12-12T00:00:00'),
+    });
+    expect(result).to.deep.include({
+      data_until: '2026-12-18',
+      current_week_kwh: 210,
+      // 7 to 11 December, not the complete week (231)
+      previous_week_kwh: 160,
+    });
+  });
+
   it('should flag alternate main meter sources in the energy branch', async () => {
     const devices = [
       {
@@ -879,6 +932,56 @@ describe('sumConsumptionValues', () => {
         },
       ]),
     ).to.equal(10);
+  });
+});
+
+describe('getReportedDaysCount', () => {
+  const periodStart = new Date('2026-12-14T00:00:00');
+
+  it('should count the days up to the last day with data', () => {
+    expect(
+      getReportedDaysCount(
+        [
+          {
+            deviceFeature: { name: 'Consumption' },
+            values: [
+              { created_at: new Date('2026-12-14T00:00:00'), sum_value: 12 },
+              { created_at: new Date('2026-12-18T00:00:00'), sum_value: 14 },
+            ],
+          },
+        ],
+        periodStart,
+      ),
+    ).to.equal(5);
+  });
+
+  it('should keep the whole week when the last day has data', () => {
+    expect(
+      getReportedDaysCount([{ values: [{ created_at: new Date('2026-12-20T00:00:00'), sum_value: 12 }] }], periodStart),
+    ).to.equal(7);
+  });
+
+  it('should ignore the subscription series', () => {
+    expect(
+      getReportedDaysCount(
+        [
+          {
+            deviceFeature: { is_subscription: true },
+            values: [{ created_at: new Date('2026-12-20T00:00:00'), sum_value: 1 }],
+          },
+          {
+            deviceFeature: { name: 'Consumption' },
+            values: [{ created_at: new Date('2026-12-16T00:00:00'), sum_value: 12 }],
+          },
+        ],
+        periodStart,
+      ),
+    ).to.equal(3);
+  });
+
+  it('should keep the whole week when the current week has no data', () => {
+    expect(getReportedDaysCount([], periodStart)).to.equal(7);
+    expect(getReportedDaysCount([{ values: [] }], periodStart)).to.equal(7);
   });
 });
 
