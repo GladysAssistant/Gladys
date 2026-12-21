@@ -103,8 +103,23 @@ class ExternalIntegrationSupervisionPage extends Component {
     }
   };
 
+  // the number of devices the uninstall deletes, for the confirmation: null
+  // while unknown — pending, or failed, then the confirmation does without it
+  loadUninstallDevicesCount = async selector => {
+    this.setState({ uninstallDevicesCount: null });
+    try {
+      const devices = await this.props.httpClient.get(`/api/v1/service/${selector}/device`);
+      if (selector === this.props.selector) {
+        this.setState({ uninstallDevicesCount: devices.length });
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   askUninstall = () => {
     this.setState({ askingUninstall: true });
+    this.loadUninstallDevicesCount(this.props.selector);
     if (this.isAiProvider()) {
       // the selection can change while this page is open (another tab, the
       // configuration screen): read it again now, the confirmation is where
@@ -194,6 +209,7 @@ class ExternalIntegrationSupervisionPage extends Component {
             updateResult={state.updateResult}
             uninstallStatus={state.uninstallStatus}
             askingUninstall={state.askingUninstall}
+            uninstallDevicesCount={state.uninstallDevicesCount}
             isAiProvider={this.isAiProvider()}
             isActiveAiProvider={state.isActiveAiProvider}
             aiProviderReadFailed={state.aiProviderReadFailed}

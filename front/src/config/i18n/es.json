@@ -1445,7 +1445,12 @@
         "containerRunning": "En ejecución",
         "containerStopped": "Detenido",
         "openButton": "Abrir",
-        "uninstallWarning": "¿Está seguro de que desea desinstalar esta integración? Se eliminarán su contenedor y su configuración. Los dispositivos creados por esta integración permanecerán en Gladys hasta que usted los elimine.",
+        "uninstallWarning": "¿Está seguro de que desea desinstalar esta integración? Se eliminarán su contenedor y su configuración, así como todos los dispositivos que creó, con su historial. Esta acción no se puede deshacer.",
+        "uninstallDevicesCount": {
+          "one": "Se eliminará 1 dispositivo.",
+          "other": "Se eliminarán {{count}} dispositivos."
+        },
+        "uninstallDevicesInBackground": "Un dispositivo con un historial extenso se elimina poco a poco, en segundo plano: la integración desaparece de inmediato y puede <a href=\"/dashboard/settings/jobs\">seguir la eliminación</a> de sus dispositivos.",
         "uninstallCalendarWarning": "¿Está seguro de que desea desinstalar esta integración? Se eliminarán su contenedor y su configuración, y los calendarios que creó se eliminarán con sus eventos para todos los usuarios del hogar, no solo los suyos.",
         "uninstallEnergyWarning": "Esta integración calcula por sí misma el coste de contratos de energía: los contratos que tarifica dejarán de calcularse una vez desinstalada (sus costes existentes se conservan).",
         "uninstallAiProviderWarning": "Esta integración es el proveedor de IA del asistente: una vez desinstalada, el asistente vuelve a Gladys Plus (o deja de responder hasta que haya un proveedor disponible, sin Gladys Plus).",

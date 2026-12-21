@@ -1,4 +1,4 @@
-import { Text, Localizer } from 'preact-i18n';
+import { Text, MarkupText, Localizer } from 'preact-i18n';
 import { Link } from 'preact-router/match';
 import cx from 'classnames';
 
@@ -64,6 +64,7 @@ const SupervisionCard = ({
   updateResult,
   uninstallStatus,
   askingUninstall,
+  uninstallDevicesCount,
   isAiProvider,
   isActiveAiProvider,
   aiProviderReadFailed,
@@ -326,6 +327,16 @@ const SupervisionCard = ({
                     <Text id="integration.externalIntegration.supervision.uninstallWarning" />
                   )}
                 </p>
+                {uninstallDevicesCount > 0 && (
+                  <p>
+                    <Text
+                      id="integration.externalIntegration.supervision.uninstallDevicesCount"
+                      plural={uninstallDevicesCount}
+                      fields={{ count: uninstallDevicesCount }}
+                    />{' '}
+                    <MarkupText id="integration.externalIntegration.supervision.uninstallDevicesInBackground" />
+                  </p>
+                )}
                 {hasDelegatedContracts && (
                   <p>
                     <Text id="integration.externalIntegration.supervision.uninstallEnergyWarning" />

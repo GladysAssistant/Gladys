@@ -17,15 +17,19 @@ async function get() {
     },
     order: [['name', 'ASC']],
   });
-  return services.map((service) => {
-    const plainService = service.get({ plain: true });
-    return {
-      ...plainService,
-      update_available: this.isUpdateAvailable(plainService),
-      latest_version: this.getLatestVersion(plainService),
-      update_requires_gladys_version: this.getRequiredGladysVersion(plainService),
-    };
-  });
+  // an integration whose uninstall only waits for the background deletion of its
+  // last devices is already gone for the user (see uninstall)
+  return services
+    .filter((service) => !this.uninstallsInProgress.has(service.id))
+    .map((service) => {
+      const plainService = service.get({ plain: true });
+      return {
+        ...plainService,
+        update_available: this.isUpdateAvailable(plainService),
+        latest_version: this.getLatestVersion(plainService),
+        update_requires_gladys_version: this.getRequiredGladysVersion(plainService),
+      };
+    });
 }
 
 module.exports = {

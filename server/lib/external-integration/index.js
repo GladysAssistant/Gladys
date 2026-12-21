@@ -4,6 +4,9 @@ const { start } = require('./externalIntegration.start');
 const { stop } = require('./externalIntegration.stop');
 const { restart } = require('./externalIntegration.restart');
 const { uninstall } = require('./externalIntegration.uninstall');
+const { destroyDevices } = require('./externalIntegration.destroyDevices');
+const { finishUninstall } = require('./externalIntegration.finishUninstall');
+const { removeServiceRow } = require('./externalIntegration.removeServiceRow');
 const { get } = require('./externalIntegration.get');
 const { getBySelector } = require('./externalIntegration.getBySelector');
 const { getLogs } = require('./externalIntegration.getLogs');
@@ -209,6 +212,9 @@ const ExternalIntegration = function ExternalIntegration(
   this.available = false;
   // serviceId -> WebSocket connection of the integration
   this.connections = new Map();
+  // serviceIds of the integrations uninstalled while their last devices are deleted in
+  // the background: hidden by get and getBySelector (see finishUninstall)
+  this.uninstallsInProgress = new Set();
   // serviceId -> Set of callbacks waiting for that connection during the
   // startup window (message relay, see waitForConnection)
   this.connectionWaiters = new Map();
@@ -310,6 +316,9 @@ ExternalIntegration.prototype.start = start;
 ExternalIntegration.prototype.stop = stop;
 ExternalIntegration.prototype.restart = restart;
 ExternalIntegration.prototype.uninstall = uninstall;
+ExternalIntegration.prototype.destroyDevices = destroyDevices;
+ExternalIntegration.prototype.finishUninstall = finishUninstall;
+ExternalIntegration.prototype.removeServiceRow = removeServiceRow;
 ExternalIntegration.prototype.get = get;
 ExternalIntegration.prototype.getBySelector = getBySelector;
 ExternalIntegration.prototype.getLogs = getLogs;

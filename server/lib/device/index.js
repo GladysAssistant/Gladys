@@ -18,6 +18,7 @@ const { create } = require('./device.create');
 const { destroy } = require('./device.destroy');
 const { destroyAfterStatesPurge } = require('./device.destroyAfterStatesPurge');
 const { purgeStatesThenDestroy } = require('./device.purgeStatesThenDestroy');
+const { waitForBackgroundDeletion } = require('./device.waitForBackgroundDeletion');
 const { checkNotBeingDestroyed } = require('./device.checkNotBeingDestroyed');
 const { init } = require('./device.init');
 const { get } = require('./device.get');
@@ -174,6 +175,9 @@ const DeviceManager = function DeviceManager(
   // Gladys started (device.checkNotBeingDestroyed.js)
   this.devicesBeingDestroyed = new Map();
   this.devicesDestroyedInBackground = new Set();
+  // The end of each background deletion, by device id, for the callers that wait for it
+  // (device.waitForBackgroundDeletion.js)
+  this.backgroundDeletions = new Map();
   this.purgeStatesThenDestroy = this.job.wrapper(JOB_TYPES.DEVICE_DESTROY, this.purgeStatesThenDestroy.bind(this));
 
   // listen to events
@@ -208,6 +212,7 @@ DeviceManager.prototype.create = create;
 DeviceManager.prototype.destroy = destroy;
 DeviceManager.prototype.destroyAfterStatesPurge = destroyAfterStatesPurge;
 DeviceManager.prototype.purgeStatesThenDestroy = purgeStatesThenDestroy;
+DeviceManager.prototype.waitForBackgroundDeletion = waitForBackgroundDeletion;
 DeviceManager.prototype.checkNotBeingDestroyed = checkNotBeingDestroyed;
 DeviceManager.prototype.init = init;
 DeviceManager.prototype.get = get;

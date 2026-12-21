@@ -1445,7 +1445,12 @@
         "containerRunning": "En fonctionnement",
         "containerStopped": "Arrêté",
         "openButton": "Ouvrir",
-        "uninstallWarning": "Êtes-vous sûr de vouloir désinstaller cette intégration ? Son conteneur et sa configuration seront supprimés. Les appareils créés par cette intégration resteront dans Gladys jusqu’à ce que vous les supprimiez.",
+        "uninstallWarning": "Êtes-vous sûr de vouloir désinstaller cette intégration ? Son conteneur et sa configuration seront supprimés, ainsi que tous les appareils qu’elle a créés, avec leur historique. Cette action est irréversible.",
+        "uninstallDevicesCount": {
+          "one": "1 appareil sera supprimé.",
+          "other": "{{count}} appareils seront supprimés."
+        },
+        "uninstallDevicesInBackground": "Un appareil dont l’historique est volumineux est supprimé progressivement, en arrière-plan : l’intégration disparaît tout de suite, et vous pouvez <a href=\"/dashboard/settings/jobs\">suivre la suppression</a> de ses appareils.",
         "uninstallCalendarWarning": "Êtes-vous sûr de vouloir désinstaller cette intégration ? Son conteneur et sa configuration seront supprimés, et les calendriers qu’elle a créés seront supprimés avec leurs événements, pour tous les utilisateurs du foyer — pas seulement les vôtres.",
         "uninstallEnergyWarning": "Cette intégration calcule elle-même le coût de contrats d'énergie : les contrats qu'elle tarife ne seront plus calculés une fois désinstallée (leurs coûts existants sont conservés).",
         "uninstallAiProviderWarning": "Cette intégration est le fournisseur d'IA de l'assistant : une fois désinstallée, l'assistant repasse sur Gladys Plus (ou cesse de répondre tant qu'aucun fournisseur n'est disponible, sans Gladys Plus).",

@@ -1,9 +1,8 @@
-const Promise = require('bluebird');
 const fs = require('fs');
 
 const db = require('../../models');
 const logger = require('../../utils/logger');
-const { SYSTEM_VARIABLE_NAMES } = require('../../utils/constants');
+const { SERVICE_STATUS, SYSTEM_VARIABLE_NAMES } = require('../../utils/constants');
 
 /**
  * @description Uninstall an external integration. Removes everything:
@@ -13,8 +12,14 @@ const { SYSTEM_VARIABLE_NAMES } = require('../../utils/constants');
  * "keep the devices" option: t_device.service_id is a mandatory FK and
  * orphan devices don't exist in the model — the user gets everything back
  * through Discovery on reinstall.
+ * A device with too many states to be deleted at once has its history purged in the
+ * background first (device.destroyAfterStatesPurge.js): the uninstall then resolves
+ * right away, the integration is hidden and stopped, and the t_service row goes once
+ * those devices are deleted (finishUninstall) — never before, or the FK cascade would
+ * delete them without their history, which lives in DuckDB.
  * @param {string} selector - The selector of the external integration.
- * @returns {Promise} Resolve when the integration is fully removed.
+ * @returns {Promise} Resolve when the integration is removed, or when only the background
+ * deletion of its devices with a long history is left.
  * @example
  * await gladys.externalIntegration.uninstall('ext-dev-my-integration');
  */
@@ -61,8 +66,7 @@ async function uninstall(selector) {
   if (selectedTtsProvider === service.name) {
     await this.variable.destroy(SYSTEM_VARIABLE_NAMES.TTS_ACTIVE_PROVIDER);
   }
-  const devices = await db.Device.findAll({ where: { service_id: service.id } });
-  await Promise.each(devices, (device) => this.device.destroy(device.selector));
+  const devicesDeletedInBackground = await this.destroyDevices(service);
   // Calendars of a calendar-type integration are removed explicitly (all
   // users), never left to the service_id FK cascade (capabilities/calendar-type.md) —
   // and their viewers are notified, or a shared calendar would stay
@@ -81,19 +85,6 @@ async function uninstall(selector) {
   });
   calendarsByUser.forEach((userCalendars, userId) => this.notifyCalendarsUpdated(userId, userCalendars));
   await db.Variable.destroy({ where: { service_id: service.id } });
-  await db.Service.destroy({ where: { id: service.id } });
-  // uninstalling the selected AI provider silently returns the instance to
-  // the Gladys Plus default: no dangling selector in the variable. Run
-  // after the row deletion: a selection written while this uninstall was
-  // running (setAiProvider validated the row before it went) is caught
-  // here, and one written after it is rolled back by setAiProvider's own
-  // re-check of the row — both interleavings end on Gladys Plus. No read
-  // first: a single conditional DELETE on this selector, so a selection of
-  // another provider is never cleared, even one written while this cleanup
-  // runs
-  await db.Variable.destroy({
-    where: { name: SYSTEM_VARIABLE_NAMES.AI_PROVIDER, value: service.selector, service_id: null, user_id: null },
-  });
   this.stateManager.deleteState('service', service.name);
   this.stateManager.deleteState('serviceById', service.id);
   this.discoveredDevices.delete(service.id);
@@ -110,12 +101,21 @@ async function uninstall(selector) {
   [...this.cameraImageRateLimits.keys()]
     .filter((externalId) => externalId.startsWith(externalIdPrefix))
     .forEach((externalId) => this.cameraImageRateLimits.delete(externalId));
-  // last, once the row is gone: the in-use check reads the DB, so running it
-  // before the destroy would find this very integration and spare its images
-  await this.removeImages([
-    service.docker_image,
-    ...this.getManifestContainers(service).map((entry) => entry.docker_image),
-  ]);
+  if (devicesDeletedInBackground.length > 0) {
+    // Hidden from now on (get, getBySelector): for the user, the integration is gone.
+    // Stopped: neither the health check nor the next start of Gladys brings it back
+    // while its last devices are deleted. If Gladys restarts before the end, the
+    // integration is left stopped, and uninstalling it again finishes the job.
+    this.uninstallsInProgress.add(service.id);
+    await this.saveStatus(service, SERVICE_STATUS.STOPPED);
+    logger.info(
+      `Uninstall of integration ${selector}: ${devicesDeletedInBackground.length} device(s) deleted in the background first`,
+    );
+    // Not awaited: purging a long history can take minutes. This function never rejects.
+    this.finishUninstall(service, devicesDeletedInBackground);
+    return;
+  }
+  await this.removeServiceRow(service);
 }
 
 module.exports = {

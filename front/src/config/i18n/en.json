@@ -1445,7 +1445,12 @@
         "containerRunning": "Running",
         "containerStopped": "Stopped",
         "openButton": "Open",
-        "uninstallWarning": "Are you sure you want to uninstall this integration? Its container and configuration will be removed. Devices created by this integration will stay in Gladys until you delete them.",
+        "uninstallWarning": "Are you sure you want to uninstall this integration? Its container and configuration will be removed, and so will every device it created, with its history. This cannot be undone.",
+        "uninstallDevicesCount": {
+          "one": "1 device will be deleted.",
+          "other": "{{count}} devices will be deleted."
+        },
+        "uninstallDevicesInBackground": "A device with a long history is deleted gradually, in the background: the integration disappears right away, and you can <a href=\"/dashboard/settings/jobs\">follow the deletion</a> of its devices.",
         "uninstallCalendarWarning": "Are you sure you want to uninstall this integration? Its container and configuration will be removed, and the calendars it created will be deleted, with their events, for every user of the household — not only yours.",
         "uninstallEnergyWarning": "This integration prices energy contracts itself: the contracts it prices will stop being priced once it is uninstalled (their existing costs are kept).",
         "uninstallAiProviderWarning": "This integration is the AI provider of the assistant: once uninstalled, the assistant switches back to Gladys Plus (or stops answering until a provider is available, without Gladys Plus).",

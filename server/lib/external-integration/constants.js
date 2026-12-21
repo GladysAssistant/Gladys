@@ -620,8 +620,15 @@ const WIDGET_CONTENT_BUDGET = {
   buttons: 4,
 };
 
+// An uninstall whose devices are deleted in the background (too many states to be
+// deleted at once) waits for those deletions, then deletes what is left: a deletion
+// that failed is tried again, at most this many times in all, before the uninstall
+// gives up and leaves the integration stopped (externalIntegration.finishUninstall.js).
+const UNINSTALL_MAX_DEVICES_DELETION_ROUNDS = 3;
+
 module.exports = {
   UPDATE_SKIP_REASONS,
+  UNINSTALL_MAX_DEVICES_DELETION_ROUNDS,
   EXTERNAL_INTEGRATION_LABEL,
   MANIFEST_IMAGE_LABEL,
   MANIFEST_FILE_NAME,

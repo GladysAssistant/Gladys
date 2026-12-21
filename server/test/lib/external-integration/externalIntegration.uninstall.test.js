@@ -5,10 +5,18 @@ const sinon = require('sinon').createSandbox();
 const { assert: sinonAssert, fake } = sinon;
 
 const db = require('../../../models');
-const { NotFoundError } = require('../../../utils/coreErrors');
+const Device = require('../../../lib/device');
+const ServiceManager = require('../../../lib/service');
+const Job = require('../../../lib/job');
+const { NotFoundError, BadParameters } = require('../../../utils/coreErrors');
+const { SERVICE_STATUS } = require('../../../utils/constants');
 const { buildSupervisor, seedExternalService, TEST_MANIFEST, TEST_CONTAINERS_MANIFEST } = require('./testUtils.test');
 
 describe('externalIntegration.uninstall', () => {
+  afterEach(() => {
+    sinon.restore();
+  });
+
   it('should remove container, devices, variables and the service row', async () => {
     const service = await seedExternalService();
     const { externalIntegration, system, device, stateManager, variable, event } = buildSupervisor();
@@ -222,5 +230,186 @@ describe('externalIntegration.uninstall', () => {
     } finally {
       fs.promises.rm = originalRm;
     }
+  });
+  describe('with a device which has too many states to be deleted at once', () => {
+    const HEAVY_DEVICE = 'ext-heavy-device';
+    const tooMuchStates = () => new BadParameters('12000 states in DB. Too much states!');
+    const createDevice = (service, selector) =>
+      db.Device.create({
+        service_id: service.id,
+        name: selector,
+        selector,
+        external_id: `ext:${service.selector}:${selector}`,
+      });
+    // the real device.destroy deletes the device, or refuses one with a long history and
+    // deletes it in the background: `refusals` is the number of times it refuses it
+    const fakeDestroy = (refusals) => {
+      let refused = 0;
+      return fake(async (selector) => {
+        if (selector === HEAVY_DEVICE && refused < refusals) {
+          refused += 1;
+          throw tooMuchStates();
+        }
+        await db.Device.destroy({ where: { selector } });
+      });
+    };
+
+    it('should resolve at once, hide the integration, and remove its row once the device is deleted', async () => {
+      const service = await seedExternalService({ manifest: TEST_CONTAINERS_MANIFEST });
+      const { externalIntegration, system, device, stateManager, variable, event } = buildSupervisor();
+      externalIntegration.registerProxyService(service);
+      const heavyDevice = await createDevice(service, HEAVY_DEVICE);
+      await createDevice(service, 'ext-light-device');
+      await variable.setValue('LATITUDE', '48.85', service.id);
+      device.destroy = fakeDestroy(1);
+      // the background deletion of the device ends when the test says so
+      let endBackgroundDeletion;
+      device.waitForBackgroundDeletion = fake(
+        () =>
+          new Promise((resolve) => {
+            endBackgroundDeletion = resolve;
+          }),
+      );
+      const finishUninstall = sinon.spy(externalIntegration, 'finishUninstall');
+
+      await externalIntegration.uninstall(service.selector);
+
+      // everything but the row and the device being deleted is gone already
+      sinonAssert.calledWith(system.removeContainer, 'container-1', { force: true });
+      expect(await db.Device.findOne({ where: { selector: 'ext-light-device' } })).to.equal(null);
+      expect(await db.Variable.findAll({ where: { service_id: service.id } })).to.have.lengthOf(0);
+      expect(stateManager.get('service', service.name)).to.equal(null);
+      sinonAssert.calledWith(device.waitForBackgroundDeletion, heavyDevice.id);
+      // the row waits for the device, stopped, so that nothing starts the integration again
+      const serviceInDb = await db.Service.findOne({ where: { id: service.id } });
+      expect(serviceInDb.status).to.equal(SERVICE_STATUS.STOPPED);
+      sinonAssert.calledWith(event.emit, 'websocket.send-all', {
+        type: 'external-integration.status-changed',
+        payload: { selector: service.selector, status: SERVICE_STATUS.STOPPED },
+      });
+      sinonAssert.notCalled(system.removeImage);
+      // for the user, the integration is gone
+      expect(await externalIntegration.get()).to.deep.equal([]);
+      try {
+        await externalIntegration.getBySelector(service.selector);
+        throw new Error('should have thrown');
+      } catch (e) {
+        expect(e).to.be.instanceOf(NotFoundError);
+      }
+
+      await db.Device.destroy({ where: { id: heavyDevice.id } });
+      endBackgroundDeletion();
+      await finishUninstall.firstCall.returnValue;
+
+      expect(await db.Service.findOne({ where: { id: service.id } })).to.equal(null);
+      sinonAssert.calledWith(system.removeImage, TEST_MANIFEST.docker_image);
+      expect(externalIntegration.uninstallsInProgress.size).to.equal(0);
+    });
+
+    it('should purge the history of the device before removing the row (real device manager)', async () => {
+      const service = await seedExternalService();
+      const { externalIntegration, stateManager, event } = buildSupervisor();
+      const jobEvent = { emit: fake.returns(null), on: fake.returns(null) };
+      const deviceManager = new Device(
+        event,
+        {},
+        stateManager,
+        new ServiceManager({}, stateManager),
+        {},
+        {},
+        new Job(jobEvent),
+      );
+      deviceManager.MAX_NUMBER_OF_STATES_ALLOWED_TO_DELETE_DEVICE = 2;
+      deviceManager.WAIT_TIME_BETWEEN_DEVICE_FEATURE_CLEAN_BATCH = 0;
+      externalIntegration.device = deviceManager;
+      const heavyDevice = await createDevice(service, HEAVY_DEVICE);
+      const feature = await db.DeviceFeature.create({
+        device_id: heavyDevice.id,
+        name: 'Temperature',
+        selector: `${HEAVY_DEVICE}-temperature`,
+        external_id: `${heavyDevice.external_id}:temperature`,
+        category: 'temperature-sensor',
+        type: 'decimal',
+        read_only: true,
+        keep_history: true,
+        has_feedback: false,
+        min: -50,
+        max: 100,
+      });
+      await db.duckDbBatchInsertState(feature.id, [
+        { value: 19, created_at: new Date() },
+        { value: 20, created_at: new Date() },
+        { value: 21, created_at: new Date() },
+      ]);
+      const finishUninstall = sinon.spy(externalIntegration, 'finishUninstall');
+
+      await externalIntegration.uninstall(service.selector);
+      await finishUninstall.firstCall.returnValue;
+
+      expect(await db.Device.findOne({ where: { id: heavyDevice.id } })).to.equal(null);
+      const [{ count }] = await db.duckDbReadConnectionAllAsync(
+        'SELECT COUNT(*) AS count FROM t_device_feature_state WHERE device_feature_id = ?',
+        feature.id,
+      );
+      expect(Number(count)).to.equal(0);
+      expect(await db.Service.findOne({ where: { id: service.id } })).to.equal(null);
+    });
+
+    it('should delete again a device whose background deletion failed', async () => {
+      const service = await seedExternalService();
+      const { externalIntegration, device } = buildSupervisor();
+      const heavyDevice = await createDevice(service, HEAVY_DEVICE);
+      // refused by the uninstall, refused again after the first wait, deleted after the second
+      device.destroy = fakeDestroy(2);
+      const finishUninstall = sinon.spy(externalIntegration, 'finishUninstall');
+
+      await externalIntegration.uninstall(service.selector);
+      await finishUninstall.firstCall.returnValue;
+
+      sinonAssert.calledTwice(device.waitForBackgroundDeletion);
+      sinonAssert.alwaysCalledWith(device.waitForBackgroundDeletion, heavyDevice.id);
+      expect(await db.Device.findOne({ where: { id: heavyDevice.id } })).to.equal(null);
+      expect(await db.Service.findOne({ where: { id: service.id } })).to.equal(null);
+      expect(externalIntegration.uninstallsInProgress.size).to.equal(0);
+    });
+
+    it('should give up, and show the integration again, stopped, when the device cannot be deleted', async () => {
+      const service = await seedExternalService();
+      const { externalIntegration, device, system } = buildSupervisor();
+      const heavyDevice = await createDevice(service, HEAVY_DEVICE);
+      device.destroy = fakeDestroy(Infinity);
+      const finishUninstall = sinon.spy(externalIntegration, 'finishUninstall');
+
+      await externalIntegration.uninstall(service.selector);
+      await finishUninstall.firstCall.returnValue;
+
+      sinonAssert.calledThrice(device.waitForBackgroundDeletion);
+      expect(await db.Device.findOne({ where: { id: heavyDevice.id } })).not.to.equal(null);
+      sinonAssert.notCalled(system.removeImage);
+      // uninstalling it again goes on where this one stopped
+      expect(externalIntegration.uninstallsInProgress.size).to.equal(0);
+      const integration = await externalIntegration.getBySelector(service.selector);
+      expect(integration.status).to.equal(SERVICE_STATUS.STOPPED);
+    });
+  });
+
+  it('should fail when a device cannot be deleted for another reason', async () => {
+    const service = await seedExternalService();
+    const { externalIntegration, device } = buildSupervisor();
+    await db.Device.create({
+      service_id: service.id,
+      name: 'Test device',
+      selector: 'ext-test-device',
+      external_id: `ext:${service.selector}:test`,
+    });
+    device.destroy = fake.rejects(new Error('DATABASE_LOCKED'));
+    try {
+      await externalIntegration.uninstall(service.selector);
+      throw new Error('should have thrown');
+    } catch (e) {
+      expect(e).to.have.property('message', 'DATABASE_LOCKED');
+    }
+    expect(await db.Service.findOne({ where: { id: service.id } })).not.to.equal(null);
+    expect(externalIntegration.uninstallsInProgress.size).to.equal(0);
   });
 });
