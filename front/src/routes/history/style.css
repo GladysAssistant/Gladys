@@ -125,7 +125,8 @@
   color: var(--gl-ink);
 }
 
-.searchInput :global(.input-icon-addon) {
+.searchInput :global(.input-icon-addon),
+.dateField :global(.input-icon-addon) {
   color: var(--gl-muted);
 }
 
