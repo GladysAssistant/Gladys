@@ -303,6 +303,77 @@ describe('Matter.handleNode', () => {
     });
   });
 
+  // An endpoint whose features can not be read
+  const unreadableEndpoint = (number, deviceTypeCodes, childEndpoints = []) => ({
+    ...endpoint(number, deviceTypeCodes, [], childEndpoints),
+    getAllClusterClients: () => {
+      throw new Error('read failed');
+    },
+  });
+
+  const handleFailing = async (devices) => {
+    const node = { isConnected: true, connectionState: 0, getDevices: () => devices };
+    matterHandler.commissioningController = { getNode: fake.resolves(node) };
+    await chaiAssert.isRejected(
+      matterHandler.handleNode({ nodeId: 1234n, deviceData: { basicInformation: { nodeLabel: 'Sensor' } } }),
+      'read failed',
+    );
+  };
+
+  it('should not publish a product with an endpoint that could not be read', async () => {
+    // saved, the device of the sensor would lose the humidity of endpoint 2
+    await handleFailing([endpoint(1, [0x0302], [temperatureClusterClient(1)]), unreadableEndpoint(2, [0x0307])]);
+    expect(matterHandler.devices).to.deep.equal([]);
+  });
+
+  it('should not publish a product whose endpoints after a failure were not read', async () => {
+    const failingBridged = endpoint(
+      2,
+      [0x0100],
+      [bridgedInformation({ nodeLabel: { get: fake.rejects(new Error('read failed')) } }), onOffClusterClient()],
+    );
+    // endpoint 3 belongs to the node, as endpoint 1 does: it is not read
+    await handleFailing([endpoint(1, [0x010a]), failingBridged, endpoint(3, [0x010a])]);
+    expect(matterHandler.devices).to.deep.equal([]);
+  });
+
+  it('should not publish a bridged device with an endpoint that could not be read', async () => {
+    const lamp = bridgedInformation({ nodeLabel: { get: fake.resolves('Desk lamp') } });
+    await handleFailing([
+      endpoint(
+        1,
+        [0x000e],
+        [],
+        [endpoint(3, [0x0100], [lamp, onOffClusterClient()], [unreadableEndpoint(4, [0x0100])])],
+      ),
+    ]);
+    expect(matterHandler.devices).to.deep.equal([]);
+  });
+
+  it('should keep the products read in full when a bridged device fails', async () => {
+    const bridged = (number, label) =>
+      endpoint(
+        number,
+        [0x0100],
+        [bridgedInformation({ nodeLabel: { get: fake.resolves(label) } }), onOffClusterClient()],
+      );
+    const failing = endpoint(
+      4,
+      [0x0100],
+      [bridgedInformation({ nodeLabel: { get: fake.rejects(new Error('read failed')) } }), onOffClusterClient()],
+    );
+    const notRead = bridged(5, 'Not read');
+    // the devices after the failing one are products of their own: the node is complete
+    await handleFailing([
+      endpoint(1, [0x010a]),
+      endpoint(2, [0x000e], [], [bridged(3, 'Hall lamp'), failing, notRead]),
+    ]);
+    expect(matterHandler.devices.map((device) => device.external_id)).to.deep.equal([
+      'matter:1234:1',
+      'matter:1234:2:child_endpoint:3',
+    ]);
+  });
+
   it('should keep handling a bridged device whose reachability can not be read', async () => {
     const information = bridgedInformation({
       nodeLabel: { get: fake.resolves('Hall lamp') },

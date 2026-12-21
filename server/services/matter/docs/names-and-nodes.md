@@ -87,12 +87,20 @@ stays one device per bridged device. A bridged device is an endpoint carrying
   always had.
 - A feature keeps the path of its endpoint (`matter:<nodeId>:<endpoint path>:<cluster>…`): its
   states are read, and its commands sent, on that endpoint.
+- A product is published only when all its endpoints could be read. When an endpoint fails, the
+  ones after it are not read: the product of the failing endpoint, and the product the endpoints not
+  read belong to, are left out until the next refresh, since an update with part of its features
+  would delete the others from its device. The products read in full are published (a bridged device
+  that fails does not hide the bridged devices read before it), and the error goes up.
 - The devices added before, one per endpoint, keep working as they are. The paired device of their
   product offers to regroup them: once the user confirms, the devices holding its features are
-  deleted, with their history, then the product device is added. A device already in Gladys under
-  the `external_id` of the product is updated instead (A.3) and keeps its history. A device with too
-  many states is deleted in the background (`device.destroy`): the regroup stops there, and the
-  user saves the paired device again once it is gone.
+  deleted, with their history, then the product device is added; their features keep the name and
+  the history setting the user gave them. Only the devices the confirmation names are deleted: when
+  another one holds a feature of the product by then, nothing is deleted and the user is asked
+  again. A device already in Gladys under the `external_id` of the product is updated instead (A.3)
+  and keeps its history. A device with too many states is deleted in the background
+  (`device.destroy`): the regroup stops there, and the user saves the paired device again once it
+  is gone.
 
 ## B. Node status and unavailable devices
 
