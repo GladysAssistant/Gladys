@@ -4481,6 +4481,7 @@
         "unexpectedError": "Se produjo un error inesperado.",
         "replaceDeviceNotFound": "No se pudo encontrar el dispositivo de Gladys a actualizar. Actualice la página y vuelva a intentarlo.",
         "regroupDeletionScheduled": "Un dispositivo a agrupar tiene demasiados estados para eliminarse de una vez: Gladys lo elimina en segundo plano. Cuando termine, actualice esta página y vuelva a guardar este dispositivo.",
+        "regroupDevicesChanged": "Los dispositivos a agrupar han cambiado desde que se cargó esta página: no se ha eliminado nada. Revise la lista y vuelva a agrupar.",
         "technicalDetail": "Detalle técnico:",
         "apiFullResponse": "Respuesta completa de la API:",
         "defaultDeletionError": "Se produjo un error al eliminar el dispositivo",

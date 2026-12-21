@@ -43,6 +43,23 @@ export const getDevicesToRegroup = (pairedDevice, gladysDevices, replacedDevice)
   );
 };
 
+// The features of the devices a regroup deletes come back on the device of the product: they keep
+// the name and the history setting the user gave them (their history itself goes with their device).
+// All are features of the same product, on its former node after a re-pairing: they are matched by
+// what follows the node id.
+export const keepRegroupedFeatureSettings = (features, regroupedDevices) => {
+  const regroupedFeatures = new Map();
+  regroupedDevices.forEach(gladysDevice =>
+    (gladysDevice.features || []).forEach(feature => regroupedFeatures.set(getDevicePath(feature.external_id), feature))
+  );
+  return features.map(feature => {
+    const regroupedFeature = regroupedFeatures.get(getDevicePath(feature.external_id));
+    return regroupedFeature
+      ? { ...feature, name: regroupedFeature.name, keep_history: regroupedFeature.keep_history }
+      : feature;
+  });
+};
+
 const isDevicePathUnder = (devicePath, bridgedPath) =>
   devicePath === bridgedPath || devicePath.startsWith(`${bridgedPath}:`);
 

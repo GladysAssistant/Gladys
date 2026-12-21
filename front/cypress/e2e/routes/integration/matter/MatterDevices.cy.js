@@ -320,7 +320,14 @@ describe('Matter devices', () => {
     selector: 'bedroom-humidity',
     external_id: 'matter:1234:2',
     room_id: 'room-id',
-    features: [sensorFeature(1234, 2, 1029, { id: 'humidity-id', name: 'Humidity', selector: 'bedroom-hum' })],
+    features: [
+      sensorFeature(1234, 2, 1029, {
+        id: 'humidity-id',
+        name: 'Humidity',
+        selector: 'bedroom-hum',
+        keep_history: false
+      })
+    ],
     params: sensorParams
   };
   const pairedSensor = (nodeId = 1234) => ({
@@ -380,8 +387,58 @@ describe('Matter devices', () => {
       // its name and its history, the one of endpoint 2 is new to this device
       expect(body.features.map(f => f.external_id)).to.deep.equal(['matter:1234:1:1026', 'matter:1234:2:1029']);
       expect(body.features[0]).to.have.property('name', 'Temperature');
+      // the feature of the device deleted keeps the name and the history setting the user gave it
+      expect(body.features[1]).to.include({ name: 'Humidity', keep_history: false });
+      expect(body.features[1]).to.not.have.property('id');
     });
     cy.get('@deleteDevice.all').should('have.length', 1);
+  });
+
+  it('should delete nothing when the devices to regroup changed since the page was loaded', () => {
+    // a third endpoint, added to Gladys as a device of its own while the page is open
+    const extraDevice = {
+      id: 'extra-device-id',
+      name: 'Bedroom humidity 2',
+      selector: 'bedroom-humidity-2',
+      external_id: 'matter:1234:3',
+      room_id: 'room-id',
+      features: [sensorFeature(1234, 3, 1029, { id: 'extra-id', name: 'Humidity 2' })],
+      params: sensorParams
+    };
+    const paired = pairedSensor();
+    paired.features = [...paired.features, sensorFeature(1234, 3, 1029, { name: 'RelativeHumidityMeasurement - 3' })];
+    const gladysDevices = [temperatureDevice, humidityDevice];
+    visitWithPairedDevice(paired, { gladysDevices });
+    cy.intercept({ method: 'DELETE', url: `${serverUrl}/api/v1/device/*` }, { body: {} }).as('deleteDevice');
+    cy.intercept({ method: 'POST', url: `${serverUrl}/api/v1/device` }, req => {
+      req.reply(req.body);
+    }).as('saveDevice');
+
+    cy.get('[data-cy=matter-paired-device-regroup-notice]')
+      .should('contain', 'Bedroom humidity')
+      .and('not.contain', 'Bedroom humidity 2');
+    cy.get('[data-cy=matter-paired-device-regroup]').click();
+    cy.get('[data-cy=matter-regroup-confirm]').should('not.contain', 'Bedroom humidity 2');
+    cy.then(() => gladysDevices.push(extraDevice));
+    cy.get('[data-cy=matter-regroup-confirm] [data-cy=confirm-sheet-confirm]').click();
+
+    // the device the confirmation did not name is not deleted, nor any other
+    cy.get('[data-cy=matter-paired-device]').i18n('integration.matter.error.regroupDevicesChanged');
+    cy.get('[data-cy=matter-paired-device-regroup-notice]').should('contain', 'Bedroom humidity 2');
+    cy.get('@deleteDevice.all').should('have.length', 0);
+    cy.get('@saveDevice.all').should('have.length', 0);
+
+    // confirmed again, with the list as it is now
+    cy.get('[data-cy=matter-paired-device-regroup]').click();
+    cy.get('[data-cy=matter-regroup-confirm]').should('contain', 'Bedroom humidity 2');
+    cy.get('[data-cy=matter-regroup-confirm] [data-cy=confirm-sheet-confirm]').click();
+    cy.wait('@saveDevice');
+    cy.get('@deleteDevice.all').then(deletions => {
+      expect(deletions.map(deletion => deletion.request.url.split('/').pop())).to.deep.equal([
+        'bedroom-humidity',
+        'bedroom-humidity-2'
+      ]);
+    });
   });
 
   it('should tell to regroup again when a device to regroup is deleted in the background', () => {

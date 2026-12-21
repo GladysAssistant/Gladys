@@ -28,6 +28,7 @@ import {
   getDevicesToRegroup,
   getNodeIdOfExternalId,
   keepFeatureNames,
+  keepRegroupedFeatureSettings,
   nameNewDevice,
   suggestDeviceName,
   withNodeId
@@ -177,8 +178,10 @@ class MatterDevices extends Component {
       devicesThatAlreadyExistButWithDifferentNodeId: new Map(),
       // the devices of Gladys each paired device regroups (one device per product, not per endpoint)
       devicesToRegroup: new Map(),
-      // the paired device whose regroup is asked (kept while the confirmation slides out)
+      // the paired device whose regroup is asked, and the devices the confirmation names (kept while
+      // it slides out): only those are deleted
       regroupConfirmDevice: null,
+      regroupConfirmDevices: [],
       regroupConfirmOpen: false,
       // the status of each node, kept live by the matter.node-status-changed message
       nodesStatus: new Map(),
@@ -459,8 +462,9 @@ class MatterDevices extends Component {
   // One Gladys device per product (server/services/matter/docs/names-and-nodes.md, A.4): the devices
   // added before, one per endpoint, are deleted, then the paired device is saved like any other one:
   // it replaces the device of a re-paired node, updates the device with its external_id (which keeps
-  // its history), or is added. Resolves to false when the regroup could not be done.
-  regroupDevices = async device => {
+  // its history), or is added. Only the devices the user confirmed are deleted. Resolves to false
+  // when the regroup could not be done.
+  regroupDevices = async (device, confirmedDevices) => {
     const { external_id: externalId } = device;
     this.setPairedDeviceLoading(externalId, true);
     this.setPairedDeviceError(externalId, null);
@@ -472,6 +476,19 @@ class MatterDevices extends Component {
         this.state.devicesThatAlreadyExistButWithDifferentNodeId.get(externalId)
       );
       const devicesToRegroup = getDevicesToRegroup(device, allGladysDevices, replacedDevice);
+      // a device the confirmation did not name (added since the page was loaded) is not deleted
+      // without asking: nothing is, the list shown again names it
+      const confirmedIds = new Set(confirmedDevices.map(gladysDevice => gladysDevice.id));
+      if (devicesToRegroup.some(gladysDevice => !confirmedIds.has(gladysDevice.id))) {
+        this.setPairedDeviceError(externalId, {
+          errorMessage: 'integration.matter.error.regroupDevicesChanged',
+          errorDetail: null,
+          isKnownError: true
+        });
+        await this.getMatterDevices();
+        await this.getPairedDevices();
+        return false;
+      }
       // one after the other: a device with too many states stops the regroup
       await devicesToRegroup.reduce(async (previousDeletion, gladysDevice) => {
         await previousDeletion;
@@ -487,6 +504,7 @@ class MatterDevices extends Component {
       } else {
         deviceToSave = nameNewDevice(device, this.getDictionary());
       }
+      deviceToSave.features = keepRegroupedFeatureSettings(deviceToSave.features, devicesToRegroup);
       await this.props.httpClient.post('/api/v1/device', stripDeviceStatesForSave(deviceToSave));
       await this.getMatterDevices();
       await this.getPairedDevices();
@@ -513,7 +531,12 @@ class MatterDevices extends Component {
     }
   };
 
-  askRegroup = device => this.setState({ regroupConfirmDevice: device, regroupConfirmOpen: true });
+  askRegroup = device =>
+    this.setState(prevState => ({
+      regroupConfirmDevice: device,
+      regroupConfirmDevices: prevState.devicesToRegroup.get(device.external_id) || [],
+      regroupConfirmOpen: true
+    }));
 
   cancelRegroup = () => this.setState({ regroupConfirmOpen: false });
 
@@ -523,7 +546,7 @@ class MatterDevices extends Component {
       return;
     }
     this.setState({ regroupConfirmOpen: false });
-    await this.regroupDevices(this.state.regroupConfirmDevice);
+    await this.regroupDevices(this.state.regroupConfirmDevice, this.state.regroupConfirmDevices);
   };
 
   async getHouses() {
@@ -577,6 +600,7 @@ class MatterDevices extends Component {
       devicesThatAlreadyExistButWithDifferentNodeId,
       devicesToRegroup,
       regroupConfirmDevice,
+      regroupConfirmDevices,
       regroupConfirmOpen,
       matterEnabled,
       nodesStatus,
@@ -866,9 +890,7 @@ class MatterDevices extends Component {
         {/* the devices regrouped go with their history: nothing is deleted without a confirmation */}
         <ConfirmSheet
           open={regroupConfirmOpen}
-          {...(regroupConfirmDevice
-            ? getRegroupConfirm(devicesToRegroup.get(regroupConfirmDevice.external_id) || [], this.getDictionary())
-            : {})}
+          {...(regroupConfirmDevice ? getRegroupConfirm(regroupConfirmDevices, this.getDictionary()) : {})}
           destructive
           onConfirm={this.confirmRegroup}
           onCancel={this.cancelRegroup}

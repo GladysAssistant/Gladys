@@ -4481,6 +4481,7 @@
         "unexpectedError": "An unexpected error occurred.",
         "replaceDeviceNotFound": "Could not find the Gladys device to update. Refresh the page and try again.",
         "regroupDeletionScheduled": "A device to regroup has too many states to be deleted at once: Gladys deletes it in the background. Once it is done, refresh this page and save this device again.",
+        "regroupDevicesChanged": "The devices to regroup have changed since this page was loaded: nothing was deleted. Check the list and regroup again.",
         "technicalDetail": "Technical detail:",
         "apiFullResponse": "Full API response:",
         "defaultDeletionError": "An error occurred while deleting the device",

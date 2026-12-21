@@ -40,7 +40,8 @@ const PairedDevice = ({ item, addDeviceToGladys, replaceGladysDevice, regroupDev
     // the devices added before, one per endpoint, are deleted with their history: asked first
     primaryAction = {
       label: <Text id="integration.matter.device.regroup" />,
-      onClick: () => regroupDevices(device),
+      // only the devices the confirmation names are deleted
+      onClick: () => regroupDevices(device, devicesToRegroup),
       toast: <Text id="mobileDeviceList.updated" />,
       confirm: regroupConfirm
     };

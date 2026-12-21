@@ -4412,6 +4412,7 @@
         "unexpectedError": "Une erreur inattendue s'est produite.",
         "replaceDeviceNotFound": "Impossible de trouver l'appareil Gladys à mettre à jour. Rafraîchissez la page puis réessayez.",
         "regroupDeletionScheduled": "Un appareil à regrouper a trop d'états pour être supprimé d'un coup : Gladys le supprime en arrière-plan. Une fois la suppression terminée, rafraîchissez cette page et enregistrez de nouveau cet appareil.",
+        "regroupDevicesChanged": "Les appareils à regrouper ont changé depuis le chargement de cette page : rien n'a été supprimé. Vérifiez la liste et regroupez de nouveau.",
         "technicalDetail": "Détail technique :",
         "apiFullResponse": "Réponse complète de l'API :",
         "defaultDeletionError": "Une erreur est survenue lors de la suppression de l'appareil",

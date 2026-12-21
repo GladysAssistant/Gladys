@@ -4481,6 +4481,7 @@
         "unexpectedError": "Ein unerwarteter Fehler ist aufgetreten.",
         "replaceDeviceNotFound": "Das zu aktualisierende Gladys-Gerät wurde nicht gefunden. Seite aktualisieren und erneut versuchen.",
         "regroupDeletionScheduled": "Ein zusammenzufassendes Gerät hat zu viele Zustände, um auf einmal gelöscht zu werden: Gladys löscht es im Hintergrund. Lade diese Seite danach neu und speichere dieses Gerät erneut.",
+        "regroupDevicesChanged": "Die zusammenzufassenden Geräte haben sich seit dem Laden dieser Seite geändert: Es wurde nichts gelöscht. Prüfe die Liste und fasse erneut zusammen.",
         "technicalDetail": "Technisches Detail:",
         "apiFullResponse": "Vollständige API-Antwort:",
         "defaultDeletionError": "Beim Löschen des Geräts ist ein Fehler aufgetreten",
