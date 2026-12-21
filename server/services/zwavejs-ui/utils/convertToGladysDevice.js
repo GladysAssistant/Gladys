@@ -112,10 +112,14 @@ const convertToGladysDevice = (serviceId, zwaveJsDevice) => {
           exposeFound.name,
         );
 
-        refineCategory(exposeFound, value);
+        // refineCategory refines the feature in place, and EXPOSES features
+        // are module-level singletons shared by every converted node: refine
+        // a copy so one device's category doesn't leak into the next one.
+        const feature = { ...exposeFound.feature };
+        refineCategory({ ...exposeFound, feature }, value);
 
         features.push({
-          ...exposeFound.feature,
+          ...feature,
           name: getDeviceFeatureName(exposeFound, value),
           external_id: deviceFeatureId,
           selector: deviceFeatureId,
