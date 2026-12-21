@@ -623,6 +623,16 @@ body .apexcharts-tooltip {
   padding-right: 2rem;
 }
 
+/* The icon of an .input-icon field (search magnifier, sort icon) comes before
+   the field in the markup. A field that opens its own stacking context — the
+   frosted pills of the Horizon headers carry a backdrop-filter — is painted
+   over it, and its blur wipes the icon out: the sort and search fields of the
+   devices and integrations pages showed an empty slot on the left. Dark mode
+   used to be the only place carrying this fix (its inputs get a filter). */
+.input-icon-addon {
+  z-index: 2;
+}
+
 /* All `.custom-switch-indicator` elements are missing the pointer cursor
    that indicates they are clickable.
 */

@@ -23,8 +23,8 @@
    progress row (`routes/signup/layout.jsx`) composes on them too, and it is
    a plain wrapping row of five passive steps — no scroller, no arrows. So
    the row keeps wrapping here, and everything the chips scroller needs
-   (no wrap, sideways overflow, hidden scrollbar, shadow bleed, the arrows'
-   edge padding) lives in the opt-in `.settingsTabsScroller` below, which
+   (no wrap, sideways overflow, hidden scrollbar, shadow bleed) lives in the
+   opt-in `.settingsTabsScroller` below, which
    only `SettingsLayout` adds. */
 .settingsTabs {
   display: flex;
@@ -102,6 +102,10 @@
   padding: 0;
   color: var(--gl-ink);
   background: var(--gl-surface-strong);
+  /* the chips scroll under the arrow: frosted like the capsule so they do
+     not show through it */
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
   border: 1px solid var(--gl-border);
   border-radius: 50%;
   box-shadow: var(--gl-shadow-soft);
@@ -120,16 +124,6 @@
 
 .tabsScrollBtnRight {
   right: 0;
-}
-
-/* keep the first/last pill clear of a visible overflow arrow (its width +
-   a small gap), so the padding follows the coarse-pointer size */
-.settingsTabsWrapper:has(.tabsScrollBtnLeft) .settingsTabsScroller {
-  padding-left: calc(var(--st-scroll-btn) + 0.5rem);
-}
-
-.settingsTabsWrapper:has(.tabsScrollBtnRight) .settingsTabsScroller {
-  padding-right: calc(var(--st-scroll-btn) + 0.5rem);
 }
 
 .tabLink {

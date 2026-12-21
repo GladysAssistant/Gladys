@@ -208,6 +208,10 @@
   padding: 0;
   color: var(--gl-ink);
   background: var(--gl-surface-strong);
+  /* the chips scroll under the arrow: frosted like the capsule so they do
+     not show through it */
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
   border: 1px solid var(--gl-border);
   border-radius: 50%;
   box-shadow: var(--gl-shadow-soft);
@@ -226,16 +230,6 @@
 
 .glass-theme .page .hz-tabs-scroll-btn-right {
   right: 0;
-}
-
-/* keep the first/last pill clear of a visible overflow arrow (its width +
-   a small gap), so the padding follows the coarse-pointer size */
-.glass-theme .page .hz-tabs-wrapper:has(.hz-tabs-scroll-btn-left) .hz-tabs {
-  padding-left: calc(var(--hz-tabs-btn) + 0.5rem);
-}
-
-.glass-theme .page .hz-tabs-wrapper:has(.hz-tabs-scroll-btn-right) .hz-tabs {
-  padding-right: calc(var(--hz-tabs-btn) + 0.5rem);
 }
 
 @media (pointer: coarse) {
