@@ -75,6 +75,19 @@ describe('formatValue', () => {
     });
   });
 
+  it('should format air-conditioning:binary values', () => {
+    expect(formatValue({ category: 'air-conditioning', type: 'binary', last_value: 0 })).to.deep.equal({
+      value: 'off',
+      unit: null,
+      age: null,
+    });
+    expect(formatValue({ category: 'air-conditioning', type: 'binary', last_value: 1 })).to.deep.equal({
+      value: 'on',
+      unit: null,
+      age: null,
+    });
+  });
+
   it('should format curtain:state values and fallback for unknown state', () => {
     expect(formatValue({ category: 'curtain', type: 'state', last_value: COVER_STATE.OPEN })).to.deep.equal({
       value: 'open',
