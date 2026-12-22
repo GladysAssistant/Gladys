@@ -42,7 +42,10 @@ function scan(options) {
       const ipAddress = intToIp(currentIntAddress);
       logger.debug(`Tasmota: HTTP looking for ${ipAddress}`);
 
-      this.status(ipAddress, undefined, undefined);
+      // The credentials of the options are forwarded like the single-address scan does:
+      // devices protected by a username/password answer with an authentication error
+      // otherwise, so a range scan could never discover them.
+      this.status(ipAddress, username, password);
       currentIntAddress += 1;
     }
   } else {
