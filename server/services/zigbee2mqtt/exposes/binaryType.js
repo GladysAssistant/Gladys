@@ -7,12 +7,14 @@ const names = {
       type: DEVICE_FEATURE_TYPES.SIREN.BINARY,
     },
   },
+  // Zigbee2mqtt publishes contact = true when the door/window is CLOSED ("Indicates if the
+  // contact is closed (= true) or open (= false)"), and Gladys opening sensors store
+  // OPENING_SENSOR_STATE.CLOSE (1) for a closed one: no value reversal.
   contact: {
     feature: {
       category: DEVICE_FEATURE_CATEGORIES.OPENING_SENSOR,
       type: DEVICE_FEATURE_TYPES.SENSOR.BINARY,
     },
-    reversedValue: true,
   },
   garage_door_contact: {
     feature: {
@@ -184,24 +186,18 @@ const names = {
 module.exports = {
   type: 'binary',
   writeValue: (expose, value) => {
-    const { [expose.name]: mapping = {} } = names;
-    const reversed = mapping.reversedValue || false;
-
-    if ((value === 1 && !reversed) || (value === 0 && reversed)) {
+    if (value === 1) {
       return expose.value_on;
     }
 
     return expose.value_off;
   },
   readValue: (expose, value) => {
-    const { [expose.name]: mapping = {} } = names;
-    const reversed = mapping.reversedValue || false;
-
     switch (value) {
       case expose.value_on:
-        return reversed ? 0 : 1;
+        return 1;
       case expose.value_off:
-        return reversed ? 1 : 0;
+        return 0;
       default:
         return undefined;
     }
