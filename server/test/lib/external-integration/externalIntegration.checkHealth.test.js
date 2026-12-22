@@ -79,6 +79,24 @@ describe('externalIntegration.checkHealth', () => {
     expect(serviceInDb.status).to.equal(SERVICE_STATUS.DEGRADED);
   });
 
+  it('should not change the STOPPED status saved by an uninstall during the check', async () => {
+    const service = await seedExternalService({
+      status: SERVICE_STATUS.RUNNING,
+      last_heartbeat: new Date(Date.now() - 2 * 60 * 1000),
+    });
+    const { externalIntegration, system } = buildSupervisor();
+    const { inspectContainer } = system;
+    // the check has read the row, the uninstall stops the integration, the check goes on
+    system.inspectContainer = async (...args) => {
+      externalIntegration.uninstallsInProgress.add(service.id);
+      await externalIntegration.saveStatus(service, SERVICE_STATUS.STOPPED);
+      return inspectContainer(...args);
+    };
+    await externalIntegration.checkHealth();
+    const serviceInDb = await db.Service.findOne({ where: { id: service.id } });
+    expect(serviceInDb.status).to.equal(SERVICE_STATUS.STOPPED);
+  });
+
   it('should leave alone a RUNNING integration with a live websocket', async () => {
     const service = await seedExternalService({
       status: SERVICE_STATUS.RUNNING,

@@ -1450,7 +1450,7 @@
           "one": "1 appareil sera supprimé.",
           "other": "{{count}} appareils seront supprimés."
         },
-        "uninstallDevicesInBackground": "Un appareil dont l’historique est volumineux est supprimé progressivement, en arrière-plan : l’intégration disparaît tout de suite, et vous pouvez <a href=\"/dashboard/settings/jobs\">suivre la suppression</a> de ses appareils.",
+        "uninstallDevicesInBackground": "Si certains ont un long historique, il est d’abord purgé en arrière-plan : l’intégration disparaît tout de suite, et vous pouvez <a href=\"/dashboard/settings/jobs\">suivre la suppression</a> de ces appareils.",
         "uninstallCalendarWarning": "Êtes-vous sûr de vouloir désinstaller cette intégration ? Son conteneur et sa configuration seront supprimés, et les calendriers qu’elle a créés seront supprimés avec leurs événements, pour tous les utilisateurs du foyer — pas seulement les vôtres.",
         "uninstallEnergyWarning": "Cette intégration calcule elle-même le coût de contrats d'énergie : les contrats qu'elle tarife ne seront plus calculés une fois désinstallée (leurs coûts existants sont conservés).",
         "uninstallAiProviderWarning": "Cette intégration est le fournisseur d'IA de l'assistant : une fois désinstallée, l'assistant repasse sur Gladys Plus (ou cesse de répondre tant qu'aucun fournisseur n'est disponible, sans Gladys Plus).",
@@ -1550,6 +1550,7 @@
         "notCompatible": "Cette intégration n'est pas compatible avec votre installation de Gladys.",
         "installError": "Une erreur s'est produite lors de l'installation de cette intégration.",
         "alreadyInstalled": "Cette intégration est déjà installée.",
+        "uninstallInProgress": "Cette intégration est encore en cours de désinstallation : ses derniers appareils sont en train d’être supprimés. Vous pouvez <a href=\"/dashboard/settings/jobs\">suivre la suppression</a>, puis la réinstaller.",
         "goToIntegrationButton": "Accéder à l'intégration",
         "installing": "Installation...",
         "installButton": "Installer",

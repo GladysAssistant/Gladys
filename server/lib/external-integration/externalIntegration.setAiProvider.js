@@ -31,14 +31,13 @@ async function setAiProvider(selector) {
   // interleaving (a write before the deletion is caught by uninstall, a
   // write after it is rolled back here). The rollback is a single
   // conditional DELETE on the value written here: a later selection of
-  // another provider that landed in the meantime is never undone
+  // another provider that landed in the meantime is never undone. A row kept
+  // only until the last devices are deleted (see uninstall) counts as removed
   const stillInstalled = await db.Service.findOne({
     where: { selector: service.selector, type: SERVICE_TYPES.EXTERNAL, pod_id: null },
   });
-  if (stillInstalled === null) {
-    await db.Variable.destroy({
-      where: { name: SYSTEM_VARIABLE_NAMES.AI_PROVIDER, value: service.selector, service_id: null, user_id: null },
-    });
+  if (stillInstalled === null || this.uninstallsInProgress.has(stillInstalled.id)) {
+    await this.clearAiProviderSelection(service);
     throw new NotFoundError('EXTERNAL_INTEGRATION_NOT_FOUND');
   }
   return service.selector;

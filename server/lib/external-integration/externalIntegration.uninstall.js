@@ -27,15 +27,18 @@ async function uninstall(selector) {
   const service = await this.getBySelector(selector);
   this.clearTimers(service.id);
   this.abortImagePull(service.id);
-  const connection = this.connections.get(service.id);
-  if (connection) {
-    try {
-      connection.terminate();
-    } catch (e) {
-      logger.debug(e);
+  const closeConnection = () => {
+    const connection = this.connections.get(service.id);
+    if (connection) {
+      try {
+        connection.terminate();
+      } catch (e) {
+        logger.debug(e);
+      }
+      this.connections.delete(service.id);
     }
-    this.connections.delete(service.id);
-  }
+  };
+  closeConnection();
   if (service.container_id) {
     try {
       await this.system.removeContainer(service.container_id, { force: true });
@@ -103,11 +106,28 @@ async function uninstall(selector) {
     .forEach((externalId) => this.cameraImageRateLimits.delete(externalId));
   if (devicesDeletedInBackground.length > 0) {
     // Hidden from now on (get, getBySelector): for the user, the integration is gone.
-    // Stopped: neither the health check nor the next start of Gladys brings it back
-    // while its last devices are deleted. If Gladys restarts before the end, the
-    // integration is left stopped, and uninstalling it again finishes the job.
     this.uninstallsInProgress.add(service.id);
-    await this.saveStatus(service, SERVICE_STATUS.STOPPED);
+    try {
+      // The row outlives this request, the access it gives must not: the tokens issued
+      // so far are revoked, and a socket opened again before the container was removed
+      // is closed.
+      await db.Service.update(
+        { token_version: db.sequelize.literal('token_version + 1') },
+        { where: { id: service.id } },
+      );
+      closeConnection();
+      this.clearTimers(service.id);
+      // Stopped: neither the health check nor the next start of Gladys brings it back
+      // while its last devices are deleted. If Gladys restarts before the end, the
+      // integration is left stopped, and uninstalling it again finishes the job.
+      await this.saveStatus(service, SERVICE_STATUS.STOPPED);
+      // now, not with the row: the assistant would fail until the devices are deleted
+      await this.clearAiProviderSelection(service);
+    } catch (e) {
+      // nobody will finish this uninstall: show the integration again, for a new try
+      this.uninstallsInProgress.delete(service.id);
+      throw e;
+    }
     logger.info(
       `Uninstall of integration ${selector}: ${devicesDeletedInBackground.length} device(s) deleted in the background first`,
     );

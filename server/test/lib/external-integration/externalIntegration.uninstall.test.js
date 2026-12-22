@@ -9,8 +9,16 @@ const Device = require('../../../lib/device');
 const ServiceManager = require('../../../lib/service');
 const Job = require('../../../lib/job');
 const { NotFoundError, BadParameters } = require('../../../utils/coreErrors');
-const { SERVICE_STATUS } = require('../../../utils/constants');
-const { buildSupervisor, seedExternalService, TEST_MANIFEST, TEST_CONTAINERS_MANIFEST } = require('./testUtils.test');
+const { SERVICE_STATUS, SYSTEM_VARIABLE_NAMES } = require('../../../utils/constants');
+const { generateIntegrationToken } = require('../../../utils/integrationToken');
+const {
+  buildSupervisor,
+  seedExternalService,
+  TEST_AI_MANIFEST,
+  TEST_JWT_SECRET,
+  TEST_MANIFEST,
+  TEST_CONTAINERS_MANIFEST,
+} = require('./testUtils.test');
 
 describe('externalIntegration.uninstall', () => {
   afterEach(() => {
@@ -355,6 +363,67 @@ describe('externalIntegration.uninstall', () => {
       expect(await db.Service.findOne({ where: { id: service.id } })).to.equal(null);
     });
 
+    it('should revoke the access of the integration while its devices are deleted', async () => {
+      const service = await seedExternalService({ token_version: 3 });
+      const { externalIntegration, device, system } = buildSupervisor();
+      await createDevice(service, HEAVY_DEVICE);
+      device.destroy = fakeDestroy(1);
+      device.waitForBackgroundDeletion = fake(() => new Promise(() => {}));
+      // the integration connects again before its container is removed
+      const connection = { terminate: fake.returns(null) };
+      system.removeContainer = fake(async () => {
+        externalIntegration.connections.set(service.id, connection);
+      });
+      const token = generateIntegrationToken(service.id, 3, TEST_JWT_SECRET);
+
+      await externalIntegration.uninstall(service.selector);
+
+      sinonAssert.calledOnce(connection.terminate);
+      expect(externalIntegration.connections.has(service.id)).to.equal(false);
+      try {
+        await externalIntegration.validateToken(token);
+        throw new Error('should have thrown');
+      } catch (e) {
+        expect(e).to.have.property('message', 'INTEGRATION_TOKEN_REVOKED');
+      }
+    });
+
+    it('should return the assistant to Gladys Plus without waiting for the devices', async () => {
+      const service = await seedExternalService({ manifest: TEST_AI_MANIFEST });
+      const { externalIntegration, device, variable } = buildSupervisor();
+      await createDevice(service, HEAVY_DEVICE);
+      device.destroy = fakeDestroy(1);
+      device.waitForBackgroundDeletion = fake(() => new Promise(() => {}));
+      await externalIntegration.setAiProvider(service.selector);
+
+      await externalIntegration.uninstall(service.selector);
+
+      expect(await db.Service.findOne({ where: { id: service.id } })).not.to.equal(null);
+      expect(await variable.getValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER)).to.equal(null);
+    });
+
+    it('should show the integration again when it cannot be stopped, for a new try', async () => {
+      const service = await seedExternalService();
+      const { externalIntegration, device } = buildSupervisor();
+      await createDevice(service, HEAVY_DEVICE);
+      device.destroy = fakeDestroy(2);
+      const saveStatus = sinon.stub(externalIntegration, 'saveStatus').rejects(new Error('DATABASE_LOCKED'));
+      const finishUninstall = sinon.spy(externalIntegration, 'finishUninstall');
+      try {
+        await externalIntegration.uninstall(service.selector);
+        throw new Error('should have thrown');
+      } catch (e) {
+        expect(e).to.have.property('message', 'DATABASE_LOCKED');
+      }
+      sinonAssert.notCalled(finishUninstall);
+      expect(await externalIntegration.getBySelector(service.selector)).to.have.property('id', service.id);
+
+      saveStatus.restore();
+      await externalIntegration.uninstall(service.selector);
+      await finishUninstall.firstCall.returnValue;
+      expect(await db.Service.findOne({ where: { id: service.id } })).to.equal(null);
+    });
+
     it('should delete again a device whose background deletion failed', async () => {
       const service = await seedExternalService();
       const { externalIntegration, device } = buildSupervisor();
@@ -384,6 +453,8 @@ describe('externalIntegration.uninstall', () => {
       await finishUninstall.firstCall.returnValue;
 
       sinonAssert.calledThrice(device.waitForBackgroundDeletion);
+      // no deletion is started after the last wait: nobody would remove the row after it
+      sinonAssert.calledThrice(device.destroy);
       expect(await db.Device.findOne({ where: { id: heavyDevice.id } })).not.to.equal(null);
       sinonAssert.notCalled(system.removeImage);
       // uninstalling it again goes on where this one stopped

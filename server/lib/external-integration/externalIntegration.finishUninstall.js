@@ -1,5 +1,6 @@
 const Promise = require('bluebird');
 
+const db = require('../../models');
 const logger = require('../../utils/logger');
 const { UNINSTALL_MAX_DEVICES_DELETION_ROUNDS } = require('./constants');
 
@@ -19,14 +20,16 @@ const { UNINSTALL_MAX_DEVICES_DELETION_ROUNDS } = require('./constants');
 async function finishUninstall(service, devicesDeletedInBackground) {
   const waitThenDestroyDevices = async (deviceIds, round) => {
     await Promise.all(deviceIds.map((deviceId) => this.device.waitForBackgroundDeletion(deviceId)));
-    const devicesLeft = await this.destroyDevices(service);
-    if (devicesLeft.length === 0) {
+    // checked before deleting again: past the last round, a new background deletion
+    // would go on with nobody left to remove the row after it
+    const numberOfDevicesLeft = await db.Device.count({ where: { service_id: service.id } });
+    if (numberOfDevicesLeft === 0) {
       return;
     }
     if (round >= UNINSTALL_MAX_DEVICES_DELETION_ROUNDS) {
-      throw new Error(`${devicesLeft.length} device(s) could not be deleted`);
+      throw new Error(`${numberOfDevicesLeft} device(s) could not be deleted`);
     }
-    await waitThenDestroyDevices(devicesLeft, round + 1);
+    await waitThenDestroyDevices(await this.destroyDevices(service), round + 1);
   };
   try {
     await waitThenDestroyDevices(devicesDeletedInBackground, 1);

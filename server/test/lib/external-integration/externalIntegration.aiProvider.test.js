@@ -382,6 +382,19 @@ describe('externalIntegration.setAiProvider', () => {
     expect(await variable.getValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER)).to.equal(null);
   });
 
+  it('should roll back when the uninstall of the provider waits for its last devices', async () => {
+    // the t_service row is still there, but the integration is gone for the user
+    const { externalIntegration, variable } = buildSupervisor();
+    const aiService = await seedAiService();
+    const { setValue } = variable;
+    variable.setValue = async (...args) => {
+      externalIntegration.uninstallsInProgress.add(aiService.id);
+      return setValue.apply(variable, args);
+    };
+    await expect(externalIntegration.setAiProvider(aiService.selector)).to.be.rejectedWith(NotFoundError);
+    expect(await variable.getValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER)).to.equal(null);
+  });
+
   it('should not undo a later selection of another provider when rolling back', async () => {
     // provider A is removed while its selection is being re-checked, and
     // provider B is selected successfully in the meantime: the rollback of

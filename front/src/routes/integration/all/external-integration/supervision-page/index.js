@@ -20,6 +20,10 @@ class ExternalIntegrationSupervisionPage extends Component {
       actionStatus: null,
       actionError: null,
       updateResult: null,
+      // nor its uninstall confirmation, with the number of its devices
+      askingUninstall: false,
+      uninstallDevicesCount: null,
+      uninstallStatus: null,
       // unknown until the AI provider selection is read: the status of the
       // previous integration must not leak onto this one
       isActiveAiProvider: null,

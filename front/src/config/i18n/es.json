@@ -1450,7 +1450,7 @@
           "one": "Se eliminará 1 dispositivo.",
           "other": "Se eliminarán {{count}} dispositivos."
         },
-        "uninstallDevicesInBackground": "Un dispositivo con un historial extenso se elimina poco a poco, en segundo plano: la integración desaparece de inmediato y puede <a href=\"/dashboard/settings/jobs\">seguir la eliminación</a> de sus dispositivos.",
+        "uninstallDevicesInBackground": "Si algunos tienen un historial extenso, primero se purga en segundo plano: la integración desaparece de inmediato y puede <a href=\"/dashboard/settings/jobs\">seguir la eliminación</a> de estos dispositivos.",
         "uninstallCalendarWarning": "¿Está seguro de que desea desinstalar esta integración? Se eliminarán su contenedor y su configuración, y los calendarios que creó se eliminarán con sus eventos para todos los usuarios del hogar, no solo los suyos.",
         "uninstallEnergyWarning": "Esta integración calcula por sí misma el coste de contratos de energía: los contratos que tarifica dejarán de calcularse una vez desinstalada (sus costes existentes se conservan).",
         "uninstallAiProviderWarning": "Esta integración es el proveedor de IA del asistente: una vez desinstalada, el asistente vuelve a Gladys Plus (o deja de responder hasta que haya un proveedor disponible, sin Gladys Plus).",
@@ -1550,6 +1550,7 @@
         "notCompatible": "Esta integración no es compatible con su instalación de Gladys.",
         "installError": "Se produjo un error al instalar esta integración.",
         "alreadyInstalled": "Esta integración ya está instalada.",
+        "uninstallInProgress": "Esta integración todavía se está desinstalando: se están eliminando sus últimos dispositivos. Puede <a href=\"/dashboard/settings/jobs\">seguir la eliminación</a> y volver a instalarla después.",
         "goToIntegrationButton": "Ir a la integración",
         "installing": "Instalando...",
         "installButton": "Instalar",

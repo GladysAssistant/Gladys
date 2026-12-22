@@ -1,12 +1,12 @@
 import { Component } from 'preact';
 import { connect } from 'unistore/preact';
 import { route } from 'preact-router';
-import { Text, Localizer } from 'preact-i18n';
+import { Text, MarkupText, Localizer } from 'preact-i18n';
 import cx from 'classnames';
 import get from 'get-value';
 
 import Modal from '../components/Modal';
-import { TYPES_WITHOUT_DEVICE_SCREENS } from '../utils';
+import { isUninstallInProgressError, TYPES_WITHOUT_DEVICE_SCREENS } from '../utils';
 import { RequestStatus } from '../../../../../utils/consts';
 import style from './style.css';
 
@@ -71,6 +71,8 @@ class InstallFromGithubCard extends Component {
       let installError = 'integration.externalIntegration.installFromGithub.errorUnknown';
       if (status === 404) {
         installError = 'integration.externalIntegration.installFromGithub.errorNotFound';
+      } else if (isUninstallInProgressError(e)) {
+        installError = 'integration.externalIntegration.install.uninstallInProgress';
       } else if (status === 422) {
         installError = 'integration.externalIntegration.installFromGithub.errorInvalidManifest';
       }
@@ -143,7 +145,7 @@ class InstallFromGithubCard extends Component {
         <div class="card-body">
           {installError && (
             <div class="alert alert-danger">
-              <Text id={installError} />
+              <MarkupText id={installError} />
               {installErrorDetails && (
                 <>
                   <div class="mt-2 font-weight-bold">

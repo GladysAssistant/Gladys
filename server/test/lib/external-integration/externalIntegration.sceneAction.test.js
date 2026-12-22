@@ -435,4 +435,11 @@ describe('externalIntegration.getSceneDeclarations', () => {
       },
     ]);
   });
+
+  it('should not list an integration being uninstalled', async () => {
+    const { externalIntegration } = buildSupervisor();
+    const sceneService = await seedSceneService();
+    externalIntegration.uninstallsInProgress.add(sceneService.id);
+    expect(await externalIntegration.getSceneDeclarations()).to.deep.equal([]);
+  });
 });
