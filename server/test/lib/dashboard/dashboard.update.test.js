@@ -289,6 +289,45 @@ describe('dashboard.update', () => {
     return assert.isRejected(promise);
   });
 
+  it('should save a house-view box with a night image', async () => {
+    const updatedDashboard = await dashboard.update('0cd30aef-9c4e-4a23-88e3-3547971296e5', 'test-dashboard', {
+      boxes: [
+        {
+          columns: [
+            [
+              {
+                type: DASHBOARD_BOX_TYPE.HOUSE_VIEW,
+                image: 'gallery:house-solar',
+                image_night: 'asset:7a6b1e2c-3d4f-4a5b-8c9d-0e1f2a3b4c5d',
+                house: 'test-house',
+              },
+            ],
+          ],
+        },
+      ],
+    });
+    expect(updatedDashboard.boxes[0].columns[0][0].image_night).to.equal('asset:7a6b1e2c-3d4f-4a5b-8c9d-0e1f2a3b4c5d');
+  });
+
+  it('should reject a house-view night image outside gallery/asset references', async () => {
+    const promise = dashboard.update('0cd30aef-9c4e-4a23-88e3-3547971296e5', 'test-dashboard', {
+      boxes: [
+        {
+          columns: [
+            [
+              {
+                type: DASHBOARD_BOX_TYPE.HOUSE_VIEW,
+                image: 'gallery:house-solar',
+                image_night: 'https://evil.com/x.png',
+              },
+            ],
+          ],
+        },
+      ],
+    });
+    return assert.isRejected(promise);
+  });
+
   it('should reject a house-view pin outside the image bounds', async () => {
     const promise = dashboard.update('0cd30aef-9c4e-4a23-88e3-3547971296e5', 'test-dashboard', {
       boxes: [

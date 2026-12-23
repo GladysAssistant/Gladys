@@ -37,30 +37,56 @@ class EditHouseViewBox extends Component {
     this.props.updateBoxConfig(this.props.x, this.props.y, { image: `gallery:${key}` });
   };
 
-  uploadImage = async e => {
+  // `field` is the box key the uploaded asset goes to: `image` or `image_night`.
+  uploadImage = async (field, e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) {
       return;
     }
-    this.setState({ uploading: true, uploadError: false });
+    this.setState({ uploading: field, uploadError: null });
     try {
       const { contentType, data } = await prepareImageUpload(file);
       const { id } = await this.props.httpClient.post(`/api/v1/dashboard_asset/${this.props.homeDashboard.selector}`, {
         content_type: contentType,
         data
       });
-      this.props.updateBoxConfig(this.props.x, this.props.y, { image: `asset:${id}` });
+      const config = { [field]: `asset:${id}` };
+      // The night image needs a house for its sun: preselect the first one.
+      if (field === 'image_night' && !this.props.box.house && this.state.houses && this.state.houses.length > 0) {
+        config.house = this.state.houses[0].selector;
+      }
+      this.props.updateBoxConfig(this.props.x, this.props.y, config);
     } catch (err) {
       console.error(err);
-      this.setState({ uploadError: true });
+      this.setState({ uploadError: field });
     }
-    this.setState({ uploading: false });
+    this.setState({ uploading: null });
+  };
+
+  removeNightImage = () => {
+    this.props.updateBoxConfig(this.props.x, this.props.y, { image_night: undefined });
+  };
+
+  updateHouse = e => {
+    this.props.updateBoxConfig(this.props.x, this.props.y, { house: e.target.value });
+  };
+
+  getHouses = async () => {
+    try {
+      const houses = await this.props.httpClient.get('/api/v1/house');
+      this.setState({ houses });
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   refreshImagePreview = async () => {
     try {
-      const imageUrl = await resolveHouseViewImage(this.props.httpClient, this.props.box.image);
-      this.setState({ imageUrl });
+      const [imageUrl, nightImageUrl] = await Promise.all([
+        resolveHouseViewImage(this.props.httpClient, this.props.box.image),
+        resolveHouseViewImage(this.props.httpClient, this.props.box.image_night)
+      ]);
+      this.setState({ imageUrl, nightImageUrl });
     } catch (e) {
       console.error(e);
     }
@@ -137,16 +163,24 @@ class EditHouseViewBox extends Component {
 
   componentDidMount() {
     this.refreshImagePreview();
+    this.getHouses();
   }
 
   componentDidUpdate(previousProps) {
-    if (previousProps.box.image !== this.props.box.image) {
+    if (
+      previousProps.box.image !== this.props.box.image ||
+      previousProps.box.image_night !== this.props.box.image_night
+    ) {
       this.refreshImagePreview();
     }
   }
 
-  render(props, { imageUrl, uploading, uploadError }) {
+  render(props, { imageUrl, nightImageUrl, houses, uploading, uploadError }) {
     const selectedImage = props.box.image || '';
+    const nightHouse = houses && houses.find(house => house.selector === props.box.house);
+    const isMissing = value => value === null || value === undefined;
+    const nightHouseHasNoCoordinates =
+      nightHouse && (isMissing(nightHouse.latitude) || isMissing(nightHouse.longitude));
     const pins = props.box.pins || [];
     const maxPinsReached = pins.length >= MAX_PINS;
     return (
@@ -190,19 +224,75 @@ class EditHouseViewBox extends Component {
             type="file"
             accept="image/png,image/jpeg,image/webp"
             class="form-control"
-            onChange={this.uploadImage}
+            onChange={e => this.uploadImage('image', e)}
           />
-          {uploading && (
+          {uploading === 'image' && (
             <small class="d-block mt-1">
               <Text id="dashboard.boxes.house-view.uploading" />
             </small>
           )}
-          {uploadError && (
+          {uploadError === 'image' && (
             <div class="alert alert-danger mt-2">
               <Text id="dashboard.boxes.house-view.uploadError" />
             </div>
           )}
         </div>
+        {imageUrl && (
+          <div class="form-group">
+            <label class="form-label">
+              <Text id="dashboard.boxes.house-view.editNightLabel" />
+            </label>
+            <small class="d-block mb-2">
+              <Text id="dashboard.boxes.house-view.editNightDescription" />
+            </small>
+            {nightImageUrl && (
+              <div class="d-flex align-items-center mb-2">
+                <img class={style.nightPreview} src={nightImageUrl} alt="" />
+                <button class="btn btn-sm btn-outline-danger ml-3" onClick={this.removeNightImage}>
+                  <Text id="dashboard.boxes.house-view.editNightRemove" />
+                </button>
+              </div>
+            )}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              class="form-control"
+              onChange={e => this.uploadImage('image_night', e)}
+            />
+            {uploading === 'image_night' && (
+              <small class="d-block mt-1">
+                <Text id="dashboard.boxes.house-view.uploading" />
+              </small>
+            )}
+            {uploadError === 'image_night' && (
+              <div class="alert alert-danger mt-2">
+                <Text id="dashboard.boxes.house-view.uploadError" />
+              </div>
+            )}
+            {props.box.image_night && houses && (
+              <div class="mt-3">
+                <label class="form-label">
+                  <Text id="dashboard.boxes.house-view.editNightHouseLabel" />
+                </label>
+                <select class="form-control" onChange={this.updateHouse}>
+                  <option value="" selected={!props.box.house}>
+                    -------
+                  </option>
+                  {houses.map(house => (
+                    <option key={house.selector} selected={house.selector === props.box.house} value={house.selector}>
+                      {house.name}
+                    </option>
+                  ))}
+                </select>
+                {nightHouseHasNoCoordinates && (
+                  <div class="alert alert-warning mt-2 mb-0">
+                    <Text id="dashboard.boxes.house-view.nightHouseHasNoCoordinates" />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
         {imageUrl && (
           <div class="form-group">
             <label class="form-label">

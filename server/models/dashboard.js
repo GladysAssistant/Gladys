@@ -93,8 +93,10 @@ const boxSchema = Joi.object().keys({
     .max(100),
   // house-view box: an illustration with live device values pinned on it.
   // The image is either a bundled illustration ("gallery:<key>") or an
-  // uploaded dashboard asset ("asset:<id>").
+  // uploaded dashboard asset ("asset:<id>"). The optional night image, same
+  // format, replaces it between sunset and sunrise at the box's `house`.
   image: Joi.string().pattern(/^(gallery|asset):[a-zA-Z0-9-]+$/),
+  image_night: Joi.string().pattern(/^(gallery|asset):[a-zA-Z0-9-]+$/),
   pins: Joi.array()
     .items(
       Joi.object().keys({

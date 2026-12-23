@@ -173,3 +173,10 @@
 :global(.glass-theme) .pin .pinIcon {
   color: var(--gl-accent);
 }
+
+.nightPreview {
+  display: block;
+  max-width: 160px;
+  max-height: 90px;
+  border-radius: 6px;
+}

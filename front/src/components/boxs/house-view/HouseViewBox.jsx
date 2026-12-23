@@ -9,6 +9,10 @@ import DeviceFeatureValueText from '../../device/DeviceFeatureValueText';
 import { getGalleryRatio, getGalleryUrl } from './gallery';
 import style from './style.css';
 
+// The night image follows the sun at the box's house: its elevation is read
+// again every 10 minutes, so the swap lags sunset or sunrise by that much at most.
+const SUN_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
+
 export const resolveHouseViewImage = async (httpClient, imageRef) => {
   if (!imageRef) {
     return null;
@@ -41,19 +45,39 @@ class HouseViewBox extends Component {
   refreshData = async () => {
     try {
       const imageRef = this.props.box.image;
-      const imageUrl = await resolveHouseViewImage(this.props.httpClient, imageRef);
+      const [imageUrl, nightImageUrl] = await Promise.all([
+        resolveHouseViewImage(this.props.httpClient, imageRef),
+        resolveHouseViewImage(this.props.httpClient, this.props.box.image_night)
+      ]);
       // The image width/height ratio drives the stretched-tile sizing (see
       // style.css). Gallery illustrations are viewBox-only SVGs — an <img>
       // reports no natural size for them — so their ratio is declared in
       // gallery.js; an uploaded photo's ratio is measured on load instead.
       const [kind, id] = (imageRef || '').split(':');
       const imageRatio = kind === 'gallery' ? getGalleryRatio(id) : null;
-      this.setState({ imageUrl, imageRatio, error: false });
+      this.setState({ imageUrl, nightImageUrl, imageRatio, error: false });
     } catch (e) {
       console.error(e);
       this.setState({ error: true });
     }
     await this.getPinFeatures();
+  };
+
+  // Night when the sun is below the horizon at the house. Without a night
+  // image or a house, or when the sun cannot be read, the day image stays.
+  refreshSunState = async () => {
+    const { house, image_night: imageNight } = this.props.box;
+    if (!imageNight || !house) {
+      this.setState({ night: false });
+      return;
+    }
+    try {
+      const sunState = await this.props.httpClient.get(`/api/v1/house/${house}/sun`);
+      this.setState({ night: sunState.elevation < 0 });
+    } catch (e) {
+      console.error(e);
+      this.setState({ night: false });
+    }
   };
 
   handleImageLoad = event => {
@@ -103,6 +127,8 @@ class HouseViewBox extends Component {
 
   componentDidMount() {
     this.refreshData();
+    this.refreshSunState();
+    this.sunInterval = setInterval(this.refreshSunState, SUN_REFRESH_INTERVAL_MS);
     this.props.session.dispatcher.addListener(
       WEBSOCKET_MESSAGE_TYPES.DEVICE.NEW_STATE,
       this.updateDeviceStateWebsocket
@@ -110,20 +136,30 @@ class HouseViewBox extends Component {
   }
 
   componentDidUpdate(previousProps) {
-    if (previousProps.box.image !== this.props.box.image || previousProps.box.pins !== this.props.box.pins) {
+    const { box } = this.props;
+    if (
+      previousProps.box.image !== box.image ||
+      previousProps.box.image_night !== box.image_night ||
+      previousProps.box.pins !== box.pins
+    ) {
       this.refreshData();
+    }
+    if (previousProps.box.house !== box.house || previousProps.box.image_night !== box.image_night) {
+      this.refreshSunState();
     }
   }
 
   componentWillUnmount() {
+    clearInterval(this.sunInterval);
     this.props.session.dispatcher.removeListener(
       WEBSOCKET_MESSAGE_TYPES.DEVICE.NEW_STATE,
       this.updateDeviceStateWebsocket
     );
   }
 
-  render(props, { imageUrl, imageRatio, featuresBySelector, error }) {
+  render(props, { imageUrl, nightImageUrl, night, imageRatio, featuresBySelector, error }) {
     const boxTitle = props.box.name;
+    const shownImageUrl = night && nightImageUrl ? nightImageUrl : imageUrl;
     const pins = props.box.pins || [];
     return (
       <div class="card">
@@ -143,9 +179,9 @@ class HouseViewBox extends Component {
               <Text id="dashboard.boxes.house-view.noImage" />
             </div>
           )}
-          {!error && imageUrl && (
+          {!error && shownImageUrl && (
             <div class={style.imageWrapper} style={imageRatio ? `--hv-ratio: ${imageRatio}` : undefined}>
-              <img class={style.image} src={imageUrl} alt={boxTitle || ''} onLoad={this.handleImageLoad} />
+              <img class={style.image} src={shownImageUrl} alt={boxTitle || ''} onLoad={this.handleImageLoad} />
               {pins.map(pin => {
                 const feature = featuresBySelector && featuresBySelector[pin.device_feature];
                 return (
