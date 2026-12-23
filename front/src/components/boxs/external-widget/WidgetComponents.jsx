@@ -600,12 +600,14 @@ export class WidgetChart extends Component {
   // series and markers are built once per content (and the markers again
   // when a new width moves a label): ApexCharts redraws on a new reference,
   // so the state keeps one for the life of the content
-  setSeries = (series, interval) => {
-    this.setState({ series, interval, annotations: this.annotationsFor(series) });
+  // `units`: one per series, for the device features only (inline series share the unit of the
+  // component): features of different units get one y axis per unit, like in the chart box
+  setSeries = (series, interval, units) => {
+    this.setState({ series, interval, units, annotations: this.annotationsFor(series) });
   };
 
   loadSeries = async () => {
-    const { component, httpClient, language, deviceNamesBySelector } = this.props;
+    const { component, httpClient, language, deviceNamesBySelector, dictionary } = this.props;
     this.seriesGeneration += 1;
     const generation = this.seriesGeneration;
     if (component.series) {
@@ -636,7 +638,11 @@ export class WidgetChart extends Component {
             `${index + 1}`,
           data: (oneFeature.values || []).map(point => [new Date(point.created_at).getTime(), point.value])
         })),
-        interval
+        interval,
+        data.map(oneFeature => {
+          const unit = get(oneFeature, 'deviceFeature.unit');
+          return unit ? get(dictionary, `deviceFeatureUnitShort.${unit}`) || unit : null;
+        })
       );
     } catch (e) {
       console.error(e);
@@ -646,7 +652,7 @@ export class WidgetChart extends Component {
     }
   };
 
-  render({ component, language, user, dictionary }, { series, interval, annotations }) {
+  render({ component, language, user, dictionary }, { series, interval, units, annotations }) {
     if (!series) {
       return <div class={style.skeleton} />;
     }
@@ -670,6 +676,7 @@ export class WidgetChart extends Component {
             annotations={annotations}
             dictionary={dictionary}
             y_axis_unit={component.unit ? text(component.unit, language) : undefined}
+            y_axis_units={units}
           />
         )}
       </div>

@@ -14,6 +14,7 @@ import { getApexChartLineOptions } from './ApexChartLineOptions';
 import { getApexChartStepLineOptions } from './ApexChartStepLineOptions';
 import { getApexChartTimelineOptions } from './ApexChartTimelineOptions';
 import { createTooltipPositioning } from './apexChartTooltipPositioning';
+import { getUnitGroups } from './chartUtils';
 import mergeArray from '../../../utils/mergeArray';
 
 dayjs.extend(localizedFormat);
@@ -262,16 +263,24 @@ class ApexChartComponent extends Component {
       const { min, max } = this.props.x_range || options.xaxis;
       options.xaxis = { ...options.xaxis, min, max };
     }
+    if (this.props.chart_type !== 'timeline') {
+      this.addUnitAxes(options);
+    }
     // Same for the y axis, fitted by the caller on what the zoom shows (`y_range`: bounds and
-    // number of graduations, or null for the scale ApexCharts picks)
+    // number of graduations, or null for the scale ApexCharts picks). A chart with one y axis per
+    // unit takes one per axis, in the order of the axes (an array, null items for the scale
+    // ApexCharts picks).
     if (this.props.y_range !== undefined) {
-      const yRange = this.props.y_range || {};
-      options.yaxis = {
-        ...options.yaxis,
-        min: yRange.min,
-        max: yRange.max,
-        tickAmount: yRange.tickAmount
-      };
+      const yRanges = [].concat(this.props.y_range || []);
+      const fitAxis = (axis, yRange) => ({
+        ...axis,
+        min: yRange ? yRange.min : undefined,
+        max: yRange ? yRange.max : undefined,
+        tickAmount: yRange ? yRange.tickAmount : undefined
+      });
+      options.yaxis = Array.isArray(options.yaxis)
+        ? options.yaxis.map((axis, index) => fitAxis(axis, yRanges[index]))
+        : fitAxis(options.yaxis, yRanges[0]);
     }
     this.addZoomEvents(options);
     this.addHiddenSeriesEvents(options);
@@ -290,6 +299,37 @@ class ApexChartComponent extends Component {
       this.chart.render();
     }
   };
+  // Series of different units (`y_axis_units`, one per series, null for none) don't share a
+  // scale: a power level from 1 to 5 drawn on the scale of a temperature around 150 is a flat
+  // line. Each unit gets its own y axis, the first one on the left and the others on the right,
+  // with its unit after the values. Series of the same unit share their axis, and so do the
+  // series with no unit. A chart of one unit keeps its single axis, unchanged.
+  addUnitAxes(options) {
+    const { y_axis_units: units, series } = this.props;
+    const unitGroups = Array.isArray(units) && units.length === series.length ? getUnitGroups(units) : [];
+    if (unitGroups.length < 2) {
+      return;
+    }
+    const axis = options.yaxis;
+    const formatter = axis.labels.formatter;
+    options.yaxis = unitGroups.map((group, index) => ({
+      ...axis,
+      // ApexCharts ties an axis to its series by name
+      seriesName: [...new Set(group.seriesIndexes.map(seriesIndex => series[seriesIndex].name))],
+      opposite: index > 0,
+      labels: {
+        ...axis.labels,
+        formatter: value => {
+          const label = formatter(value);
+          return group.unit && typeof label === 'string' ? `${label} ${group.unit}` : label;
+        }
+      }
+    }));
+    // The tooltip formats its values with the formatter of the axis of the same index as the
+    // series, which is not the axis of the series any more: it keeps the formatter without the
+    // unit, which the name of the series already says
+    options.tooltip = { ...options.tooltip, y: { formatter, ...(options.tooltip || {}).y } };
+  }
   // Tell the parent the range of the x axis the user zoomed on, null once back on the whole period
   addZoomEvents(options) {
     if (!this.props.onZoomChange) {
@@ -358,6 +398,7 @@ class ApexChartComponent extends Component {
     const additionalHeightDifferent = nextProps.additionalHeight !== this.props.additionalHeight;
     const yAxisFormatterDifferent = nextProps.y_axis_formatter !== this.props.y_axis_formatter;
     const yAxisUnitDifferent = nextProps.y_axis_unit !== this.props.y_axis_unit;
+    const yAxisUnitsDifferent = nextProps.y_axis_units !== this.props.y_axis_units;
     const colorsDifferent = nextProps.colors !== this.props.colors;
     const annotationsDifferent = nextProps.annotations !== this.props.annotations;
     const fillContainerDifferent = nextProps.fill_container !== this.props.fill_container;
@@ -373,6 +414,7 @@ class ApexChartComponent extends Component {
       additionalHeightDifferent ||
       yAxisFormatterDifferent ||
       yAxisUnitDifferent ||
+      yAxisUnitsDifferent ||
       colorsDifferent ||
       annotationsDifferent ||
       fillContainerDifferent ||

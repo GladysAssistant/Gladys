@@ -181,8 +181,26 @@ const getSeriesStats = (series, range) =>
 
 // Bounds and graduations for a y axis that must show the values from `min` to `max`: round
 // bounds around them, about five round steps apart (1, 2 or 5 times a power of ten), so the axis
-// reads 400 / 500 / 600 rather than 400 / 496.75 / 593.5
-const getNiceRange = (min, max) => {
+// reads 400 / 500 / 600 rather than 400 / 496.75 / 593.5.
+// With `tickAmount`, the axis has exactly that many graduations: a second y axis must have as many
+// as the first one, whose graduations the lines of the grid follow. The step is then the smallest
+// round one that reaches `max` in that many steps from a round bound under `min`.
+const getNiceRange = (min, max, tickAmount) => {
+  if (tickAmount) {
+    let magnitude = 10 ** Math.floor(Math.log10((max - min) / tickAmount));
+    let niceRange = null;
+    while (!niceRange) {
+      niceRange = [1, 2, 5]
+        .map(factor => {
+          const step = factor * magnitude;
+          const niceMin = Math.floor(min / step) * step;
+          return { min: niceMin, max: niceMin + step * tickAmount, tickAmount };
+        })
+        .find(candidate => candidate.max >= max);
+      magnitude *= 10;
+    }
+    return niceRange;
+  }
   const roughStep = (max - min) / 5;
   const magnitude = 10 ** Math.floor(Math.log10(roughStep));
   const normalizedStep = roughStep / magnitude;
@@ -197,6 +215,23 @@ const getNiceRange = (min, max) => {
   const niceMin = Math.floor(min / step) * step;
   const niceMax = Math.ceil(max / step) * step;
   return { min: niceMin, max: niceMax, tickAmount: Math.round((niceMax - niceMin) / step) };
+};
+
+// The y axes of a value chart: one per unit, in the order the units first appear among the series
+// (`units`, one per series, null for a series with no unit — which together make a unit of their
+// own), each with the indexes of its series. A chart whose series all have the same unit has one.
+const getUnitGroups = units => {
+  const groups = [];
+  units.forEach((unit, index) => {
+    const groupUnit = unit || null;
+    const group = groups.find(oneGroup => oneGroup.unit === groupUnit);
+    if (group) {
+      group.seriesIndexes.push(index);
+    } else {
+      groups.push({ unit: groupUnit, seriesIndexes: [index] });
+    }
+  });
+  return groups;
 };
 
 // The first and last instant drawn by a chart: the points of a value chart are
@@ -352,6 +387,7 @@ export {
   getRangeLabel,
   getSeriesStats,
   getNiceRange,
+  getUnitGroups,
   getStatsDecimals,
   getSeriesTimeRange,
   fitZoomRange,
