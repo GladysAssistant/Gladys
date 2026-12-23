@@ -13,16 +13,25 @@ const db = require('../../models');
  * service.start('telegram');
  */
 async function start(name, podId = null) {
-  const serviceInDb = await db.Service.findOne({
-    where: {
-      pod_id: podId,
-      name,
-    },
-  });
+  const getServiceInDb = () =>
+    db.Service.findOne({
+      where: {
+        pod_id: podId,
+        name,
+      },
+    });
+  let serviceInDb = await getServiceInDb();
+
+  const service = this.getService(name);
+  if (serviceInDb && !service) {
+    // nothing to start: its status is left as it is. The row of an external integration
+    // outlives its uninstall while its last devices are deleted, and an ERROR written over
+    // its STOPPED status would start it again with Gladys
+    logger.warn(`Service ${name} is not loaded, it cannot be started`);
+    return serviceInDb.get({ plain: true });
+  }
 
   try {
-    const service = this.getService(name);
-
     // Before starting service, set service status to loading
     let status = SERVICE_STATUS.LOADING;
     // Store service status
@@ -43,10 +52,14 @@ async function start(name, podId = null) {
         status = SERVICE_STATUS.ERROR;
         logger.warn(`Unable to start service ${name}`, e);
       }
-    } finally {
+    }
+    if (this.getService(name)) {
       // Store service status
       serviceInDb.set({ status });
       await serviceInDb.save();
+    } else {
+      // an external integration uninstalled during its start: its status is not ours anymore
+      serviceInDb = await getServiceInDb();
     }
   } catch (e) {
     logger.warn(`Unable to save service state`, e);

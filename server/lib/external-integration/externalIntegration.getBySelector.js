@@ -17,7 +17,8 @@ async function getBySelector(selector) {
       pod_id: null,
     },
   });
-  if (service === null) {
+  // an integration being uninstalled is already gone for the user (see uninstall)
+  if (service === null || this.uninstallsInProgress.has(service.id)) {
     throw new NotFoundError('EXTERNAL_INTEGRATION_NOT_FOUND');
   }
   return service.get({ plain: true });

@@ -21,7 +21,9 @@ async function getSceneDeclarations() {
     },
     order: [['name', 'ASC']],
   });
+  // an integration being uninstalled is already gone for the user (see uninstall)
   return services
+    .filter((service) => !this.uninstallsInProgress.has(service.id))
     .map((service) => service.get({ plain: true }))
     .filter(
       (service) =>

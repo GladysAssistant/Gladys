@@ -108,6 +108,19 @@ describe('externalIntegration.install', () => {
     }
   });
 
+  it('should say that the uninstall of the same store integration is still in progress', async () => {
+    const service = await seedExternalService({ store_slug: 'john/gladys-open-meteo-demo' });
+    const { externalIntegration } = buildSupervisor();
+    externalIntegration.uninstallsInProgress.add(service.id);
+    try {
+      await externalIntegration.install({ manifest: TEST_MANIFEST, storeSlug: 'john/gladys-open-meteo-demo' });
+      throw new Error('should have thrown');
+    } catch (e) {
+      expect(e).to.be.instanceOf(ConflictError);
+      expect(e.message).to.equal('EXTERNAL_INTEGRATION_UNINSTALL_IN_PROGRESS');
+    }
+  });
+
   it('should refuse to install when the derived selector already exists', async () => {
     await seedExternalService({
       selector: 'ext-john-gladys-open-meteo-demo',
