@@ -58,7 +58,7 @@ An `air-conditioning` device is driven like any external thermostat — Gladys w
 - **The mode** may be an `air-conditioning`/`mode` feature. Its values are `AC_MODE`, not `THERMOSTAT_MODE`, so the value is **translated** on write: heating → `AC_MODE.HEATING`, cooling → `AC_MODE.COOLING`, auto → `AC_MODE.AUTO`. `AC_MODE` has no `off`: an `OFF` write on such a feature is skipped, never sent as `0`, which is `AC_MODE.AUTO` and would start the unit. The `max` clamp of C.0 does not apply to an `AC_MODE` feature.
 - **The stop** goes through the unit's power, `THERMOSTAT_POWER_FEATURE` (A.1): a writable `binary` of the `air-conditioning` or `switch` category. Stopping writes `0` on it, starting writes `1` (order in C.0). The power is also read back: a unit switched off or on from its remote stops or starts the thermostat (C.0.1). It is optional and may name the power of any external thermostat; an air conditioner without it can only be "stopped" by the setpoint, which a heat pump in heating mode clamps to its own minimum and keeps heating to.
 
-Two thermostats may drive one unit, one per mode or one per setpoint of a reversible device (G): a stopped one leaves the power — or, on a unit with no power, the mode — to the one running.
+Two thermostats may drive one unit, one per setpoint of a device that exposes a heating and a cooling setpoint (G) — a reversible heat pump with one setpoint is one thermostat (A.4): a stopped one leaves the power — or, on a unit with no power, the mode — to the one running.
 
 In the edit form, picking an `air-conditioning` target pre-fills the mode and the power with the features of the same device when the fields are empty, and picking the setpoint of another device drops a mode or a power that belongs to the previous one. With an `air-conditioning` setpoint and no power, the form warns that nothing will stop the unit; it does not refuse the save.
 
@@ -81,7 +81,8 @@ Everything the control loop needs is a `THERMOSTAT_*` device param:
 | `THERMOSTAT_POWER_FEATURE`                         | **external only**, optional — the real device's power, a writable `air-conditioning` or `switch` `binary`: `0` to stop it, `1` to start it (A.0.3, C.0)                                                                 |
 | `THERMOSTAT_WINDOW_FEATURE`                        | optional opening sensor(s); one or several (A.1.1). **Any** of them open cuts the switch (virtual) or stops the real thermostat (external) — whatever the mode, so a running air conditioner is suspended like a heater |
 | `THERMOSTAT_WINDOW_DELAY`                          | how long an opening sensor has to stay open before the heating is suspended, in seconds, from `0` to `3600`; `60` when absent, `0` cuts at once (C, step 1)                                                             |
-| `THERMOSTAT_MODE`                                  | `heating` or `cooling`                                                                                                                                                                                                  |
+| `THERMOSTAT_MODE`                                  | `heating` or `cooling`: the use. On a reversible heat pump, the use in force, rewritten when it is switched (A.4)                                                                                                       |
+| `THERMOSTAT_REVERSIBLE`                            | `true` on a heat pump that heats and cools (A.4); absent otherwise, and only ever on a real (`external`) thermostat                                                                                                     |
 | `THERMOSTAT_CONTROL_TYPE`                          | `hysteresis` or `tpi`                                                                                                                                                                                                   |
 | `THERMOSTAT_MIN_TEMP` / `_MAX_TEMP`                | bounds of the setpoint feature and of the widget dial; an inverted pair (min above max) or one with no width is refused at save time, a missing bound counting as the default in the thermostat's unit                  |
 | `THERMOSTAT_TEMP_UNIT`                             | `C` or `F`                                                                                                                                                                                                              |
@@ -91,6 +92,8 @@ Everything the control loop needs is a `THERMOSTAT_*` device param:
 | `THERMOSTAT_REMOTE_STOP_UNTIL`                     | a stop made on the unit itself: when it ends, the programme's next point as a timestamp, or `unit` with no programme (C.0.1); cleared by any mode write                                                                 |
 | `THERMOSTAT_MODULE_STOP`                           | a stop pressed on a pilot-wire module (C.1.1), `true` until a mode is written; only this stop is lifted by an order the module reports                                                                                  |
 | `THERMOSTAT_PRESET_*`                              | the five preset setpoints (`off` has no setpoint)                                                                                                                                                                       |
+| `THERMOSTAT_PRESET_COOLING_*`                      | **reversible only** — the five cooling setpoints; `THERMOSTAT_PRESET_*` are then the heating ones (A.4)                                                                                                                 |
+| `THERMOSTAT_COOLING_MIN_TEMP` / `_MAX_TEMP`        | **reversible only** — the range of the cooling use; `THERMOSTAT_MIN_TEMP` / `_MAX_TEMP` are then the heating one (A.4)                                                                                                  |
 | `THERMOSTAT_HYSTERESIS_START` / `_STOP`            | hysteresis band, in degrees of **difference**                                                                                                                                                                           |
 | `THERMOSTAT_TPI_CYCLE_TIME` / `_PROPORTIONAL_BAND` | TPI tuning, clamped by the regulation loop to 5-120 min and 0.5-10 degrees                                                                                                                                              |
 
@@ -126,6 +129,39 @@ The only `THERMOSTAT_*` data that are neither configuration nor features are the
 ### A.3 The feature pickers start from the thermostat's room
 
 Each picker of the edit form lists, by default, the features of the devices in the room chosen for the thermostat. A switch widens all of them to every room at once; it is a display choice, not saved. Narrowing never hides a choice already made: a saved feature that lives in another room is still listed, with its room in its label.
+
+### A.4 A reversible heat pump is one thermostat
+
+A heat pump that heats in winter and cools in summer is one appliance in one room: `THERMOSTAT_REVERSIBLE = true` makes it one thermostat, with one card and one programme, rather than one thermostat per use sharing the unit (A.0.3).
+
+**The use in force is `THERMOSTAT_MODE`.** Everything the use changes reads it: the set of presets, the direction of the hysteresis (C.2), the cooling stop setpoint (C.0), the mode written to the unit (A.0.3). On a reversible thermostat it is state rather than a setting: switching rewrites it, so every reader follows, and a thermostat stopped in summer starts again in cooling. The thermostat's `mode` feature does not store the use: it reads `off` while stopped.
+
+**Switching is a mode write** of `heating` or `cooling` on the thermostat's own `mode` feature (D). When the use differs, `setValue`:
+
+- drops a manual hold, before it saves the new use: a setpoint held in one use means nothing in the other. Whether a hold is armed is read from the database; one that cannot be checked is cleared;
+- keeps the preset in force (Comfort in summer is Comfort's cooling setpoint);
+- saves the new use on the device and on the core's in-memory copy, which a scene, the widget and the API hand the service;
+- tells the dashboards and runs a pass, which writes the unit's mode before its setpoint (C.0).
+
+**A stopped thermostat only changes its use.** The other use written to a stopped reversible thermostat switches the use and leaves it stopped: switching to cooling for the summer, by hand or from a scene, is not starting a heat pump stopped for the season. Writing its own use starts it. This rests on the `mode` feature having `has_feedback: true`, so that the core never saves the use written as the mode of a stopped thermostat, which the next pass would read as running; migration `20261031000000-thermostat-mode-has-feedback` sets it on the thermostats saved before. On a thermostat that is not reversible, a mode write only starts or stops it.
+
+**Two sets of presets, one programme.** The heating setpoints stay in `THERMOSTAT_PRESET_*`, the cooling ones are `THERMOSTAT_PRESET_COOLING_*`, with the cooling defaults (A.1.1); the loop, the widget and the form read the set of the use in force. The programme is shared: a Comfort point means 21 °C in January and 24 °C in July. Frost protection keeps its key and its slot in the programme; while cooling, it keeps an empty house from overheating, and the widget names it for that. A thermostat without the param reads one set: no migration.
+
+**A range per use.** `THERMOSTAT_MIN_TEMP` / `_MAX_TEMP` are the heating range, and `THERMOSTAT_COOLING_MIN_TEMP` / `_MAX_TEMP` the cooling one, read while the heat pump cools and falling back to the single range when not set; it is not read on a thermostat that is not reversible. It follows the rules of the single range (D.0) — a bound left empty standing for the heating one —, bounds the dial (F), and its maximum is the stop setpoint of a unit cooling (C.0).
+
+**The unit's remote wins** (C.0.1). Heating or cooling picked on the unit, on an `air-conditioning` or a `thermostat` mode, switches the use of the reversible thermostats driving that mode feature, rather than being written back by the next pass. Auto, drying and fan pick no use.
+
+- A **running** thermostat switches, runs a pass and **keeps its hold**: a remote sends its whole state with each press, so the setpoint held from that press is the unit's own, in the use it now runs.
+- A **stopped** one only takes the use: a mode picked on the remote is no reason to start a thermostat someone stopped.
+- A unit **switched on** from its remote is started in the use its mode reports, keeping the hold the press arms. Taking that use is best effort: a failure is logged and costs neither the hold nor the start.
+
+**What counts as a remote change.** A difference from the previous report, kept per mode selector and seeded from the database at start-up, so a unit coming back in its stored mode is no press. The modes the service writes are marked, and dated on the counter that dates each report on arrival: a report equal to the mark is the service's own echo and is not followed, and a report of another mode received after the mark drops it. The reports of one unit are followed one at a time, in the order Gladys received them. A switch that fails leaves the observed mode unknown, so the next report is followed whatever it says. A running thermostat already in the use reported whose `mode` feature still shows the other one has the feature saved again.
+
+**Which thermostats are reversible.** Only a real (`external`) one whose `THERMOSTAT_MODE_FEATURE` is writable and can cool: an `air-conditioning` mode, or a `thermostat` mode whose `max` reaches cooling — a mode written is clamped to its `max` (C.0), and one declaring no maximum is taken at its word. A virtual thermostat drives a single relay, which cooling would turn on in a room too warm (C.2), and a pilot-wire heater only heats. The form and `createDevice` refuse a reversible thermostat with no mode or with a mode that cannot cool; the device route answers `400` with `REVERSIBLE_NO_MODE` or `REVERSIBLE_MODE_CANNOT_COOL`. On any other type, `createDevice` clears the param.
+
+**The edit form** offers the switch on a real thermostat only, and then shows the presets and the range in a heating and a cooling column. It sends `THERMOSTAT_MODE` when it creates the thermostat, when the user changed the use in it, or for a thermostat that is not reversible; otherwise `createDevice` carries the use in force over from the stored device, since the widget and the remote switch it too and the form's copy may predate their switch. A use switched from the form drops the hold carried over, like a switch from the widget; a hold the payload sends is kept.
+
+**The widget** has a heating / cooling switch above the presets, and the full preset bar in both uses. The use it switched to is shown at once until a reload of the device carries it; on a stopped heat pump it is held apart from the mode, so the card does not read as running.
 
 ## B. Presets and modes are features of the device
 
@@ -256,6 +292,8 @@ A unit powered on from its remote during an `off` point of the programme is a de
 
 In the widget, Off pressed over a hold or a hand-picked preset on an Off point ends it and hands the thermostat back to the programme, which keeps the unit off; with no hold, Off still stops it. It is the widget's reading of its Off button, the one exception to D.1: a scene or the API writing `off` always stops the thermostat. Every hand-back to the programme writes `schedule` **before** the mode.
 
+**The mode is a third writer, on a reversible heat pump** (A.4): heating or cooling picked on the unit switches the thermostat's use rather than being written back. Unlike the power, the observed mode is seeded from the database at start-up: a mode report only ever switches to the mode reported, so one equal to the stored mode does nothing. On a thermostat that is not reversible, the unit's mode is not followed: the pass writes the use back.
+
 The setpoint marks apply to external thermostats and to the order of a pilot-wire heater (C.1.1); the power marks to external thermostats only. A virtual thermostat has no second writer: its own writes must never arm a hold. The driven selectors are cached, since `NEW_STATE` fires for every feature in the house and the check may not cost a query.
 
 ### C.0.2 The setpoint must be written on the owning device
@@ -363,8 +401,9 @@ POST /api/v1/device_feature/:selector/value
 | Hold a temperature   | `target-temperature` | the number                                 |
 | Stop the thermostat  | `mode`               | `off`                                      |
 | Start it again       | `mode`               | `heating` / `cooling`                      |
+| Switch the use       | `mode`               | the other of `heating` / `cooling` (A.4)   |
 
-The widget, scenes, MQTT, Gladys Plus and the connectors all take that one path, with the authentication and the checks of the generic route. Only the schedule CRUD stays a service API (E): a weekly programme is not the value of a feature.
+On a reversible heat pump, `heating` / `cooling` also picks the use, and on a stopped one the other use only switches it (A.4). The widget, scenes, MQTT, Gladys Plus and the connectors all take that one path, with the authentication and the checks of the generic route. Only the schedule CRUD stays a service API (E): a weekly programme is not the value of a feature.
 
 ### D.0 What `setValue` does
 
@@ -387,7 +426,7 @@ The widget, scenes, MQTT, Gladys Plus and the connectors all take that one path,
 
 **On `preset`** — the value becomes the feature's state. `schedule` clears the hold and hands the thermostat back to its programme; any other preset arms a hold on that preset's setpoint, with the same expiry rule.
 
-**On `mode`** — `off` stops the thermostat: the switch is cut (virtual), or the real device is stopped (external, C.0). Any other mode starts it again on whatever the preset or the hold currently says; on an external thermostat, the real device's running mode is written at once (C.0). One exception: a start that goes straight back to an Off point of the programme the thermostat follows, with nothing taking it off that programme — no hold still in force, no preset picked without a hold — is left to the regulation pass, so the unit is not switched on then off. The same reading of an Off point serves a unit switched on from its remote (C.0.1). A programme or a thermostat that cannot be read is no Off point.
+**On `mode`** — `off` stops the thermostat: the switch is cut (virtual), or the real device is stopped (external, C.0). Any other mode starts it again on whatever the preset or the hold currently says — except the other use on a stopped reversible heat pump, which only switches the use (A.4); on an external thermostat, the real device's running mode is written at once (C.0). One exception: a start that goes straight back to an Off point of the programme the thermostat follows, with nothing taking it off that programme — no hold still in force, no preset picked without a hold — is left to the regulation pass, so the unit is not switched on then off. The same reading of an Off point serves a unit switched on from its remote (C.0.1). A programme or a thermostat that cannot be read is no Off point.
 
 Whoever writes the mode owns the stop or the start: the marks of a stop the service made (`THERMOSTAT_SCHEDULE_STOP`, `THERMOSTAT_REMOTE_STOP_UNTIL`, `THERMOSTAT_MODULE_STOP`) are cleared. The hold, the preset and these marks are read from and cleared in the database, not on the device the write hands over, whose params may be stale.
 
@@ -585,4 +624,6 @@ On every kind of thermostat:
 - **An external thermostat that keeps its own vendor programme.** Gladys's hold and the device's programme then take turns writing the setpoint (C.0.1). Until that is handled, the edit form says to disable the programme on the vendor side.
 - **A pilot-wire module that keeps its own programme or thermostat mode** (Tuya's `program` / `thermostat` modes, Heatzy's `timer_switch`): every order the programme writes is taken as a change made on the module (C.1.1). The edit form says to disable it on the module side.
 - Multi-zone grouping, open-window _detection_ by temperature drop (as opposed to a sensor).
-- **Driving a second setpoint on an external thermostat.** A reversible Matter or Zigbee device exposes a heating _and_ a cooling setpoint; one `THERMOSTAT_TARGET_FEATURE` is written, and a house wanting both creates two thermostats. Additive.
+- **A stale unit mode on a reversible heat pump** (A.4). A report of the unit's mode taken before Gladys wrote a mode but received after that write's echo — a cloud poll in flight — switches the use back. The power has the same race. Telling them apart would need dated reports, or a grace period after each write that would also swallow a real press.
+- **An edit form left open during a switch** shows the use it loaded and is not refreshed; saved with the use changed, it saves the use it shows (A.4).
+- **Driving a second setpoint on an external thermostat.** A reversible heat pump with one setpoint is one thermostat (A.4). A Matter or Zigbee device that exposes a heating _and_ a cooling setpoint still has one `THERMOSTAT_TARGET_FEATURE` written, whatever the use, and a house wanting both creates two thermostats. Additive.
