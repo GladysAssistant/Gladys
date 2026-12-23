@@ -37,8 +37,15 @@ class EditHouseViewBox extends Component {
   // box has none, since the night image needs a house for its sun.
   nightModeConfig = enabled => {
     const config = { night_mode: enabled };
-    if (enabled && !this.props.box.house && this.state.houses && this.state.houses.length > 0) {
-      config.house = this.state.houses[0].selector;
+    if (enabled && !this.props.box.house) {
+      if (this.state.houses) {
+        if (this.state.houses.length > 0) {
+          config.house = this.state.houses[0].selector;
+        }
+      } else {
+        // houses not loaded yet: getHouses picks the first one when they arrive
+        this.houseDefaultPending = true;
+      }
     }
     return config;
   };
@@ -92,6 +99,7 @@ class EditHouseViewBox extends Component {
 
   updateHouse = e => {
     // the empty option clears the house: an empty string fails the box validation
+    this.houseDefaultPending = false;
     this.props.updateBoxConfig(this.props.x, this.props.y, { house: e.target.value || undefined });
   };
 
@@ -99,10 +107,12 @@ class EditHouseViewBox extends Component {
     try {
       const houses = await this.props.httpClient.get('/api/v1/house');
       this.setState({ houses });
-      // the night mode was turned on before the houses arrived: give it its house now
-      if (this.props.box.night_mode && !this.props.box.house && houses.length > 0) {
+      // the night mode was turned on in this editor before the houses arrived:
+      // give it its house now, unless the editor closed or a house was picked meanwhile
+      if (this.houseDefaultPending && !this.unmounted && !this.props.box.house && houses.length > 0) {
         this.props.updateBoxConfig(this.props.x, this.props.y, { house: houses[0].selector });
       }
+      this.houseDefaultPending = false;
     } catch (e) {
       console.error(e);
     }
@@ -192,6 +202,10 @@ class EditHouseViewBox extends Component {
   componentDidMount() {
     this.refreshImagePreview();
     this.getHouses();
+  }
+
+  componentWillUnmount() {
+    this.unmounted = true;
   }
 
   componentDidUpdate(previousProps) {

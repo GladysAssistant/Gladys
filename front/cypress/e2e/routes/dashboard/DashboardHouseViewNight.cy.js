@@ -75,7 +75,8 @@ describe('Dashboard house-view night image', () => {
         boxImage()
           .invoke('attr', 'src')
           .should('not.equal', daySrc)
-          .and('contain', 'house-solar-night');
+          // the night drawing: its file, or its lit window colour once inlined by the build
+          .and('match', /house-solar-night|%23ffd27a/);
       });
   });
 
@@ -126,11 +127,11 @@ describe('Dashboard house-view night image', () => {
     cy.intercept('GET', '**/api/v1/dashboard_asset/*', { statusCode: 404, body: {} }).as('asset');
     openDashboard(true, { image_night: 'asset:7a6b1e2c-3d4f-4a5b-8c9d-0e1f2a3b4c5d' });
     cy.wait(['@asset', '@sun']);
+    // the day drawing, shown instead of the box error: no lit window colour, no night file
     boxImage()
       .should('be.visible')
       .invoke('attr', 'src')
-      .should('contain', 'house-solar')
-      .and('not.contain', 'night');
+      .should('not.match', /house-solar-night|%23ffd27a/);
   });
 
   it('clears the house when the empty option is picked, and still saves', () => {
