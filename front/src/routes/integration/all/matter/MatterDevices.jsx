@@ -18,10 +18,7 @@ import DeviceFeatures from '../../../../components/device/view/DeviceFeatures';
 import ConfirmSheet from '../../../../components/mobile/ConfirmSheet';
 import { getDeviceParam, stripDeviceStatesForSave } from '../../../../utils/device';
 import withIntlAsProp from '../../../../utils/withIntlAsProp';
-import {
-  MATTER_REGROUP_ERRORS,
-  MATTER_WEBSOCKET_MESSAGE_TYPES
-} from '../../../../../../server/services/matter/utils/constants';
+import { MATTER_WEBSOCKET_MESSAGE_TYPES } from '../../../../../../server/services/matter/utils/constants';
 import { UnavailableTag } from './MatterAvailability';
 import {
   applyNodeStatus,
@@ -30,6 +27,7 @@ import {
   getDeviceAvailability,
   getDevicePath,
   getDevicesToRegroup,
+  getRegroupErrorMessage,
   keepFeatureNames,
   nameNewDevice,
   suggestDeviceName
@@ -156,18 +154,8 @@ const getDeviceIdentity = ({ id, external_id: externalId }) => ({ id, external_i
 const isSameDevice = (device, otherDevice) =>
   device.id === otherDevice.id && device.external_id === otherDevice.external_id;
 
-// Why the server refused a regroup: nothing was changed
-const REGROUP_ERROR_MESSAGES = {
-  [MATTER_REGROUP_ERRORS.DEVICES_CHANGED]: 'integration.matter.error.regroupDevicesChanged',
-  [MATTER_REGROUP_ERRORS.DEVICE_BUSY]: 'integration.matter.error.regroupDeviceBusy',
-  [MATTER_REGROUP_ERRORS.DUPLICATE_FEATURES]: 'integration.matter.error.regroupDuplicateFeatures',
-  [MATTER_REGROUP_ERRORS.CONTRACTS_OVERLAP]: 'integration.matter.error.regroupContractsOverlap'
-};
-
 const getRegroupError = error => {
-  // a conflict has its message in `error`, the other errors in `message`
-  const data = get(error, 'response.data') || {};
-  const errorMessage = REGROUP_ERROR_MESSAGES[data.error] || REGROUP_ERROR_MESSAGES[data.message];
+  const errorMessage = getRegroupErrorMessage(error);
   return errorMessage ? { errorMessage, errorDetail: null, isKnownError: true } : getMatterDeviceSaveError(error);
 };
 

@@ -1,5 +1,7 @@
 import get from 'get-value';
 
+import { MATTER_REGROUP_ERRORS } from '../../../../../../server/services/matter/utils/constants';
+
 // The endpoint path of a Matter device or feature: `matter:<nodeId>:<devicePath>[:<clusterId>...]`
 export const getNodeIdOfExternalId = externalId => externalId.split(':')[1];
 
@@ -41,6 +43,21 @@ export const getDevicesToRegroup = (pairedDevice, gladysDevices, replacedDevice)
       (!replacedDevice || gladysDevice.external_id !== replacedDevice.external_id) &&
       (gladysDevice.features || []).some(feature => featureExternalIds.has(feature.external_id))
   );
+};
+
+// Why the server refused a regroup: nothing was changed
+const REGROUP_ERROR_MESSAGES = {
+  [MATTER_REGROUP_ERRORS.DEVICES_CHANGED]: 'integration.matter.error.regroupDevicesChanged',
+  [MATTER_REGROUP_ERRORS.DEVICE_BUSY]: 'integration.matter.error.regroupDeviceBusy',
+  [MATTER_REGROUP_ERRORS.DUPLICATE_FEATURES]: 'integration.matter.error.regroupDuplicateFeatures',
+  [MATTER_REGROUP_ERRORS.CONTRACTS_OVERLAP]: 'integration.matter.error.regroupContractsOverlap'
+};
+
+// The i18n key of a refusal, undefined for any other error
+export const getRegroupErrorMessage = error => {
+  // a conflict has its message in `error`, the other errors in `message`
+  const data = get(error, 'response.data') || {};
+  return REGROUP_ERROR_MESSAGES[data.error] || REGROUP_ERROR_MESSAGES[data.message];
 };
 
 const isDevicePathUnder = (devicePath, bridgedPath) =>
