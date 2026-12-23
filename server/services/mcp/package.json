@@ -15,7 +15,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",
     "@toon-format/toon": "^2.1.0",
-    "axios": "^1.7.9",
+    "axios": "^1.23.0",
     "dayjs": "^1.11.6",
     "fastest-levenshtein": "^1.0.16",
     "zod": "^4.6.7"
