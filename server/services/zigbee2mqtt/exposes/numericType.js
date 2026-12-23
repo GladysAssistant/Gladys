@@ -88,6 +88,17 @@ const PRODUCTION_INDEX_FEATURE = {
   },
 };
 
+// The unit (L or m³) is the one published by the device
+const WATER_VOLUME_FEATURE = {
+  feature: {
+    category: DEVICE_FEATURE_CATEGORIES.VOLUME_SENSOR,
+    type: DEVICE_FEATURE_TYPES.VOLUME_SENSOR.DECIMAL,
+    unit: DEVICE_FEATURE_UNITS.LITER,
+    min: 0,
+    max: 1000000000,
+  },
+};
+
 module.exports = {
   type: 'numeric',
   writeValue: (expose, value) => {
@@ -96,6 +107,11 @@ module.exports = {
   readValue: (expose, value) => {
     if (expose.name === 'linkquality') {
       return Math.round((value * 5) / 255);
+    }
+
+    // Gladys has no L/h unit: the feature is in m³/h (see mapUnit)
+    if (expose.unit === 'L/h' && typeof value === 'number') {
+      return value / 1000;
     }
 
     return value;
@@ -1246,6 +1262,22 @@ module.exports = {
         unit: DEVICE_FEATURE_UNITS.LITER,
         min: 0,
         max: 1000000,
+      },
+    },
+    // Water meters, with or without a valve
+    // https://www.zigbee2mqtt.io/devices/TS0601_water_meter.html
+    // https://www.zigbee2mqtt.io/devices/TS0601_water_valve.html
+    water_consumed: WATER_VOLUME_FEATURE,
+    reverse_water_consumed: WATER_VOLUME_FEATURE,
+    month_consumption: WATER_VOLUME_FEATURE,
+    daily_consumption: WATER_VOLUME_FEATURE,
+    flow_rate: {
+      feature: {
+        category: DEVICE_FEATURE_CATEGORIES.FLOW_SENSOR,
+        type: DEVICE_FEATURE_TYPES.FLOW_SENSOR.DECIMAL,
+        unit: DEVICE_FEATURE_UNITS.CUBIC_METER_PER_HOUR,
+        min: 0,
+        max: 100,
       },
     },
   },

@@ -1,0 +1,290 @@
+{
+  "name": "TS0601_water_valve device",
+  "mqttDevice": {
+    "definition": {
+      "description": "Ultrasonic water meter valve",
+      "exposes": [
+        {
+          "type": "switch",
+          "features": [
+            {
+              "name": "state",
+              "label": "State",
+              "access": 3,
+              "type": "binary",
+              "property": "state",
+              "description": "On/off state of the switch",
+              "value_on": "ON",
+              "value_off": "OFF",
+              "value_toggle": "TOGGLE"
+            }
+          ]
+        },
+        {
+          "name": "water_consumed",
+          "label": "Water consumed",
+          "access": 1,
+          "type": "numeric",
+          "property": "water_consumed",
+          "description": "Total water consumption",
+          "unit": "L",
+          "value_min": 0,
+          "value_step": 0.001
+        },
+        {
+          "name": "reverse_water_consumed",
+          "label": "Reverse water consumed",
+          "access": 1,
+          "type": "numeric",
+          "property": "reverse_water_consumed",
+          "description": "Total reverse water consumption",
+          "unit": "L",
+          "value_min": 0,
+          "value_step": 0.001
+        },
+        {
+          "name": "month_consumption",
+          "label": "Month consumption",
+          "access": 1,
+          "type": "numeric",
+          "property": "month_consumption",
+          "description": "month consumption",
+          "unit": "L",
+          "value_min": 0,
+          "value_step": 0.001
+        },
+        {
+          "name": "daily_consumption",
+          "label": "Daily consumption",
+          "access": 1,
+          "type": "numeric",
+          "property": "daily_consumption",
+          "description": "daily consumption",
+          "unit": "L",
+          "value_min": 0,
+          "value_step": 0.001
+        },
+        {
+          "name": "flow_rate",
+          "label": "Flow rate",
+          "access": 1,
+          "type": "numeric",
+          "property": "flow_rate",
+          "description": "Instantaneous water flow rate",
+          "unit": "L/h"
+        },
+        {
+          "name": "auto_clean",
+          "label": "Auto clean",
+          "access": 3,
+          "type": "binary",
+          "property": "auto_clean",
+          "description": "Auto clean",
+          "value_on": "ON",
+          "value_off": "OFF"
+        },
+        {
+          "name": "temperature",
+          "label": "Temperature",
+          "access": 1,
+          "type": "numeric",
+          "property": "temperature",
+          "description": "Measured temperature value",
+          "unit": "°C"
+        },
+        {
+          "name": "voltage",
+          "label": "Voltage",
+          "access": 1,
+          "type": "numeric",
+          "property": "voltage",
+          "description": "Voltage of the battery in millivolts",
+          "unit": "mV",
+          "category": "diagnostic"
+        },
+        {
+          "name": "meter_id",
+          "label": "Meter id",
+          "access": 1,
+          "type": "text",
+          "property": "meter_id",
+          "description": "Meter identification number"
+        },
+        {
+          "name": "faults",
+          "label": "Faults",
+          "access": 1,
+          "type": "text",
+          "property": "faults",
+          "description": "Active fault status"
+        },
+        {
+          "name": "report_period",
+          "label": "Report period",
+          "access": 3,
+          "type": "enum",
+          "property": "report_period",
+          "description": "Report period",
+          "values": ["1h", "2h", "3h", "4h", "6h", "8h", "12h", "24h"]
+        }
+      ],
+      "model": "TS0601_water_valve",
+      "options": [],
+      "supports_ota": false,
+      "vendor": "Tuya"
+    },
+    "friendly_name": "TS0601_water_valve device"
+  },
+  "gladysDevice": {
+    "name": "TS0601_water_valve device",
+    "model": "TS0601_water_valve",
+    "external_id": "zigbee2mqtt:TS0601_water_valve device",
+    "features": [
+      {
+        "read_only": false,
+        "has_feedback": true,
+        "category": "switch",
+        "type": "binary",
+        "min": 0,
+        "max": 1,
+        "unit": null,
+        "name": "State",
+        "external_id": "zigbee2mqtt:TS0601_water_valve device:switch:binary:state",
+        "selector": "zigbee2mqtt-ts0601-water-valve-device-switch-binary-state"
+      },
+      {
+        "read_only": true,
+        "has_feedback": false,
+        "min": 0,
+        "max": 1000000000,
+        "category": "volume-sensor",
+        "type": "decimal",
+        "unit": "liter",
+        "name": "Water consumed",
+        "external_id": "zigbee2mqtt:TS0601_water_valve device:volume-sensor:decimal:water_consumed",
+        "selector": "zigbee2mqtt-ts0601-water-valve-device-volume-sensor-decimal-water-consumed"
+      },
+      {
+        "read_only": true,
+        "has_feedback": false,
+        "min": 0,
+        "max": 1000000000,
+        "category": "volume-sensor",
+        "type": "decimal",
+        "unit": "liter",
+        "name": "Reverse water consumed",
+        "external_id": "zigbee2mqtt:TS0601_water_valve device:volume-sensor:decimal:reverse_water_consumed",
+        "selector": "zigbee2mqtt-ts0601-water-valve-device-volume-sensor-decimal-reverse-water-consumed"
+      },
+      {
+        "read_only": true,
+        "has_feedback": false,
+        "min": 0,
+        "max": 1000000000,
+        "category": "volume-sensor",
+        "type": "decimal",
+        "unit": "liter",
+        "name": "Month consumption",
+        "external_id": "zigbee2mqtt:TS0601_water_valve device:volume-sensor:decimal:month_consumption",
+        "selector": "zigbee2mqtt-ts0601-water-valve-device-volume-sensor-decimal-month-consumption"
+      },
+      {
+        "read_only": true,
+        "has_feedback": false,
+        "min": 0,
+        "max": 1000000000,
+        "category": "volume-sensor",
+        "type": "decimal",
+        "unit": "liter",
+        "name": "Daily consumption",
+        "external_id": "zigbee2mqtt:TS0601_water_valve device:volume-sensor:decimal:daily_consumption",
+        "selector": "zigbee2mqtt-ts0601-water-valve-device-volume-sensor-decimal-daily-consumption"
+      },
+      {
+        "read_only": true,
+        "has_feedback": false,
+        "min": 0,
+        "max": 100,
+        "category": "flow-sensor",
+        "type": "decimal",
+        "unit": "cubic-meter-per-hour",
+        "name": "Flow rate",
+        "external_id": "zigbee2mqtt:TS0601_water_valve device:flow-sensor:decimal:flow_rate",
+        "selector": "zigbee2mqtt-ts0601-water-valve-device-flow-sensor-decimal-flow-rate"
+      },
+      {
+        "read_only": true,
+        "has_feedback": false,
+        "min": -100,
+        "max": 150,
+        "category": "temperature-sensor",
+        "type": "decimal",
+        "unit": "celsius",
+        "name": "Temperature",
+        "external_id": "zigbee2mqtt:TS0601_water_valve device:temperature-sensor:decimal:temperature",
+        "selector": "zigbee2mqtt-ts0601-water-valve-device-temperature-sensor-decimal-temperature"
+      },
+      {
+        "read_only": true,
+        "has_feedback": false,
+        "min": 0,
+        "max": 10000,
+        "category": "switch",
+        "type": "voltage",
+        "unit": "millivolt",
+        "name": "Voltage",
+        "external_id": "zigbee2mqtt:TS0601_water_valve device:switch:voltage:voltage",
+        "selector": "zigbee2mqtt-ts0601-water-valve-device-switch-voltage-voltage"
+      }
+    ],
+    "should_poll": false,
+    "service_id": "a4c859f0-32d2-46b7-8f5a-3285960f498a"
+  },
+  "values": [
+    {
+      "internal": 1,
+      "external": "ON",
+      "property": "state"
+    },
+    {
+      "internal": 0,
+      "external": "OFF",
+      "property": "state"
+    },
+    {
+      "internal": 12345,
+      "external": 12345,
+      "property": "water_consumed"
+    },
+    {
+      "internal": 3210,
+      "external": 3210,
+      "property": "month_consumption"
+    },
+    {
+      "internal": 123,
+      "external": 123,
+      "property": "daily_consumption"
+    },
+    {
+      "internal": 0.36,
+      "external": 360,
+      "property": "flow_rate"
+    },
+    {
+      "internal": 0,
+      "external": 0,
+      "property": "flow_rate"
+    },
+    {
+      "internal": null,
+      "external": null,
+      "property": "flow_rate"
+    },
+    {
+      "internal": 2,
+      "external": 2,
+      "property": "reverse_water_consumed"
+    }
+  ]
+}

@@ -34,9 +34,12 @@ function mapUnit(deviceUnit, featureUnit) {
     case 'VArh':
       return DEVICE_FEATURE_UNITS.VOLT_AMPERE_REACTIVE;
     case 'm³/h':
+    case 'L/h': // converted to m³/h when the value is read (see exposes/numericType.js)
       return DEVICE_FEATURE_UNITS.CUBIC_METER_PER_HOUR;
     case 'm³/s':
       return DEVICE_FEATURE_UNITS.CUBIC_METER_PER_SECOND;
+    case 'm³':
+      return DEVICE_FEATURE_UNITS.CUBIC_METER;
     case 'L':
       return DEVICE_FEATURE_UNITS.LITER;
     case 's':
