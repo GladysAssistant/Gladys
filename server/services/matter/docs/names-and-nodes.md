@@ -93,14 +93,20 @@ stays one device per bridged device. A bridged device is an endpoint carrying
   would delete the others from its device. The products read in full are published (a bridged device
   that fails does not hide the bridged devices read before it), and the error goes up.
 - The devices added before, one per endpoint, keep working as they are. The paired device of their
-  product offers to regroup them: once the user confirms, the devices holding its features are
-  deleted, with their history, then the product device is added; their features keep their selector
-  (the scenes and the dashboards using them still work), and the name, the history setting and the
-  electric meter the user chose. Only the devices the confirmation names are deleted: when another
-  one holds a feature of the product by then, nothing is deleted and the user is asked again. A
-  device already in Gladys under the `external_id` of the product is updated instead (A.3) and keeps
-  its history. A device with too many states is deleted in the background (`device.destroy`): the
-  regroup stops there, and the user saves the paired device again once it is gone.
+  product offers to regroup them. Once the user confirms, `POST /api/v1/service/matter/regroup`
+  moves all their features to one of them, then the paired device is saved on it (A.3). The device
+  kept is the one the paired device updates or replaces, else any of them; it keeps its name.
+  - A feature moves with its id: its history, its selector (the scenes and the dashboards using it
+    still work), its name and its settings follow. So do the energy contracts of its device.
+  - The devices left empty are deleted. A scene acting on one of them as a whole, not on a feature,
+    is not rewritten: it would act on the first switch or light of the product, like the scenes
+    acting on the device kept. The confirmation asks to check these scenes.
+  - A link between the energy features of two of these devices would become a derived link
+    (`docs/specs/energy-hierarchy.md`, B): the feature hangs under the meter above them instead.
+  - All or nothing, in one transaction. Nothing changes when a device is not the one the user
+    confirmed anymore (`id` and `external_id`), is being deleted or migrated, when two of them hold
+    the same feature (a device paired again, then added a second time), or when their energy
+    contracts overlap.
 
 ## B. Node status and unavailable devices
 
