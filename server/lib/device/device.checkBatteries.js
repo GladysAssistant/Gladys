@@ -3,6 +3,29 @@ const logger = require('../../utils/logger');
 const { SYSTEM_VARIABLE_NAMES, DEVICE_FEATURE_CATEGORIES, USER_ROLE } = require('../../utils/constants');
 const { isSystemVariableEnabled } = require('../../utils/systemVariable');
 
+const FALLBACK_LANGUAGE = 'en';
+
+/**
+ * @description Get the warning in the language of an admin, in English when
+ * the brain has no answers in that language (the brain answers exist in
+ * en / fr / es, the interface has more languages).
+ * @param {object} brain - The brain instance.
+ * @param {string} language - The language of the admin.
+ * @param {string} intent - The brain intent.
+ * @param {object} context - The context of the message.
+ * @returns {string} The message.
+ * @example
+ * getReply(this.brain, 'de', 'battery-level-is-low.success', context);
+ */
+function getReply(brain, language, intent, context) {
+  try {
+    return brain.getReply(language, intent, context);
+  } catch (e) {
+    logger.debug(`No "${intent}" answer in language ${language}, falling back to English`);
+    return brain.getReply(FALLBACK_LANGUAGE, intent, context);
+  }
+}
+
 /**
  * @description Check battery level and warn if needed.
  * @returns {Promise} Resolve when finished.
@@ -35,7 +58,7 @@ async function checkBatteries() {
     });
     await Promise.each(lowBatteryFeatures, async (feature) => {
       await Promise.each(admins, async (admin) => {
-        const message = this.brain.getReply(admin.language, 'battery-threshold.success', {
+        const message = getReply(this.brain, admin.language, 'battery-threshold.success', {
           device: {
             name: device.name,
           },
@@ -65,7 +88,7 @@ async function checkBatteries() {
     });
     await Promise.each(batteryLowFeatures, async () => {
       await Promise.each(admins, async (admin) => {
-        const message = this.brain.getReply(admin.language, 'battery-level-is-low.success', {
+        const message = getReply(this.brain, admin.language, 'battery-level-is-low.success', {
           device: {
             name: device.name,
           },

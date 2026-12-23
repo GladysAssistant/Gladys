@@ -477,6 +477,7 @@ const AVAILABLE_LANGUAGES = {
   FR: 'fr',
   DE: 'de',
   ES: 'es',
+  JA: 'ja',
 };
 
 const SESSION_TOKEN_TYPES = {

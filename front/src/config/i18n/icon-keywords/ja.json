@@ -1,0 +1,1890 @@
+{
+  "activity": {
+    "keywords": "脈拍 心拍 グラフ 波形 活動",
+    "label": "アクティビティ"
+  },
+  "air-vent": {
+    "keywords": "換気 換気口 空調 エアコン ダクト 送風",
+    "label": "通気口"
+  },
+  "airplay": {
+    "keywords": "ストリーミング 画面 ミラーリング キャスト 画面共有",
+    "label": "AirPlay"
+  },
+  "alarm-clock": {
+    "keywords": "起床 朝 アラーム 目覚まし 時計",
+    "label": "目覚まし時計"
+  },
+  "alarm-clock-check": {
+    "keywords": "完了 確認済み 設定済み アラーム 目覚まし",
+    "label": "目覚まし時計 (確認)"
+  },
+  "alarm-smoke": {
+    "keywords": "火災 火事 煙 感知器 火災報知器 警報",
+    "label": "煙警報器"
+  },
+  "alert-circle": {
+    "keywords": "警告 エラー 注意 アラート 感嘆符",
+    "label": "警告 (丸)"
+  },
+  "alert-octagon": {
+    "keywords": "警告 停止 危険 ストップ 注意",
+    "label": "警告 (八角形)"
+  },
+  "alert-triangle": {
+    "keywords": "警告 注意 危険 アラート 三角",
+    "label": "警告 (三角)"
+  },
+  "align-center": {
+    "keywords": "テキスト 文字 中央 センター 整列",
+    "label": "中央揃え"
+  },
+  "align-justify": {
+    "keywords": "テキスト 文字 均等 整列 両端",
+    "label": "両端揃え"
+  },
+  "align-left": {
+    "keywords": "テキスト 文字 左 レフト 整列",
+    "label": "左揃え"
+  },
+  "align-right": {
+    "keywords": "テキスト 文字 右 ライト 整列",
+    "label": "右揃え"
+  },
+  "anchor": {
+    "keywords": "船 港 いかり アンカー 海",
+    "label": "錨"
+  },
+  "antenna": {
+    "keywords": "電波 信号 ラジオ 受信 シグナル",
+    "label": "アンテナ"
+  },
+  "aperture": {
+    "keywords": "カメラ レンズ 写真 絞り 撮影",
+    "label": "絞り"
+  },
+  "apple": {
+    "keywords": "りんご 果物 フルーツ 食べ物 健康",
+    "label": "リンゴ"
+  },
+  "armchair": {
+    "keywords": "リビング 椅子 イス 座席 ソファ 肘掛け",
+    "label": "ひじ掛け椅子"
+  },
+  "arrow-down": {
+    "keywords": "下 下げる 降りる 矢印 ダウン",
+    "label": "下矢印"
+  },
+  "arrow-down-circle": {
+    "keywords": "下 下げる 降りる 矢印 ダウン",
+    "label": "下矢印 (丸)"
+  },
+  "arrow-down-left": {
+    "keywords": "左下 下 降りる 矢印 斜め",
+    "label": "左下矢印"
+  },
+  "arrow-down-right": {
+    "keywords": "右下 下 降りる 矢印 斜め",
+    "label": "右下矢印"
+  },
+  "arrow-left": {
+    "keywords": "戻る 左 矢印 レフト",
+    "label": "左矢印"
+  },
+  "arrow-left-circle": {
+    "keywords": "戻る 前へ 左 矢印 前",
+    "label": "左矢印 (丸)"
+  },
+  "arrow-right": {
+    "keywords": "次へ 進む 右 矢印 ライト",
+    "label": "右矢印"
+  },
+  "arrow-right-circle": {
+    "keywords": "次へ 進む 右 矢印 次",
+    "label": "右矢印 (丸)"
+  },
+  "arrow-up": {
+    "keywords": "上 上げる 上昇 矢印 アップ",
+    "label": "上矢印"
+  },
+  "arrow-up-circle": {
+    "keywords": "上 上げる 上昇 矢印 アップ",
+    "label": "上矢印 (丸)"
+  },
+  "arrow-up-left": {
+    "keywords": "左上 上 上昇 矢印 斜め",
+    "label": "左上矢印"
+  },
+  "arrow-up-right": {
+    "keywords": "右上 上 上昇 矢印 斜め",
+    "label": "右上矢印"
+  },
+  "at-sign": {
+    "keywords": "メール メンション アット 宛先 @",
+    "label": "アットマーク"
+  },
+  "audio-lines": {
+    "keywords": "波形 音 サウンド オーディオ 音声",
+    "label": "音声波形"
+  },
+  "award": {
+    "keywords": "賞品 メダル トロフィー 報酬 表彰 勲章",
+    "label": "賞"
+  },
+  "baby": {
+    "keywords": "子供 子ども ベビー 乳児 保育 育児",
+    "label": "赤ちゃん"
+  },
+  "backpack": {
+    "keywords": "リュック 鞄 かばん 学校 旅行 カバン",
+    "label": "バックパック"
+  },
+  "badge-check": {
+    "keywords": "認証 確認済み 認定 信頼 バッジ チェック",
+    "label": "認証バッジ"
+  },
+  "ban": {
+    "keywords": "禁止 ブロック 不可 だめ 使用不可",
+    "label": "禁止"
+  },
+  "banknote": {
+    "keywords": "お金 現金 支払い 札 お札 キャッシュ",
+    "label": "紙幣"
+  },
+  "bar-chart": {
+    "keywords": "グラフ 統計 チャート 集計 データ",
+    "label": "棒グラフ"
+  },
+  "bar-chart-2": {
+    "keywords": "グラフ 統計 チャート 集計 データ",
+    "label": "棒グラフ (2)"
+  },
+  "bath": {
+    "keywords": "浴室 お風呂 風呂 バス 入浴 浴槽",
+    "label": "バスタブ"
+  },
+  "battery": {
+    "keywords": "電池 電力 エネルギー 充電 蓄電池",
+    "label": "バッテリー"
+  },
+  "battery-charging": {
+    "keywords": "電池 電力 エネルギー 充電 充電中",
+    "label": "バッテリー (充電中)"
+  },
+  "battery-full": {
+    "keywords": "充電量 電力 電池 満タン 満充電 残量",
+    "label": "バッテリー (満充電)"
+  },
+  "battery-low": {
+    "keywords": "充電量 空 電池 残量 少ない 電池切れ",
+    "label": "バッテリー (残量わずか)"
+  },
+  "battery-medium": {
+    "keywords": "充電量 半分 電池 残量 中",
+    "label": "バッテリー (半分)"
+  },
+  "battery-warning": {
+    "keywords": "充電量 故障 電池 残量 異常 警告",
+    "label": "バッテリー (警告)"
+  },
+  "bed": {
+    "keywords": "寝室 睡眠 夜 就寝 寝る 寝具",
+    "label": "ベッド"
+  },
+  "bed-double": {
+    "keywords": "寝室 夫婦 カップル ベッド 睡眠 二人",
+    "label": "ダブルベッド"
+  },
+  "bed-single": {
+    "keywords": "寝室 子供 子ども ベッド 睡眠 一人",
+    "label": "シングルベッド"
+  },
+  "beer": {
+    "keywords": "飲み物 お酒 アルコール ジョッキ 酒",
+    "label": "ビール"
+  },
+  "bell": {
+    "keywords": "通知 アラーム 鐘 呼び出し お知らせ 呼び鈴",
+    "label": "ベル"
+  },
+  "bell-dot": {
+    "keywords": "未読 通知 アラート バッジ お知らせ ベル",
+    "label": "ベル (未読)"
+  },
+  "bell-off": {
+    "keywords": "通知 ミュート 消音 サイレント 通知オフ",
+    "label": "ベル (オフ)"
+  },
+  "bell-ring": {
+    "keywords": "アラーム ドアベル 通知 呼び出し 呼び鈴 チャイム",
+    "label": "ベル (鳴動)"
+  },
+  "bike": {
+    "keywords": "バイク サイクリング 自転車 チャリ 運動",
+    "label": "自転車"
+  },
+  "bird": {
+    "keywords": "ペット 動物 小鳥 とり バード",
+    "label": "鳥"
+  },
+  "blinds": {
+    "keywords": "ローラーシャッター 日よけ 窓 シェード シャッター カーテン",
+    "label": "ブラインド"
+  },
+  "bluetooth": {
+    "keywords": "ワイヤレス 無線 ブルートゥース ペアリング",
+    "label": "Bluetooth"
+  },
+  "bluetooth-connected": {
+    "keywords": "ペアリング 無線 ワイヤレス ブルートゥース 接続",
+    "label": "Bluetooth (接続中)"
+  },
+  "bold": {
+    "keywords": "テキスト 書式 文字 ボールド 強調",
+    "label": "太字"
+  },
+  "bone": {
+    "keywords": "犬 ペット おやつ ホネ 動物",
+    "label": "骨"
+  },
+  "book": {
+    "keywords": "読書 読む 書籍 ブック 図書",
+    "label": "本"
+  },
+  "book-open": {
+    "keywords": "読書 読む 書籍 ブック 図書",
+    "label": "開いた本"
+  },
+  "bookmark": {
+    "keywords": "お気に入り 保存 しおり 栞",
+    "label": "ブックマーク"
+  },
+  "bot": {
+    "keywords": "AI アシスタント 自動化 ロボット チャットボット",
+    "label": "ボット"
+  },
+  "box": {
+    "keywords": "パッケージ 立方体 ボックス 荷物 段ボール",
+    "label": "箱"
+  },
+  "brain": {
+    "keywords": "AI 知能 考える 頭脳 思考 ブレイン",
+    "label": "脳"
+  },
+  "brick-wall": {
+    "keywords": "壁 石積み 塀 フェンス レンガ 煉瓦",
+    "label": "レンガの壁"
+  },
+  "briefcase": {
+    "keywords": "仕事 職場 鞄 かばん ビジネス 出勤",
+    "label": "ブリーフケース"
+  },
+  "brush-cleaning": {
+    "keywords": "掃除機 家事 クリーニング 清掃 ブラシ そうじ",
+    "label": "掃除"
+  },
+  "building": {
+    "keywords": "オフィス ビル 会社 建築 マンション",
+    "label": "建物"
+  },
+  "bus": {
+    "keywords": "交通 公共交通 乗り物 路線バス 通勤",
+    "label": "バス"
+  },
+  "cable": {
+    "keywords": "配線 コネクタ コード 電線 プラグ",
+    "label": "ケーブル"
+  },
+  "cake": {
+    "keywords": "誕生日 デザート 食べ物 お菓子 スイーツ",
+    "label": "ケーキ"
+  },
+  "cake-slice": {
+    "keywords": "デザート 食べ物 お菓子 スイーツ ショートケーキ",
+    "label": "ケーキ (カット)"
+  },
+  "calendar": {
+    "keywords": "日付 予定 スケジュール 日程 暦",
+    "label": "カレンダー"
+  },
+  "calendar-check": {
+    "keywords": "完了 確認済み 予定 スケジュール チェック",
+    "label": "カレンダー (確認)"
+  },
+  "calendar-clock": {
+    "keywords": "予定 時間 予約 スケジュール 日時",
+    "label": "カレンダー (時刻)"
+  },
+  "calendar-days": {
+    "keywords": "月 予定 日付 スケジュール 月間",
+    "label": "カレンダー (日付)"
+  },
+  "camera": {
+    "keywords": "写真 画像 撮影 写真機 フォト",
+    "label": "カメラ"
+  },
+  "camera-off": {
+    "keywords": "写真 無効 カメラオフ 停止 撮影禁止",
+    "label": "カメラ (オフ)"
+  },
+  "car": {
+    "keywords": "自動車 乗り物 運転 ガレージ クルマ 駐車",
+    "label": "車"
+  },
+  "car-front": {
+    "keywords": "自動車 乗り物 運転 ガレージ クルマ 駐車",
+    "label": "車 (正面)"
+  },
+  "caravan": {
+    "keywords": "キャンピングカー トレーラー 休暇 旅行 キャンプ",
+    "label": "キャンピングトレーラー"
+  },
+  "carrot": {
+    "keywords": "人参 野菜 食べ物 庭 にんじん 菜園",
+    "label": "ニンジン"
+  },
+  "cast": {
+    "keywords": "画面 ストリーミング テレビ ミラーリング 画面共有",
+    "label": "キャスト"
+  },
+  "cat": {
+    "keywords": "ペット 動物 ネコ キャット",
+    "label": "猫"
+  },
+  "cctv": {
+    "keywords": "セキュリティ カメラ 監視 監視カメラ 見守り",
+    "label": "防犯カメラ"
+  },
+  "check": {
+    "keywords": "完了 有効 OK はい 確認 正常",
+    "label": "チェック"
+  },
+  "check-circle": {
+    "keywords": "完了 有効 OK 成功 確認 正常",
+    "label": "チェック (丸)"
+  },
+  "check-square": {
+    "keywords": "完了 有効 チェックボックス 確認 選択",
+    "label": "チェック (四角)"
+  },
+  "chef-hat": {
+    "keywords": "キッチン 料理 シェフ 調理 台所 コック",
+    "label": "コック帽"
+  },
+  "chevron-down": {
+    "keywords": "展開 ドロップダウン 開く 下 矢印",
+    "label": "シェブロン (下)"
+  },
+  "chevron-left": {
+    "keywords": "前へ 戻る 左 矢印 前",
+    "label": "シェブロン (左)"
+  },
+  "chevron-right": {
+    "keywords": "次へ 進む 右 矢印 次",
+    "label": "シェブロン (右)"
+  },
+  "chevron-up": {
+    "keywords": "折りたたむ 閉じる 上 矢印",
+    "label": "シェブロン (上)"
+  },
+  "chevrons-down": {
+    "keywords": "二重 ダブル 下 矢印 下へ",
+    "label": "二重シェブロン (下)"
+  },
+  "chevrons-left": {
+    "keywords": "二重 ダブル 左 矢印 左へ",
+    "label": "二重シェブロン (左)"
+  },
+  "chevrons-right": {
+    "keywords": "二重 ダブル 右 矢印 右へ",
+    "label": "二重シェブロン (右)"
+  },
+  "chevrons-up": {
+    "keywords": "二重 ダブル 上 矢印 上へ",
+    "label": "二重シェブロン (上)"
+  },
+  "chrome": {
+    "keywords": "ブラウザ グーグル クローム ウェブ",
+    "label": "Chrome"
+  },
+  "circle": {
+    "keywords": "丸 形 図形 サークル 円形",
+    "label": "円"
+  },
+  "clapperboard": {
+    "keywords": "映画 フィルム 動画 撮影 ムービー",
+    "label": "カチンコ"
+  },
+  "clipboard": {
+    "keywords": "貼り付け コピー ペースト メモ 書類",
+    "label": "クリップボード"
+  },
+  "clock": {
+    "keywords": "時間 時刻 時 クロック",
+    "label": "時計"
+  },
+  "cloud": {
+    "keywords": "天気 空 くもり 曇り クラウド",
+    "label": "雲"
+  },
+  "cloud-drizzle": {
+    "keywords": "天気 雨 小雨 霧雨 しとしと",
+    "label": "雲 (小雨)"
+  },
+  "cloud-fog": {
+    "keywords": "霧 もや 天気 靄 視界不良",
+    "label": "雲 (霧)"
+  },
+  "cloud-hail": {
+    "keywords": "天気 嵐 ひょう 雹 あられ",
+    "label": "雲 (雹)"
+  },
+  "cloud-lightning": {
+    "keywords": "天気 嵐 雷 稲妻 雷雨 落雷",
+    "label": "雲 (雷)"
+  },
+  "cloud-moon": {
+    "keywords": "曇り 夜 天気 くもり 月夜",
+    "label": "雲と月"
+  },
+  "cloud-moon-rain": {
+    "keywords": "夜 天気 雨 夜の雨 月夜",
+    "label": "雲と月 (雨)"
+  },
+  "cloud-off": {
+    "keywords": "切断 未接続 オフライン クラウド 接続なし",
+    "label": "クラウド (オフ)"
+  },
+  "cloud-rain": {
+    "keywords": "天気 雨 降雨 雨雲",
+    "label": "雲 (雨)"
+  },
+  "cloud-snow": {
+    "keywords": "天気 冬 雪 降雪 雪雲",
+    "label": "雲 (雪)"
+  },
+  "cloud-sun": {
+    "keywords": "晴れ時々曇り 天気 くもり 薄曇り 晴れ",
+    "label": "雲と太陽"
+  },
+  "cloud-sun-rain": {
+    "keywords": "にわか雨 天気 雨 晴れ間 天気雨",
+    "label": "雲と太陽 (雨)"
+  },
+  "code": {
+    "keywords": "開発 プログラミング ソース 開発者 プログラム",
+    "label": "コード"
+  },
+  "codepen": {
+    "keywords": "開発 開発者 コード プログラミング",
+    "label": "CodePen"
+  },
+  "coffee": {
+    "keywords": "飲み物 熱い カップ 朝 珈琲 喫茶",
+    "label": "コーヒー"
+  },
+  "command": {
+    "keywords": "キー Mac ショートカット キーボード 操作",
+    "label": "コマンド"
+  },
+  "compass": {
+    "keywords": "方角 方向 ナビ ナビゲーション 方位 羅針盤",
+    "label": "コンパス"
+  },
+  "cooking-pot": {
+    "keywords": "キッチン 料理 調理 フライパン 台所 なべ",
+    "label": "鍋"
+  },
+  "copy": {
+    "keywords": "複製 複写 コピペ 写し",
+    "label": "コピー"
+  },
+  "corner-down-left": {
+    "keywords": "戻る エンター 分岐 リターン 改行",
+    "label": "左下へ折れる矢印"
+  },
+  "corner-down-right": {
+    "keywords": "分岐 折れ線 右下 矢印 曲がる",
+    "label": "右下へ折れる矢印"
+  },
+  "corner-left-down": {
+    "keywords": "分岐 折れ線 左 矢印 曲がる",
+    "label": "左から下へ折れる矢印"
+  },
+  "corner-left-up": {
+    "keywords": "分岐 折れ線 左 矢印 曲がる",
+    "label": "左から上へ折れる矢印"
+  },
+  "corner-right-down": {
+    "keywords": "分岐 折れ線 右 矢印 曲がる",
+    "label": "右から下へ折れる矢印"
+  },
+  "corner-right-up": {
+    "keywords": "分岐 折れ線 右 矢印 曲がる",
+    "label": "右から上へ折れる矢印"
+  },
+  "corner-up-left": {
+    "keywords": "分岐 折れ線 左上 矢印 曲がる",
+    "label": "左上へ折れる矢印"
+  },
+  "corner-up-right": {
+    "keywords": "分岐 折れ線 右上 矢印 曲がる",
+    "label": "右上へ折れる矢印"
+  },
+  "cpu": {
+    "keywords": "プロセッサ チップ コンピュータ 半導体 演算",
+    "label": "CPU"
+  },
+  "credit-card": {
+    "keywords": "支払い 銀行 お金 決済 カード",
+    "label": "クレジットカード"
+  },
+  "croissant": {
+    "keywords": "朝食 パン ベーカリー 食べ物 パン屋",
+    "label": "クロワッサン"
+  },
+  "crop": {
+    "keywords": "画像 切り抜き 切り取り 写真 クロップ",
+    "label": "トリミング"
+  },
+  "crosshair": {
+    "keywords": "ターゲット 狙う 精密 十字 標的",
+    "label": "照準"
+  },
+  "cup-soda": {
+    "keywords": "飲み物 冷たい グラス ジュース ドリンク",
+    "label": "ソーダカップ"
+  },
+  "database": {
+    "keywords": "ストレージ データ サーバー 保存 DB",
+    "label": "データベース"
+  },
+  "delete": {
+    "keywords": "バックスペース 消す 取り消し 消去 デリート",
+    "label": "削除"
+  },
+  "disc": {
+    "keywords": "CD DVD 音楽 アルバム 円盤",
+    "label": "ディスク"
+  },
+  "disc-3": {
+    "keywords": "音楽 アルバム ターンテーブル レコード アナログ",
+    "label": "レコード盤"
+  },
+  "dog": {
+    "keywords": "ペット 動物 イヌ ドッグ 愛犬",
+    "label": "犬"
+  },
+  "dollar-sign": {
+    "keywords": "お金 通貨 価格 ドル 料金",
+    "label": "ドル記号"
+  },
+  "door-closed": {
+    "keywords": "玄関 扉 ドア 閉まっている 入口",
+    "label": "閉じたドア"
+  },
+  "door-closed-locked": {
+    "keywords": "安全 玄関 鍵 施錠 ロック 扉",
+    "label": "施錠されたドア"
+  },
+  "door-open": {
+    "keywords": "玄関 扉 ドア 開いている 入口",
+    "label": "開いたドア"
+  },
+  "download": {
+    "keywords": "保存 取得 ダウンロード 受信",
+    "label": "ダウンロード"
+  },
+  "download-cloud": {
+    "keywords": "保存 取得 ダウンロード クラウド",
+    "label": "クラウドからダウンロード"
+  },
+  "drill": {
+    "keywords": "工具 DIY ねじ 電動工具 穴あけ",
+    "label": "ドリル"
+  },
+  "droplet": {
+    "keywords": "水 湿度 雨 しずく 雫",
+    "label": "水滴"
+  },
+  "droplets": {
+    "keywords": "水 湿度 雨 しずく 雫",
+    "label": "水滴 (複数)"
+  },
+  "dumbbell": {
+    "keywords": "ジム スポーツ フィットネス 筋トレ トレーニング",
+    "label": "ダンベル"
+  },
+  "edit": {
+    "keywords": "修正 書く 変更 エディット",
+    "label": "編集"
+  },
+  "edit-2": {
+    "keywords": "鉛筆 書く 修正 変更 ペン",
+    "label": "編集 (2)"
+  },
+  "edit-3": {
+    "keywords": "ペン 書く 修正 変更 鉛筆",
+    "label": "編集 (3)"
+  },
+  "egg": {
+    "keywords": "食べ物 朝食 料理 たまご タマゴ",
+    "label": "卵"
+  },
+  "euro": {
+    "keywords": "お金 通貨 価格 ユーロ 料金",
+    "label": "ユーロ記号"
+  },
+  "external-link": {
+    "keywords": "開く 新しいタブ 別タブ リンク 外部",
+    "label": "外部リンク"
+  },
+  "eye": {
+    "keywords": "見る 表示 可視 閲覧 監視",
+    "label": "目"
+  },
+  "eye-off": {
+    "keywords": "隠す 非表示 見えない 表示しない 隠れる",
+    "label": "目 (非表示)"
+  },
+  "facebook": {
+    "keywords": "SNS ソーシャル ネットワーク フェイスブック",
+    "label": "Facebook"
+  },
+  "fan": {
+    "keywords": "冷却 送風 風 ファン 換気",
+    "label": "扇風機"
+  },
+  "fast-forward": {
+    "keywords": "メディア 次へ 速度 再生 倍速",
+    "label": "早送り"
+  },
+  "feather": {
+    "keywords": "羽 軽い 書く 羽根ペン 鳥の羽",
+    "label": "羽根"
+  },
+  "fence": {
+    "keywords": "庭 柵 囲い 塀 垣根",
+    "label": "フェンス"
+  },
+  "file": {
+    "keywords": "書類 文書 ドキュメント 資料",
+    "label": "ファイル"
+  },
+  "file-minus": {
+    "keywords": "書類 文書 削除 ファイル 取り除く",
+    "label": "ファイル (削除)"
+  },
+  "file-plus": {
+    "keywords": "書類 文書 追加 新規 作成 ファイル",
+    "label": "ファイル (追加)"
+  },
+  "file-text": {
+    "keywords": "書類 文書 ドキュメント テキスト 資料",
+    "label": "テキストファイル"
+  },
+  "film": {
+    "keywords": "映画 動画 シネマ 映像 ムービー",
+    "label": "フィルム"
+  },
+  "filter": {
+    "keywords": "並べ替え ろうと 絞り込み 抽出 フィルタ",
+    "label": "フィルター"
+  },
+  "fingerprint": {
+    "keywords": "生体認証 本人確認 タッチ 認証 指紋認証",
+    "label": "指紋"
+  },
+  "fish": {
+    "keywords": "ペット 水槽 動物 さかな アクアリウム",
+    "label": "魚"
+  },
+  "flag": {
+    "keywords": "国 印 報告 フラッグ 目印",
+    "label": "旗"
+  },
+  "flame": {
+    "keywords": "火 暖房 ボイラー 燃焼 ガス 熱",
+    "label": "炎"
+  },
+  "flame-kindling": {
+    "keywords": "暖炉 薪 たき火 火 キャンプファイヤー",
+    "label": "焚き火"
+  },
+  "flashlight": {
+    "keywords": "ライト 光 ビーム 明かり トーチ",
+    "label": "懐中電灯"
+  },
+  "flower": {
+    "keywords": "庭 植物 開花 ガーデン フラワー",
+    "label": "花"
+  },
+  "flower-2": {
+    "keywords": "庭 植物 開花 ガーデン フラワー",
+    "label": "花 (2)"
+  },
+  "folder": {
+    "keywords": "ディレクトリ 書類 整理 フォルダー",
+    "label": "フォルダ"
+  },
+  "folder-minus": {
+    "keywords": "ディレクトリ 削除 取り除く フォルダー",
+    "label": "フォルダ (削除)"
+  },
+  "folder-plus": {
+    "keywords": "ディレクトリ 追加 新規 作成 フォルダー",
+    "label": "フォルダ (追加)"
+  },
+  "footprints": {
+    "keywords": "在宅 歩く 動き 歩数 人感 足あと",
+    "label": "足跡"
+  },
+  "fuel": {
+    "keywords": "ガス ガソリン ガソリンスタンド タンク 給油",
+    "label": "燃料"
+  },
+  "gamepad": {
+    "keywords": "ゲーム コンソール コントローラー ゲーム機",
+    "label": "ゲームパッド"
+  },
+  "gamepad-2": {
+    "keywords": "ゲーム コンソール コントローラー ゲーム機",
+    "label": "ゲームパッド (2)"
+  },
+  "gauge": {
+    "keywords": "ダイヤル メーター 圧力 レベル 計器",
+    "label": "ゲージ"
+  },
+  "gift": {
+    "keywords": "プレゼント 誕生日 クリスマス 贈り物 特典",
+    "label": "ギフト"
+  },
+  "git-branch": {
+    "keywords": "開発 バージョン 分岐 ブランチ ギット",
+    "label": "Git ブランチ"
+  },
+  "git-commit": {
+    "keywords": "開発 バージョン 変更履歴 コミット ギット",
+    "label": "Git コミット"
+  },
+  "git-merge": {
+    "keywords": "開発 バージョン 統合 マージ ギット",
+    "label": "Git マージ"
+  },
+  "git-pull-request": {
+    "keywords": "開発 バージョン プルリク プルリクエスト ギット",
+    "label": "Git プルリクエスト"
+  },
+  "github": {
+    "keywords": "開発 コード ギットハブ ソースコード",
+    "label": "GitHub"
+  },
+  "gitlab": {
+    "keywords": "開発 コード ギットラボ ソースコード",
+    "label": "GitLab"
+  },
+  "glass-water": {
+    "keywords": "飲み物 水 コップ グラス 給水",
+    "label": "水のグラス"
+  },
+  "glasses": {
+    "keywords": "メガネ 視力 読書 めがね 老眼鏡",
+    "label": "眼鏡"
+  },
+  "globe": {
+    "keywords": "世界 インターネット 言語 地球儀 グローバル ウェブ",
+    "label": "地球"
+  },
+  "graduation-cap": {
+    "keywords": "学校 勉強 大学 学習 卒業 学位",
+    "label": "卒業帽"
+  },
+  "grid": {
+    "keywords": "レイアウト 表 マス 格子 升目",
+    "label": "グリッド"
+  },
+  "hammer": {
+    "keywords": "工具 DIY 金槌 トンカチ 工事",
+    "label": "ハンマー"
+  },
+  "hand": {
+    "keywords": "手を振る タッチ 停止 ストップ ハンド",
+    "label": "手"
+  },
+  "hard-drive": {
+    "keywords": "ディスク ストレージ HDD SSD 記憶装置",
+    "label": "ハードドライブ"
+  },
+  "hash": {
+    "keywords": "ハッシュタグ 番号 タグ シャープ #",
+    "label": "ハッシュ"
+  },
+  "haze": {
+    "keywords": "霧 靄 天気 かすみ 霞",
+    "label": "もや"
+  },
+  "headphones": {
+    "keywords": "オーディオ 音楽 聴く イヤホン ヘッドフォン",
+    "label": "ヘッドホン"
+  },
+  "heart": {
+    "keywords": "愛 お気に入り いいね 好き 心",
+    "label": "ハート"
+  },
+  "heart-pulse": {
+    "keywords": "健康 心拍数 医療 脈拍 ハートビート",
+    "label": "心拍"
+  },
+  "heater": {
+    "keywords": "暖房 ラジエーター 暖かい サーモスタット ストーブ 温風",
+    "label": "ヒーター"
+  },
+  "help-circle": {
+    "keywords": "質問 サポート FAQ 疑問符 クエスチョン はてな",
+    "label": "ヘルプ"
+  },
+  "history": {
+    "keywords": "過去 ログ 元に戻す 最近 ヒストリー",
+    "label": "履歴"
+  },
+  "home": {
+    "keywords": "家 自宅 メイン ダッシュボード 住宅 ハウス 住まい",
+    "label": "ホーム"
+  },
+  "hourglass": {
+    "keywords": "待つ 時間 期間 待機 タイマー",
+    "label": "砂時計"
+  },
+  "ice-cream-cone": {
+    "keywords": "デザート 夏 冷たい アイス ソフトクリーム",
+    "label": "アイスクリーム"
+  },
+  "image": {
+    "keywords": "写真 絵 イメージ 画像ファイル ピクチャ",
+    "label": "画像"
+  },
+  "inbox": {
+    "keywords": "メール メッセージ 受信 受信箱 インボックス",
+    "label": "受信トレイ"
+  },
+  "info": {
+    "keywords": "詳細 インフォ 案内 概要 インフォメーション",
+    "label": "情報"
+  },
+  "instagram": {
+    "keywords": "SNS 写真 ソーシャル インスタ インスタグラム",
+    "label": "Instagram"
+  },
+  "italic": {
+    "keywords": "テキスト 書式 文字 イタリック",
+    "label": "斜体"
+  },
+  "key": {
+    "keywords": "解除 アクセス ドア カギ キー",
+    "label": "鍵"
+  },
+  "key-round": {
+    "keywords": "解除 アクセス ドア カギ キー",
+    "label": "鍵 (丸)"
+  },
+  "keyboard": {
+    "keywords": "入力 タイピング キー 打つ",
+    "label": "キーボード"
+  },
+  "lamp": {
+    "keywords": "照明 ライト 明かり 電灯",
+    "label": "ランプ"
+  },
+  "lamp-ceiling": {
+    "keywords": "照明 ペンダント 天井 ライト 吊り下げ",
+    "label": "シーリングライト"
+  },
+  "lamp-desk": {
+    "keywords": "照明 ライト 卓上 机 スタンド",
+    "label": "デスクライト"
+  },
+  "lamp-floor": {
+    "keywords": "照明 スタンド ライト 床置き フロアライト",
+    "label": "フロアランプ"
+  },
+  "lamp-wall-up": {
+    "keywords": "照明 壁 ブラケット 壁掛け ライト",
+    "label": "ウォールランプ"
+  },
+  "languages": {
+    "keywords": "翻訳 ロケール 多言語 国際化 日本語",
+    "label": "言語"
+  },
+  "laptop": {
+    "keywords": "コンピュータ PC ノートPC パソコン ラップトップ",
+    "label": "ノートパソコン"
+  },
+  "layers": {
+    "keywords": "重ねる 階層 層 レベル 重なり",
+    "label": "レイヤー"
+  },
+  "layout": {
+    "keywords": "グリッド ページ デザイン 配置 画面",
+    "label": "レイアウト"
+  },
+  "leaf": {
+    "keywords": "植物 自然 エコ 緑 リーフ",
+    "label": "葉"
+  },
+  "life-buoy": {
+    "keywords": "ヘルプ サポート 救助 救命 ライフブイ",
+    "label": "浮き輪"
+  },
+  "lightbulb": {
+    "keywords": "照明 ランプ 電灯 点灯 ライト",
+    "label": "電球"
+  },
+  "lightbulb-off": {
+    "keywords": "照明 暗い 消灯 電灯 オフ",
+    "label": "電球 (消灯)"
+  },
+  "link": {
+    "keywords": "URL 鎖 チェーン つなぐ 接続",
+    "label": "リンク"
+  },
+  "link-2": {
+    "keywords": "URL 鎖 チェーン つなぐ 接続",
+    "label": "リンク (2)"
+  },
+  "linkedin": {
+    "keywords": "SNS ソーシャル ネットワーク ビジネス リンクトイン",
+    "label": "LinkedIn"
+  },
+  "list": {
+    "keywords": "項目 一覧 列挙 箇条書き",
+    "label": "リスト"
+  },
+  "list-music": {
+    "keywords": "キュー 曲 音楽 再生リスト 楽曲",
+    "label": "プレイリスト"
+  },
+  "loader": {
+    "keywords": "読み込み中 ロード スピナー 待機 ローディング",
+    "label": "ローダー"
+  },
+  "locate-fixed": {
+    "keywords": "GPS 位置情報 ターゲット 現在地 位置",
+    "label": "現在地 (正確)"
+  },
+  "lock": {
+    "keywords": "安全 パスワード 閉じる 施錠 鍵 セキュリティ",
+    "label": "ロック"
+  },
+  "lock-keyhole": {
+    "keywords": "施錠 安全 鍵 鍵穴 セキュリティ ロック",
+    "label": "ロック (鍵穴)"
+  },
+  "log-in": {
+    "keywords": "サインイン 入る 接続 ログオン",
+    "label": "ログイン"
+  },
+  "log-out": {
+    "keywords": "サインアウト 終了 切断 ログオフ",
+    "label": "ログアウト"
+  },
+  "mail": {
+    "keywords": "Eメール 封筒 メッセージ 手紙",
+    "label": "メール"
+  },
+  "mailbox": {
+    "keywords": "ポスト 郵便 手紙 メール 郵便ポスト",
+    "label": "郵便受け"
+  },
+  "map": {
+    "keywords": "場所 ナビゲーション マップ 位置",
+    "label": "地図"
+  },
+  "map-pin": {
+    "keywords": "場所 マーカー 位置 GPS ピン 目印",
+    "label": "地図ピン"
+  },
+  "map-pinned": {
+    "keywords": "場所 位置 GPS ピン 固定 目印",
+    "label": "地図ピン (固定)"
+  },
+  "maximize": {
+    "keywords": "全画面 拡大 フルスクリーン 広げる",
+    "label": "最大化"
+  },
+  "maximize-2": {
+    "keywords": "拡大 全画面 フルスクリーン 大きくする",
+    "label": "最大化 (2)"
+  },
+  "menu": {
+    "keywords": "ハンバーガー ナビゲーション 三本線 一覧",
+    "label": "メニュー"
+  },
+  "message-circle": {
+    "keywords": "チャット コメント 吹き出し 会話 メッセージ",
+    "label": "メッセージ (丸)"
+  },
+  "message-square": {
+    "keywords": "チャット コメント 吹き出し 会話 メッセージ",
+    "label": "メッセージ (四角)"
+  },
+  "mic": {
+    "keywords": "音声 録音 マイクロホン 集音",
+    "label": "マイク"
+  },
+  "mic-off": {
+    "keywords": "ミュート 消音 マイクオフ 音声停止",
+    "label": "マイク (オフ)"
+  },
+  "mic-vocal": {
+    "keywords": "カラオケ 声 歌 歌う ボーカル",
+    "label": "ボーカルマイク"
+  },
+  "microwave": {
+    "keywords": "キッチン オーブン 加熱 レンジ 温める",
+    "label": "電子レンジ"
+  },
+  "milestone": {
+    "keywords": "標識 方向 ステップ 道標 マイルストーン",
+    "label": "道しるべ"
+  },
+  "milk": {
+    "keywords": "飲み物 乳製品 ボトル ミルク 瓶",
+    "label": "牛乳"
+  },
+  "minimize": {
+    "keywords": "縮小 小さくする 縮める ミニマイズ",
+    "label": "最小化"
+  },
+  "minimize-2": {
+    "keywords": "縮小 折りたたむ 小さくする 縮める",
+    "label": "最小化 (2)"
+  },
+  "minus": {
+    "keywords": "削除 引く 減らす 少なく 減算",
+    "label": "マイナス"
+  },
+  "minus-circle": {
+    "keywords": "削除 引く 減らす 減算",
+    "label": "マイナス (丸)"
+  },
+  "minus-square": {
+    "keywords": "削除 引く 減らす 減算",
+    "label": "マイナス (四角)"
+  },
+  "monitor": {
+    "keywords": "画面 ディスプレイ コンピュータ 表示 パソコン",
+    "label": "モニター"
+  },
+  "moon": {
+    "keywords": "夜 暗い 睡眠 就寝 ムーン",
+    "label": "月"
+  },
+  "moon-star": {
+    "keywords": "夜 睡眠 晴れ 星空 夜空",
+    "label": "月と星"
+  },
+  "more-horizontal": {
+    "keywords": "メニュー オプション 三点 ドット 三点リーダー",
+    "label": "その他 (横)"
+  },
+  "more-vertical": {
+    "keywords": "メニュー オプション 三点 ドット 縦三点",
+    "label": "その他 (縦)"
+  },
+  "move": {
+    "keywords": "ドラッグ 矢印 動かす 十字",
+    "label": "移動"
+  },
+  "music": {
+    "keywords": "曲 オーディオ 音符 ミュージック 歌",
+    "label": "音楽"
+  },
+  "music-2": {
+    "keywords": "曲 オーディオ 音符 ミュージック 歌",
+    "label": "音楽 (2)"
+  },
+  "music-4": {
+    "keywords": "曲 オーディオ 音符 ミュージック 歌",
+    "label": "音楽 (4)"
+  },
+  "navigation": {
+    "keywords": "方向 GPS 矢印 ナビ 道案内",
+    "label": "ナビゲーション"
+  },
+  "navigation-2": {
+    "keywords": "方向 GPS 矢印 ナビ 道案内",
+    "label": "ナビゲーション (2)"
+  },
+  "network": {
+    "keywords": "LAN トポロジー ノード 接続 構成図",
+    "label": "ネットワーク"
+  },
+  "octagon": {
+    "keywords": "形 ストップ 図形 八角",
+    "label": "八角形"
+  },
+  "package": {
+    "keywords": "箱 配送 荷物 小包 宅配",
+    "label": "パッケージ"
+  },
+  "package-open": {
+    "keywords": "配送 荷物 開封 小包 宅配",
+    "label": "開封したパッケージ"
+  },
+  "paint-roller": {
+    "keywords": "装飾 壁 塗装 ペンキ 内装",
+    "label": "ペイントローラー"
+  },
+  "paintbrush": {
+    "keywords": "ペイント 装飾 色 筆 塗る",
+    "label": "絵筆"
+  },
+  "paperclip": {
+    "keywords": "添付 ファイル 添付ファイル 紙ばさみ",
+    "label": "クリップ"
+  },
+  "parking-meter": {
+    "keywords": "車 駐車 駐車場 パーキング 料金",
+    "label": "パーキングメーター"
+  },
+  "party-popper": {
+    "keywords": "お祝い 紙吹雪 パーティー 祝い 誕生日",
+    "label": "クラッカー"
+  },
+  "pause": {
+    "keywords": "メディア 停止 ポーズ 休止",
+    "label": "一時停止"
+  },
+  "pause-circle": {
+    "keywords": "メディア 停止 ポーズ 休止",
+    "label": "一時停止 (丸)"
+  },
+  "paw-print": {
+    "keywords": "ペット 動物 足跡 犬 猫",
+    "label": "肉球"
+  },
+  "percent": {
+    "keywords": "割合 割引 パーセンテージ ％",
+    "label": "パーセント"
+  },
+  "person-standing": {
+    "keywords": "在宅 人 誰か 人物 人感",
+    "label": "立っている人"
+  },
+  "phone": {
+    "keywords": "電話機 通話 テレフォン 固定電話",
+    "label": "電話"
+  },
+  "phone-call": {
+    "keywords": "着信 電話 通話 呼び出し",
+    "label": "電話 (通話中)"
+  },
+  "phone-forwarded": {
+    "keywords": "転送 電話 通話 着信転送",
+    "label": "電話 (転送)"
+  },
+  "phone-incoming": {
+    "keywords": "受信 着信 通話 電話",
+    "label": "電話 (着信)"
+  },
+  "phone-missed": {
+    "keywords": "不在着信 着信 逃した 電話",
+    "label": "電話 (不在着信)"
+  },
+  "phone-off": {
+    "keywords": "無効 通話不可 電話 切る",
+    "label": "電話 (オフ)"
+  },
+  "phone-outgoing": {
+    "keywords": "発信 通話 電話 かける",
+    "label": "電話 (発信)"
+  },
+  "pie-chart": {
+    "keywords": "グラフ 統計 チャート パイチャート 割合",
+    "label": "円グラフ"
+  },
+  "piggy-bank": {
+    "keywords": "貯蓄 お金 節約 貯金 経済",
+    "label": "貯金箱"
+  },
+  "pill": {
+    "keywords": "医薬品 健康 錠剤 カプセル 服薬",
+    "label": "薬"
+  },
+  "pipette": {
+    "keywords": "色 スポイトツール サンプル 抽出 カラーピッカー",
+    "label": "スポイト"
+  },
+  "pizza": {
+    "keywords": "食べ物 食事 イタリアン 料理",
+    "label": "ピザ"
+  },
+  "plane": {
+    "keywords": "フライト 旅行 空港 休暇 航空機",
+    "label": "飛行機"
+  },
+  "play": {
+    "keywords": "メディア 開始 動画 実行 スタート",
+    "label": "再生"
+  },
+  "play-circle": {
+    "keywords": "メディア 開始 動画 実行 スタート",
+    "label": "再生 (丸)"
+  },
+  "plug": {
+    "keywords": "コンセント 差込口 電源 電気 プラグ",
+    "label": "プラグ"
+  },
+  "plug-2": {
+    "keywords": "コンセント 差込口 電源 電気 プラグ",
+    "label": "プラグ (2)"
+  },
+  "plug-zap": {
+    "keywords": "電源スイッチ スマート 電源 コンセント 電力",
+    "label": "スマートプラグ"
+  },
+  "plus": {
+    "keywords": "追加 新規 作成 増やす 加算",
+    "label": "プラス"
+  },
+  "plus-circle": {
+    "keywords": "追加 新規 作成 増やす",
+    "label": "プラス (丸)"
+  },
+  "plus-square": {
+    "keywords": "追加 新規 作成 増やす",
+    "label": "プラス (四角)"
+  },
+  "pocket": {
+    "keywords": "保存 あとで読む ポケット ブックマーク",
+    "label": "ポケット"
+  },
+  "podcast": {
+    "keywords": "ラジオ 放送 音声 配信 番組",
+    "label": "ポッドキャスト"
+  },
+  "popcorn": {
+    "keywords": "映画館 おやつ 映画 軽食 スナック",
+    "label": "ポップコーン"
+  },
+  "power": {
+    "keywords": "オン オフ シャットダウン スタンバイ 電源ボタン",
+    "label": "電源"
+  },
+  "printer": {
+    "keywords": "印刷 紙 プリント 複合機",
+    "label": "プリンター"
+  },
+  "projector": {
+    "keywords": "投影 映画 スクリーン 映写 シアター",
+    "label": "プロジェクター"
+  },
+  "qr-code": {
+    "keywords": "スキャン バーコード リンク 読み取り 二次元コード",
+    "label": "QRコード"
+  },
+  "rabbit": {
+    "keywords": "ペット 動物 うさぎ 兎",
+    "label": "ウサギ"
+  },
+  "radio": {
+    "keywords": "放送 FM 電波 受信機",
+    "label": "ラジオ"
+  },
+  "radio-tower": {
+    "keywords": "放送 送信機 電波 信号 アンテナ 鉄塔",
+    "label": "電波塔"
+  },
+  "rainbow": {
+    "keywords": "色 天気 レインボー にじ",
+    "label": "虹"
+  },
+  "receipt": {
+    "keywords": "請求書 領収書 チケット 明細 伝票",
+    "label": "レシート"
+  },
+  "recycle": {
+    "keywords": "ごみ エコ ゴミ箱 分別 廃棄物",
+    "label": "リサイクル"
+  },
+  "refresh-ccw": {
+    "keywords": "再読み込み 同期 元に戻す リロード リフレッシュ",
+    "label": "更新 (反時計回り)"
+  },
+  "refresh-cw": {
+    "keywords": "再読み込み 同期 リロード リフレッシュ 更新",
+    "label": "更新 (時計回り)"
+  },
+  "refrigerator": {
+    "keywords": "キッチン 冷たい 冷凍 冷蔵 台所",
+    "label": "冷蔵庫"
+  },
+  "repeat": {
+    "keywords": "ループ 繰り返し 巡回 もう一度 繰り返す",
+    "label": "リピート"
+  },
+  "rewind": {
+    "keywords": "メディア 戻る 前へ 巻戻し 再生",
+    "label": "巻き戻し"
+  },
+  "rotate-ccw": {
+    "keywords": "左回り 元に戻す 回す 反時計 左回転",
+    "label": "回転 (反時計回り)"
+  },
+  "rotate-cw": {
+    "keywords": "右回り やり直し 回す 時計回り 右回転",
+    "label": "回転 (時計回り)"
+  },
+  "route": {
+    "keywords": "道 旅行 ナビゲーション 経路 道順",
+    "label": "ルート"
+  },
+  "router": {
+    "keywords": "モデム ネットワーク ゲートウェイ ルータ 無線LAN",
+    "label": "ルーター"
+  },
+  "rss": {
+    "keywords": "ニュース 購読 フィード 配信 更新情報",
+    "label": "RSS フィード"
+  },
+  "ruler": {
+    "keywords": "測る サイズ 長さ ものさし 計測",
+    "label": "定規"
+  },
+  "salad": {
+    "keywords": "食べ物 健康 野菜 食事 ヘルシー",
+    "label": "サラダ"
+  },
+  "sandwich": {
+    "keywords": "食べ物 ランチ 軽食 パン 昼食",
+    "label": "サンドイッチ"
+  },
+  "satellite-dish": {
+    "keywords": "テレビ 受信 衛星 BS アンテナ 放送",
+    "label": "パラボラアンテナ"
+  },
+  "save": {
+    "keywords": "ディスク フロッピー 記録 セーブ",
+    "label": "保存"
+  },
+  "scan": {
+    "keywords": "検出 解析 読み取り 検知",
+    "label": "スキャン"
+  },
+  "scan-barcode": {
+    "keywords": "商品 バーコード 読み取り スキャン",
+    "label": "バーコードスキャン"
+  },
+  "scan-face": {
+    "keywords": "ID 生体認証 顔 顔スキャン 認証",
+    "label": "顔認証"
+  },
+  "scissors": {
+    "keywords": "切る ハサミ カット 切り取り",
+    "label": "はさみ"
+  },
+  "search": {
+    "keywords": "探す 虫眼鏡 ルーペ 調べる 見つける",
+    "label": "検索"
+  },
+  "send": {
+    "keywords": "メール メッセージ 紙飛行機 送る 発送",
+    "label": "送信"
+  },
+  "server": {
+    "keywords": "データ ホスティング ラック サーバ 機器",
+    "label": "サーバー"
+  },
+  "settings": {
+    "keywords": "歯車 環境設定 構成 オプション ギア",
+    "label": "設定"
+  },
+  "settings-2": {
+    "keywords": "歯車 環境設定 構成 オプション ギア",
+    "label": "設定 (2)"
+  },
+  "share": {
+    "keywords": "送る エクスポート シェア 送信",
+    "label": "共有"
+  },
+  "share-2": {
+    "keywords": "送る ネットワーク シェア 送信",
+    "label": "共有 (2)"
+  },
+  "shield": {
+    "keywords": "セキュリティ 保護 安全 盾 防御",
+    "label": "シールド"
+  },
+  "shield-alert": {
+    "keywords": "セキュリティ 警告 侵入 不正アクセス 注意",
+    "label": "シールド (警告)"
+  },
+  "shield-check": {
+    "keywords": "安全 保護 OK セキュリティ 保護済み 確認済み",
+    "label": "シールド (保護中)"
+  },
+  "shield-off": {
+    "keywords": "セキュリティ 無効 保護なし 解除 停止",
+    "label": "シールド (オフ)"
+  },
+  "ship": {
+    "keywords": "ボート 海 港 フェリー 船舶",
+    "label": "船"
+  },
+  "shirt": {
+    "keywords": "衣類 洗濯 服 着る 洋服",
+    "label": "シャツ"
+  },
+  "shopping-bag": {
+    "keywords": "購入 店 買い物 ショッピング バッグ",
+    "label": "買い物袋"
+  },
+  "shopping-basket": {
+    "keywords": "買い物 購入 食料品 かご バスケット",
+    "label": "買い物かご"
+  },
+  "shopping-cart": {
+    "keywords": "購入 店 かご 買い物 カート",
+    "label": "ショッピングカート"
+  },
+  "shovel": {
+    "keywords": "庭 掘る 工具 スコップ シャベル",
+    "label": "ショベル"
+  },
+  "shower-head": {
+    "keywords": "浴室 水 お風呂 シャワー バスルーム",
+    "label": "シャワーヘッド"
+  },
+  "shuffle": {
+    "keywords": "ランダム ミックス 順不同 無作為",
+    "label": "シャッフル"
+  },
+  "sidebar": {
+    "keywords": "パネル レイアウト 側面 メニュー",
+    "label": "サイドバー"
+  },
+  "siren": {
+    "keywords": "アラーム 警報 緊急 非常 警告灯",
+    "label": "サイレン"
+  },
+  "skip-back": {
+    "keywords": "メディア 前の曲 戻る 前へ スキップ",
+    "label": "前へスキップ"
+  },
+  "skip-forward": {
+    "keywords": "メディア 次の曲 進む 次へ スキップ",
+    "label": "次へスキップ"
+  },
+  "slack": {
+    "keywords": "チャット チーム 仕事 スラック ビジネス",
+    "label": "Slack"
+  },
+  "slash": {
+    "keywords": "禁止 なし 無効 斜線 取り消し線",
+    "label": "スラッシュ"
+  },
+  "sliders": {
+    "keywords": "設定 イコライザー 調整 調節 つまみ",
+    "label": "スライダー"
+  },
+  "sliders-horizontal": {
+    "keywords": "設定 調整 フィルター イコライザー 調節",
+    "label": "スライダー (横)"
+  },
+  "smartphone": {
+    "keywords": "携帯 電話 スマホ モバイル 携帯電話",
+    "label": "スマートフォン"
+  },
+  "smartphone-charging": {
+    "keywords": "携帯 バッテリー 充電 スマホ 充電中",
+    "label": "スマートフォン (充電中)"
+  },
+  "snowflake": {
+    "keywords": "雪 寒い 冷凍 霜 冬 エアコン 冷房 冷却",
+    "label": "雪の結晶"
+  },
+  "sofa": {
+    "keywords": "リビング くつろぎ 長椅子 居間 ラウンジ",
+    "label": "ソファ"
+  },
+  "solar-panel": {
+    "keywords": "太陽光 発電 エネルギー 太陽光発電 再生可能エネルギー",
+    "label": "ソーラーパネル"
+  },
+  "sparkles": {
+    "keywords": "魔法 輝き 新着 AI 新機能 スパークル",
+    "label": "キラキラ"
+  },
+  "speaker": {
+    "keywords": "音声 音 オーディオ 拡声器 スマートスピーカー",
+    "label": "スピーカー"
+  },
+  "sprout": {
+    "keywords": "植物 育てる 庭 苗 芽 栽培",
+    "label": "新芽"
+  },
+  "square": {
+    "keywords": "形 箱 図形 正方形 スクエア",
+    "label": "四角"
+  },
+  "squirrel": {
+    "keywords": "動物 野生 庭 りす 小動物",
+    "label": "リス"
+  },
+  "star": {
+    "keywords": "お気に入り 評価 いいね スター 星印",
+    "label": "星"
+  },
+  "stethoscope": {
+    "keywords": "医者 健康 医療 病院 診察",
+    "label": "聴診器"
+  },
+  "stop-circle": {
+    "keywords": "メディア 停止 ストップ 中止",
+    "label": "停止 (丸)"
+  },
+  "sun": {
+    "keywords": "昼 光 天気 明るい 晴れ サン",
+    "label": "太陽"
+  },
+  "sun-dim": {
+    "keywords": "暗くする 光 明るさ 減光 調光",
+    "label": "明るさ (低)"
+  },
+  "sun-medium": {
+    "keywords": "調光 光 明るさ レベル 中程度",
+    "label": "明るさ"
+  },
+  "sun-moon": {
+    "keywords": "テーマ 切り替え ライト ダーク 昼夜 ダークモード",
+    "label": "ライト / ダーク"
+  },
+  "sun-snow": {
+    "keywords": "空調 冷暖房 エアコン HVAC 暖房 冷房",
+    "label": "暖房と冷房"
+  },
+  "sunrise": {
+    "keywords": "朝 夜明け 日の出 早朝 サンライズ",
+    "label": "日の出"
+  },
+  "sunset": {
+    "keywords": "夕方 夕暮れ 日の入り 夕日 サンセット",
+    "label": "日没"
+  },
+  "tablet": {
+    "keywords": "iPad 機器 端末 デバイス",
+    "label": "タブレット"
+  },
+  "tablet-smartphone": {
+    "keywords": "デバイス モバイル 画面 端末 スマホ",
+    "label": "タブレットとスマートフォン"
+  },
+  "tag": {
+    "keywords": "ラベル 価格 値札 札",
+    "label": "タグ"
+  },
+  "target": {
+    "keywords": "狙う 目標 的 ゴール 目的",
+    "label": "ターゲット"
+  },
+  "terminal": {
+    "keywords": "コンソール コマンド シェル 端末 コマンドライン",
+    "label": "ターミナル"
+  },
+  "thermometer": {
+    "keywords": "温度 暑い 気温 度数 体温計",
+    "label": "温度計"
+  },
+  "thermometer-snowflake": {
+    "keywords": "凍結 冬 冷える 寒い 低温",
+    "label": "温度計 (低温)"
+  },
+  "thermometer-sun": {
+    "keywords": "暑い 夏 熱 高温 猛暑",
+    "label": "温度計 (高温)"
+  },
+  "thumbs-down": {
+    "keywords": "嫌い 悪い だめ いいえ バッド",
+    "label": "低評価"
+  },
+  "thumbs-up": {
+    "keywords": "いいね 良い はい OK グッド",
+    "label": "高評価"
+  },
+  "ticket": {
+    "keywords": "イベント 映画 入場券 パス 券",
+    "label": "チケット"
+  },
+  "timer": {
+    "keywords": "カウントダウン ストップウォッチ 遅延 計測 時間",
+    "label": "タイマー"
+  },
+  "toggle-left": {
+    "keywords": "スイッチ オフ 切り替え トグルスイッチ",
+    "label": "トグル (左)"
+  },
+  "toggle-right": {
+    "keywords": "スイッチ オン 切り替え トグルスイッチ",
+    "label": "トグル (右)"
+  },
+  "toilet": {
+    "keywords": "トイレ お手洗い 洗面所 便所 WC 化粧室",
+    "label": "トイレ"
+  },
+  "toolbox": {
+    "keywords": "道具 DIY メンテナンス ツールボックス 整備",
+    "label": "工具箱"
+  },
+  "tornado": {
+    "keywords": "嵐 風 天気 トルネード 突風",
+    "label": "竜巻"
+  },
+  "tractor": {
+    "keywords": "農場 農業 農機 畑 農作業",
+    "label": "トラクター"
+  },
+  "train-front": {
+    "keywords": "鉄道 交通 駅 列車 乗り物",
+    "label": "電車"
+  },
+  "trash": {
+    "keywords": "削除 ごみ 捨てる ダストボックス 廃棄",
+    "label": "ゴミ箱"
+  },
+  "trash-2": {
+    "keywords": "削除 ごみ 捨てる ダストボックス 廃棄",
+    "label": "ゴミ箱 (2)"
+  },
+  "tree-deciduous": {
+    "keywords": "庭 自然 森 木 樹木",
+    "label": "落葉樹"
+  },
+  "tree-pine": {
+    "keywords": "針葉樹 森 クリスマス もみの木 クリスマスツリー",
+    "label": "松の木"
+  },
+  "trees": {
+    "keywords": "森 自然 公園 林 樹木",
+    "label": "木々"
+  },
+  "trending-down": {
+    "keywords": "減少 グラフ 下落 低下 下がる",
+    "label": "下降トレンド"
+  },
+  "trending-up": {
+    "keywords": "増加 グラフ 上昇 成長 上がる",
+    "label": "上昇トレンド"
+  },
+  "triangle": {
+    "keywords": "形 図形 三角 トライアングル",
+    "label": "三角形"
+  },
+  "truck": {
+    "keywords": "配送 輸送 運搬 配達 貨物",
+    "label": "トラック"
+  },
+  "turtle": {
+    "keywords": "ペット 動物 遅い 亀 ゆっくり",
+    "label": "カメ"
+  },
+  "tv": {
+    "keywords": "画面 テレビジョン TV モニター",
+    "label": "テレビ"
+  },
+  "tv-minimal": {
+    "keywords": "画面 テレビジョン メディア TV モニター",
+    "label": "テレビ (ミニマル)"
+  },
+  "twitter": {
+    "keywords": "SNS ソーシャル ネットワーク 鳥 ツイッター",
+    "label": "Twitter"
+  },
+  "type": {
+    "keywords": "テキスト フォント 字 タイプ 書体",
+    "label": "文字"
+  },
+  "umbrella": {
+    "keywords": "雨 天気 保護 かさ 雨具",
+    "label": "傘"
+  },
+  "underline": {
+    "keywords": "テキスト 書式 文字 アンダーライン",
+    "label": "下線"
+  },
+  "unlock": {
+    "keywords": "開く 解錠 施錠解除 鍵 開錠",
+    "label": "ロック解除"
+  },
+  "unplug": {
+    "keywords": "抜く 切断 オフ 電源オフ コンセント",
+    "label": "プラグを抜く"
+  },
+  "upload": {
+    "keywords": "送る インポート 送信 アップ",
+    "label": "アップロード"
+  },
+  "upload-cloud": {
+    "keywords": "送る 送信 クラウド アップロード",
+    "label": "クラウドへアップロード"
+  },
+  "usb": {
+    "keywords": "ポート コネクタ 端子 ユーエスビー",
+    "label": "USB"
+  },
+  "user": {
+    "keywords": "人 プロフィール アカウント 利用者",
+    "label": "ユーザー"
+  },
+  "user-check": {
+    "keywords": "承認 確認済み 承認済み ユーザー 認証",
+    "label": "ユーザー (確認済み)"
+  },
+  "user-minus": {
+    "keywords": "削除 取り除く 退会 ユーザー",
+    "label": "ユーザー (削除)"
+  },
+  "user-plus": {
+    "keywords": "追加 新規 招待 ユーザー 登録",
+    "label": "ユーザー (追加)"
+  },
+  "user-round": {
+    "keywords": "プロフィール アカウント 誰か ユーザー 人",
+    "label": "人物 (丸)"
+  },
+  "user-x": {
+    "keywords": "削除 ブロック 拒否 ユーザー 無効",
+    "label": "ユーザー (ブロック)"
+  },
+  "users": {
+    "keywords": "人々 グループ チーム 家族 メンバー",
+    "label": "ユーザー (複数)"
+  },
+  "users-round": {
+    "keywords": "人々 家族 チーム メンバー 仲間",
+    "label": "グループ"
+  },
+  "utensils": {
+    "keywords": "キッチン 食器 食べる 食事 カトラリー",
+    "label": "ナイフとフォーク"
+  },
+  "utensils-crossed": {
+    "keywords": "キッチン レストラン 食べる 食事 外食",
+    "label": "ナイフとフォーク (交差)"
+  },
+  "utility-pole": {
+    "keywords": "電力網 送電線 電気 電線 電力",
+    "label": "電柱"
+  },
+  "video": {
+    "keywords": "カメラ 映像 動画 録画 撮影",
+    "label": "ビデオ"
+  },
+  "video-off": {
+    "keywords": "カメラ 無効 動画停止 録画停止",
+    "label": "ビデオ (オフ)"
+  },
+  "voicemail": {
+    "keywords": "メッセージ 留守電 ボイスメール 録音",
+    "label": "留守番電話"
+  },
+  "volume": {
+    "keywords": "音 オーディオ ボリューム 音声",
+    "label": "音量"
+  },
+  "volume-1": {
+    "keywords": "音 小さい オーディオ ボリューム 小音量",
+    "label": "音量 (小)"
+  },
+  "volume-2": {
+    "keywords": "音 大きい オーディオ ボリューム 大音量",
+    "label": "音量 (大)"
+  },
+  "volume-off": {
+    "keywords": "ミュート 消音 無音 音なし サイレント",
+    "label": "音量 (オフ)"
+  },
+  "volume-x": {
+    "keywords": "ミュート 消音 無音 サイレント 音なし",
+    "label": "音量 (ミュート)"
+  },
+  "wallet": {
+    "keywords": "お金 支払い 予算 サイフ ウォレット",
+    "label": "財布"
+  },
+  "wand-sparkles": {
+    "keywords": "魔法 自動 AI 生成 マジック ステッキ",
+    "label": "魔法の杖"
+  },
+  "warehouse": {
+    "keywords": "ガレージ 保管 物置 納屋 ストレージ",
+    "label": "倉庫"
+  },
+  "washing-machine": {
+    "keywords": "洗濯 ランドリー 洗濯物 洗う",
+    "label": "洗濯機"
+  },
+  "watch": {
+    "keywords": "時間 時計 手首 ウォッチ スマートウォッチ",
+    "label": "腕時計"
+  },
+  "waves": {
+    "keywords": "水 海 湿度 ウェーブ 波打つ",
+    "label": "波"
+  },
+  "wifi": {
+    "keywords": "ネットワーク 無線 インターネット ワイファイ 無線LAN",
+    "label": "Wi-Fi"
+  },
+  "wifi-high": {
+    "keywords": "ネットワーク 電波 電波強度 良好 無線",
+    "label": "Wi-Fi (強)"
+  },
+  "wifi-low": {
+    "keywords": "ネットワーク 電波 電波弱い 不安定 無線",
+    "label": "Wi-Fi (弱)"
+  },
+  "wifi-off": {
+    "keywords": "ネットワーク 無効 切断 未接続 無線",
+    "label": "Wi-Fi (オフ)"
+  },
+  "wind": {
+    "keywords": "空気 そよ風 天気 送風 ウィンド",
+    "label": "風"
+  },
+  "wine": {
+    "keywords": "飲み物 お酒 アルコール グラス 酒",
+    "label": "ワイン"
+  },
+  "wrench": {
+    "keywords": "工具 修理 メンテナンス 設定 スパナ",
+    "label": "レンチ"
+  },
+  "x": {
+    "keywords": "キャンセル バツ 中止 クローズ 否",
+    "label": "閉じる"
+  },
+  "x-circle": {
+    "keywords": "キャンセル エラー バツ 中止",
+    "label": "閉じる (丸)"
+  },
+  "x-square": {
+    "keywords": "キャンセル バツ 中止",
+    "label": "閉じる (四角)"
+  },
+  "zap": {
+    "keywords": "フラッシュ 雷 電力 電気 エネルギー 電撃",
+    "label": "稲妻"
+  },
+  "zap-off": {
+    "keywords": "フラッシュ 無効 電力オフ 停電 電気オフ",
+    "label": "稲妻 (オフ)"
+  },
+  "zoom-in": {
+    "keywords": "ズーム 虫眼鏡 大きくする 拡大表示",
+    "label": "拡大"
+  },
+  "zoom-out": {
+    "keywords": "ズーム 虫眼鏡 小さくする 縮小表示",
+    "label": "縮小"
+  }
+}
