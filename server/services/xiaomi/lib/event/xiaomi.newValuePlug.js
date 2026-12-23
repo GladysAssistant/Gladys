@@ -47,7 +47,9 @@ function newValuePlug(message, data) {
         external_id: `xiaomi:${sid}:plug:power`,
         category: DEVICE_FEATURE_CATEGORIES.SWITCH,
         type: DEVICE_FEATURE_TYPES.SWITCH.POWER,
-        unit: DEVICE_FEATURE_UNITS.KILOWATT,
+        // The gateway reports load_power in watts (the plug is rated 2200 W): it is stored
+        // as-is, so the unit has to be watt too, or every reading displays 1000 times too big.
+        unit: DEVICE_FEATURE_UNITS.WATT,
         read_only: true,
         keep_history: true,
         has_feedback: true,
