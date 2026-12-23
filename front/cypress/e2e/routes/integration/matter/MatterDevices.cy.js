@@ -387,11 +387,82 @@ describe('Matter devices', () => {
       // its name and its history, the one of endpoint 2 is new to this device
       expect(body.features.map(f => f.external_id)).to.deep.equal(['matter:1234:1:1026', 'matter:1234:2:1029']);
       expect(body.features[0]).to.have.property('name', 'Temperature');
-      // the feature of the device deleted keeps the name and the history setting the user gave it
-      expect(body.features[1]).to.include({ name: 'Humidity', keep_history: false });
+      // the feature of the device deleted keeps its selector (scenes, dashboards), and the name and
+      // the history setting the user gave it
+      expect(body.features[1]).to.include({ name: 'Humidity', selector: 'bedroom-hum', keep_history: false });
       expect(body.features[1]).to.not.have.property('id');
     });
     cy.get('@deleteDevice.all').should('have.length', 1);
+  });
+
+  it('should keep the selectors and the electric meters of the features regrouped after a re-pairing', () => {
+    // A metered power strip, added before as one device per outlet. The user put outlet 2 under no
+    // meter, and outlet 3 under outlet 2
+    const energyFeature = (nodeId, outlet, type, suffix, fields) => ({
+      name: `Outlet ${outlet} ${type}`,
+      category: 'energy-sensor',
+      type,
+      external_id: `matter:${nodeId}:${outlet}:145${suffix}`,
+      selector: `matter-${nodeId}-${outlet}-145${suffix}`,
+      unit: 'kilowatt-hour',
+      read_only: true,
+      keep_history: true,
+      has_feedback: false,
+      min: 0,
+      max: 1000000,
+      ...fields
+    });
+    const outletFeatures = (nodeId, outlet, prefix, meterId) => [
+      energyFeature(nodeId, outlet, 'index', '', { id: `${prefix}-index-${outlet}`, energy_parent_id: meterId }),
+      energyFeature(nodeId, outlet, 'thirty-minutes-consumption', '_consumption', {
+        id: `${prefix}-consumption-${outlet}`,
+        energy_parent_id: `${prefix}-index-${outlet}`
+      })
+    ];
+    const outletDevice = (outlet, meterId) => ({
+      id: `outlet-${outlet}-id`,
+      name: `Outlet ${outlet}`,
+      selector: `outlet-${outlet}`,
+      external_id: `matter:1234:${outlet}`,
+      features: outletFeatures(1234, outlet, 'old', meterId),
+      params: [{ name: 'UNIQUE_ID', value: 'strip-unique-id' }]
+    });
+    // the server does not know the devices of the former node: it puts every index under the main meter
+    const pairedStrip = {
+      name: 'Gladys Labs (Power strip) 1',
+      external_id: 'matter:5678:1',
+      features: [1, 2, 3].flatMap(outlet => outletFeatures(5678, outlet, 'new', 'main-meter-id')),
+      params: [{ name: 'UNIQUE_ID', value: 'strip-unique-id' }]
+    };
+    visitWithPairedDevice(pairedStrip, {
+      gladysDevices: [outletDevice(1, 'main-meter-id'), outletDevice(2, null), outletDevice(3, 'old-index-2')]
+    });
+    cy.intercept({ method: 'DELETE', url: `${serverUrl}/api/v1/device/*` }, { body: {} }).as('deleteDevice');
+    cy.intercept({ method: 'POST', url: `${serverUrl}/api/v1/device` }, req => {
+      req.reply(req.body);
+    }).as('saveDevice');
+
+    cy.get('[data-cy=matter-paired-device-regroup]').click();
+    cy.get('[data-cy=matter-regroup-confirm] [data-cy=confirm-sheet-confirm]').click();
+
+    cy.wait('@saveDevice').then(({ request }) => {
+      const { body } = request;
+      expect(body).to.have.property('id', 'outlet-1-id');
+      expect(body).to.have.property('external_id', 'matter:5678:1');
+      expect(body.features.map(f => [f.id, f.energy_parent_id])).to.deep.equal([
+        // outlet 1 is the device kept: its features keep their ids too
+        ['old-index-1', 'main-meter-id'],
+        ['old-consumption-1', 'old-index-1'],
+        ['new-index-2', null],
+        ['new-consumption-2', 'new-index-2'],
+        ['new-index-3', 'new-index-2'],
+        ['new-consumption-3', 'new-index-3']
+      ]);
+      // the selectors are the ones of the former node, which the scenes and the dashboards use
+      expect(body.features.map(f => f.selector)).to.deep.equal(
+        [1, 2, 3].flatMap(outlet => [`matter-1234-${outlet}-145`, `matter-1234-${outlet}-145_consumption`])
+      );
+    });
   });
 
   it('should delete nothing when the devices to regroup changed since the page was loaded', () => {

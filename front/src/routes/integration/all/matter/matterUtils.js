@@ -44,19 +44,39 @@ export const getDevicesToRegroup = (pairedDevice, gladysDevices, replacedDevice)
 };
 
 // The features of the devices a regroup deletes come back on the device of the product: they keep
-// the name and the history setting the user gave them (their history itself goes with their device).
-// All are features of the same product, on its former node after a re-pairing: they are matched by
-// what follows the node id.
+// their selector, which the scenes and the dashboards use (the one of a re-paired feature would
+// follow its new node), and the name, the history setting and the electric meter the user chose
+// (their history itself goes with their device). All are features of the same product, on its
+// former node after a re-pairing: they are matched by what follows the node id.
 export const keepRegroupedFeatureSettings = (features, regroupedDevices) => {
   const regroupedFeatures = new Map();
   regroupedDevices.forEach(gladysDevice =>
     (gladysDevice.features || []).forEach(feature => regroupedFeatures.set(getDevicePath(feature.external_id), feature))
   );
+  const getRegroupedFeature = feature => regroupedFeatures.get(getDevicePath(feature.external_id));
+  // a parent deleted too (the index a consumption is derived from) is the feature taking its place
+  const newFeatureIds = new Map();
+  features.forEach(feature => {
+    const regroupedFeature = getRegroupedFeature(feature);
+    if (regroupedFeature) {
+      newFeatureIds.set(regroupedFeature.id, feature.id);
+    }
+  });
   return features.map(feature => {
-    const regroupedFeature = regroupedFeatures.get(getDevicePath(feature.external_id));
-    return regroupedFeature
-      ? { ...feature, name: regroupedFeature.name, keep_history: regroupedFeature.keep_history }
-      : feature;
+    const regroupedFeature = getRegroupedFeature(feature);
+    if (!regroupedFeature) {
+      return feature;
+    }
+    const { name, selector, keep_history: keepHistory, energy_parent_id: energyParentId } = regroupedFeature;
+    return {
+      ...feature,
+      name,
+      selector,
+      keep_history: keepHistory,
+      // the server only knows the device kept: it put the others under the main meter, the meter the
+      // user chose (or none, for a root) is kept
+      energy_parent_id: newFeatureIds.has(energyParentId) ? newFeatureIds.get(energyParentId) : energyParentId || null
+    };
   });
 };
 
