@@ -67,7 +67,6 @@ class ExternalIntegrationLogsPage extends Component {
       <ExternalIntegrationPage selector={props.selector} integration={integration}>
         <LogsTab
           logs={logs}
-          language={get(props, 'user.language')}
           logsStatus={logsStatus}
           getLogs={this.getLogs}
           subContainers={subContainers}
@@ -79,4 +78,4 @@ class ExternalIntegrationLogsPage extends Component {
   }
 }
 
-export default connect('user,httpClient')(ExternalIntegrationLogsPage);
+export default connect('httpClient')(ExternalIntegrationLogsPage);

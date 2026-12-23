@@ -25,9 +25,7 @@ describe('External integration - logs', () => {
       .invoke('text')
       .should(
         'match',
-        new RegExp(
-          `^\\[\\d{2}/\\d{2}/2026 ${hours}:\\d{2}:43\\.390 [+-]\\d{2}:\\d{2}\\] \\[INFO\\] Ready\\nno time here$`
-        )
+        new RegExp(`^\\[2026-12-\\d{2} ${hours}:\\d{2}:43\\.390 [+-]\\d{2}:\\d{2}\\] \\[INFO\\] Ready\\nno time here$`)
       );
   });
 });
