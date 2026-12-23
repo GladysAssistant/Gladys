@@ -305,9 +305,15 @@ describe('externalIntegration.uninstall', () => {
         expect(e).to.be.instanceOf(NotFoundError);
       }
 
+      // a start under way when the integration was uninstalled arms its timer meanwhile
+      externalIntegration.startupTimers.set(
+        service.id,
+        setTimeout(() => {}, 100000),
+      );
       await db.Device.destroy({ where: { id: heavyDevice.id } });
       endBackgroundDeletion();
       await finishUninstall.firstCall.returnValue;
+      expect(externalIntegration.startupTimers.size).to.equal(0);
 
       expect(await db.Service.findOne({ where: { id: service.id } })).to.equal(null);
       sinonAssert.calledWith(system.removeImage, TEST_MANIFEST.docker_image);
@@ -370,15 +376,19 @@ describe('externalIntegration.uninstall', () => {
       device.destroy = fakeDestroy(1);
       device.waitForBackgroundDeletion = fake(() => new Promise(() => {}));
       // the integration connects again before its container is removed
-      const connection = { terminate: fake.returns(null) };
+      let connectionError;
       system.removeContainer = fake(async () => {
-        externalIntegration.connections.set(service.id, connection);
+        try {
+          await externalIntegration.integrationConnected(service, {});
+        } catch (e) {
+          connectionError = e;
+        }
       });
       const token = generateIntegrationToken(service.id, 3, TEST_JWT_SECRET);
 
       await externalIntegration.uninstall(service.selector);
 
-      sinonAssert.calledOnce(connection.terminate);
+      expect(connectionError).to.be.instanceOf(NotFoundError);
       expect(externalIntegration.connections.has(service.id)).to.equal(false);
       try {
         await externalIntegration.validateToken(token);
@@ -435,7 +445,8 @@ describe('externalIntegration.uninstall', () => {
       await externalIntegration.uninstall(service.selector);
       await finishUninstall.firstCall.returnValue;
 
-      sinonAssert.calledTwice(device.waitForBackgroundDeletion);
+      // once per round, the last one has nothing left to wait for
+      sinonAssert.calledThrice(device.waitForBackgroundDeletion);
       sinonAssert.alwaysCalledWith(device.waitForBackgroundDeletion, heavyDevice.id);
       expect(await db.Device.findOne({ where: { id: heavyDevice.id } })).to.equal(null);
       expect(await db.Service.findOne({ where: { id: service.id } })).to.equal(null);
@@ -471,6 +482,43 @@ describe('externalIntegration.uninstall', () => {
       expect(externalIntegration.startupTimers.size).to.equal(0);
     });
 
+    it('should stay hidden until the end of the deletion when the database cannot be read', async () => {
+      const service = await seedExternalService();
+      const { externalIntegration, device } = buildSupervisor();
+      await createDevice(service, HEAVY_DEVICE);
+      const destroy = fakeDestroy(1);
+      let findAll;
+      device.destroy = fake(async (selector) => {
+        // from now on, the list of the devices cannot be read
+        findAll = sinon.stub(db.Device, 'findAll').rejects(new Error('DATABASE_LOCKED'));
+        await destroy(selector);
+      });
+      let endBackgroundDeletion;
+      device.waitForBackgroundDeletion = fake(
+        () =>
+          new Promise((resolve) => {
+            endBackgroundDeletion = resolve;
+          }),
+      );
+      const finishUninstall = sinon.spy(externalIntegration, 'finishUninstall');
+
+      await externalIntegration.uninstall(service.selector);
+      const ended = finishUninstall.firstCall.returnValue;
+      await Promise.race([
+        ended,
+        new Promise((resolve) => {
+          setTimeout(resolve, 50);
+        }),
+      ]);
+      expect(externalIntegration.uninstallsInProgress.has(service.id)).to.equal(true);
+
+      findAll.restore();
+      await db.Device.destroy({ where: { selector: HEAVY_DEVICE } });
+      endBackgroundDeletion();
+      await ended;
+      expect(await db.Service.findOne({ where: { id: service.id } })).to.equal(null);
+    });
+
     it('should wait for the deletions already started when another device fails in a new round', async () => {
       const service = await seedExternalService();
       const { externalIntegration, device } = buildSupervisor();
@@ -500,7 +548,6 @@ describe('externalIntegration.uninstall', () => {
       await finishUninstall.firstCall.returnValue;
 
       expect(otherDeviceFailed).to.equal(true);
-      // once for the first round, then once per device for the second one
       expect(hiddenDuringWaits).to.deep.equal([true, true, true]);
       expect(await db.Device.count({ where: { service_id: service.id } })).to.equal(0);
       expect(await db.Service.findOne({ where: { id: service.id } })).to.equal(null);
@@ -509,7 +556,8 @@ describe('externalIntegration.uninstall', () => {
 
   it('should fail when a device cannot be deleted for another reason', async () => {
     const service = await seedExternalService();
-    const { externalIntegration, device } = buildSupervisor();
+    const { externalIntegration, device, stateManager } = buildSupervisor();
+    externalIntegration.registerProxyService(service);
     await db.Device.create({
       service_id: service.id,
       name: 'Test device',
@@ -523,7 +571,134 @@ describe('externalIntegration.uninstall', () => {
     } catch (e) {
       expect(e).to.have.property('message', 'DATABASE_LOCKED');
     }
-    expect(await db.Service.findOne({ where: { id: service.id } })).not.to.equal(null);
+    // shown again, stopped, for a new try
+    const integration = await externalIntegration.getBySelector(service.selector);
+    expect(integration.status).to.equal(SERVICE_STATUS.STOPPED);
+    expect(stateManager.get('service', service.name)).not.to.equal(null);
     expect(externalIntegration.uninstallsInProgress.size).to.equal(0);
+
+    device.destroy = fake.resolves(null);
+    await externalIntegration.uninstall(service.selector);
+    expect(await db.Service.findOne({ where: { id: service.id } })).to.equal(null);
+    expect(stateManager.get('service', service.name)).to.equal(null);
+  });
+
+  it('should not show again an integration whose row is already removed', async () => {
+    const service = await seedExternalService();
+    const { externalIntegration, stateManager } = buildSupervisor();
+    externalIntegration.registerProxyService(service);
+    externalIntegration.removeImages = fake.rejects(new Error('DOCKER_DOWN'));
+    try {
+      await externalIntegration.uninstall(service.selector);
+      throw new Error('should have thrown');
+    } catch (e) {
+      expect(e).to.have.property('message', 'DOCKER_DOWN');
+    }
+    expect(await db.Service.findOne({ where: { id: service.id } })).to.equal(null);
+    expect(stateManager.get('service', service.name)).to.equal(null);
+    expect(externalIntegration.uninstallsInProgress.size).to.equal(0);
+  });
+
+  describe('while the integration is being uninstalled', () => {
+    const seedDevice = (service) =>
+      db.Device.create({
+        service_id: service.id,
+        name: 'Test device',
+        selector: 'ext-test-device',
+        external_id: `ext:${service.selector}:test`,
+      });
+
+    it('should be gone for the user, stopped and without access, before its devices are deleted', async () => {
+      const service = await seedExternalService({ token_version: 3 });
+      const { externalIntegration, device, stateManager } = buildSupervisor();
+      externalIntegration.registerProxyService(service);
+      await seedDevice(service);
+      const token = generateIntegrationToken(service.id, 3, TEST_JWT_SECRET);
+      const during = {};
+      device.destroy = fake(async () => {
+        during.integrations = await externalIntegration.get();
+        during.status = (await db.Service.findOne({ where: { id: service.id } })).status;
+        during.proxy = stateManager.get('service', service.name);
+        try {
+          await externalIntegration.validateToken(token);
+        } catch (e) {
+          during.tokenError = e.message;
+        }
+        try {
+          externalIntegration.checkNotBeingUninstalled(service.id);
+        } catch (e) {
+          during.newDeviceError = e.message;
+        }
+      });
+
+      await externalIntegration.uninstall(service.selector);
+
+      sinonAssert.calledOnce(device.destroy);
+      expect(during).to.deep.equal({
+        integrations: [],
+        status: SERVICE_STATUS.STOPPED,
+        proxy: null,
+        tokenError: 'INTEGRATION_TOKEN_REVOKED',
+        newDeviceError: 'EXTERNAL_INTEGRATION_UNINSTALL_IN_PROGRESS',
+      });
+      expect(await db.Service.findOne({ where: { id: service.id } })).to.equal(null);
+    });
+
+    // a start is waiting for Docker to create the container when the uninstall begins
+    const startThenUninstall = async () => {
+      const service = await seedExternalService({ container_id: null, status: SERVICE_STATUS.STOPPED });
+      const supervisor = buildSupervisor();
+      const { externalIntegration, system } = supervisor;
+      await seedDevice(service);
+      let createContainer;
+      const creationAsked = new Promise((resolve) => {
+        system.createContainer = fake(() => {
+          resolve();
+          return new Promise((resolveCreation) => {
+            createContainer = () => resolveCreation({ id: 'late-container' });
+          });
+        });
+      });
+      const start = (async () => {
+        try {
+          return await externalIntegration.start(service.selector);
+        } catch (e) {
+          return e;
+        }
+      })();
+      await creationAsked;
+      const endStart = async () => {
+        createContainer();
+        return start;
+      };
+      return { ...supervisor, service, endStart };
+    };
+
+    it('should remove the container of a start which ends while the devices are deleted', async () => {
+      const { externalIntegration, system, device, service, endStart } = await startThenUninstall();
+      let startResult;
+      device.destroy = fake(async () => {
+        startResult = await endStart();
+      });
+      await externalIntegration.uninstall(service.selector);
+      expect(startResult).to.be.instanceOf(NotFoundError);
+      sinonAssert.calledOnceWithExactly(system.removeContainer, 'late-container', { force: true });
+    });
+
+    it('should remove the container of a start which ends after the uninstall', async () => {
+      const { externalIntegration, system, service, endStart } = await startThenUninstall();
+      await externalIntegration.uninstall(service.selector);
+      expect(await db.Service.findOne({ where: { id: service.id } })).to.equal(null);
+      expect(await endStart()).to.be.instanceOf(NotFoundError);
+      sinonAssert.calledOnceWithExactly(system.removeContainer, 'late-container', { force: true });
+    });
+
+    it('should remove the container which has just replaced the one it knew', async () => {
+      const service = await seedExternalService({ container_id: 'new-container' });
+      const { externalIntegration, system } = buildSupervisor();
+      externalIntegration.getBySelector = fake.resolves({ ...service, container_id: 'old-container' });
+      await externalIntegration.uninstall(service.selector);
+      sinonAssert.calledOnceWithExactly(system.removeContainer, 'new-container', { force: true });
+    });
   });
 });

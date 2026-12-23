@@ -4,9 +4,9 @@ const { EVENTS, SERVICE_STATUS, WEBSOCKET_MESSAGE_TYPES } = require('../../utils
 
 /**
  * @description Persist the status of an external integration and push it to
- * the frontend in real time. An integration whose uninstall waits for the
- * background deletion of its last devices stays STOPPED: a late signal (health
- * check started before the uninstall, socket closing) must not change it.
+ * the frontend in real time. An integration being uninstalled stays STOPPED: a
+ * late signal (health check started before the uninstall, socket closing) must
+ * not change it.
  * @param {object} service - The external integration service.
  * @param {string} status - The new status (SERVICE_STATUS value).
  * @returns {Promise<string>} Resolve with the status of the integration.

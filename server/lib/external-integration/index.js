@@ -6,6 +6,7 @@ const { restart } = require('./externalIntegration.restart');
 const { uninstall } = require('./externalIntegration.uninstall');
 const { destroyDevices } = require('./externalIntegration.destroyDevices');
 const { checkNotBeingUninstalled } = require('./externalIntegration.checkNotBeingUninstalled');
+const { cancelUninstall } = require('./externalIntegration.cancelUninstall');
 const { finishUninstall } = require('./externalIntegration.finishUninstall');
 const { removeServiceRow } = require('./externalIntegration.removeServiceRow');
 const { clearAiProviderSelection } = require('./externalIntegration.clearAiProviderSelection');
@@ -214,8 +215,8 @@ const ExternalIntegration = function ExternalIntegration(
   this.available = false;
   // serviceId -> WebSocket connection of the integration
   this.connections = new Map();
-  // serviceIds of the integrations uninstalled while their last devices are deleted in
-  // the background: gone for the user, only the t_service row is left (see uninstall)
+  // serviceIds of the integrations being uninstalled, until their t_service row is removed:
+  // already gone for the user (see uninstall)
   this.uninstallsInProgress = new Set();
   // serviceId -> Set of callbacks waiting for that connection during the
   // startup window (message relay, see waitForConnection)
@@ -320,6 +321,7 @@ ExternalIntegration.prototype.restart = restart;
 ExternalIntegration.prototype.uninstall = uninstall;
 ExternalIntegration.prototype.destroyDevices = destroyDevices;
 ExternalIntegration.prototype.checkNotBeingUninstalled = checkNotBeingUninstalled;
+ExternalIntegration.prototype.cancelUninstall = cancelUninstall;
 ExternalIntegration.prototype.finishUninstall = finishUninstall;
 ExternalIntegration.prototype.removeServiceRow = removeServiceRow;
 ExternalIntegration.prototype.clearAiProviderSelection = clearAiProviderSelection;

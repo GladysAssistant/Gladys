@@ -11,6 +11,10 @@ const db = require('../../models');
  */
 async function removeServiceRow(service) {
   await db.Service.destroy({ where: { id: service.id } });
+  // a start under way when the integration was uninstalled may have armed a timer since
+  this.clearTimers(service.id);
+  // nothing left to hide, nor to show again if what follows fails (see cancelUninstall)
+  this.uninstallsInProgress.delete(service.id);
   // uninstalling the selected AI provider silently returns the instance to
   // the Gladys Plus default. Run after the row deletion: a selection written
   // while this uninstall was running (setAiProvider validated the row before

@@ -21,8 +21,7 @@ async function getSceneDeclarations() {
     },
     order: [['name', 'ASC']],
   });
-  // an integration whose uninstall only waits for the background deletion of its
-  // last devices is already gone for the user (see uninstall)
+  // an integration being uninstalled is already gone for the user (see uninstall)
   return services
     .filter((service) => !this.uninstallsInProgress.has(service.id))
     .map((service) => service.get({ plain: true }))

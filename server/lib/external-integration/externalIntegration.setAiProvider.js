@@ -1,5 +1,5 @@
 const db = require('../../models');
-const { BadParameters, NotFoundError } = require('../../utils/coreErrors');
+const { BadParameters, ConflictError, NotFoundError } = require('../../utils/coreErrors');
 const { SYSTEM_VARIABLE_NAMES, SERVICE_TYPES } = require('../../utils/constants');
 
 /**
@@ -24,12 +24,6 @@ async function setAiProvider(selector) {
     throw new BadParameters(`External integration ${selector} is not an AI provider`);
   }
   await this.variable.setValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER, service.selector);
-  // the uninstall of the provider selected until now may have deleted the variable between
-  // the read and the update of setValue: the update then changed no row, without an error.
-  // Only an absent variable is written again, never the selection of another provider
-  if ((await this.variable.getValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER)) === null) {
-    await this.variable.setValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER, service.selector);
-  }
   // guard against a concurrent uninstall of the provider between the
   // validation above and the write: uninstall clears the variable after
   // destroying the row, so re-checking the row after the write guarantees
@@ -45,6 +39,12 @@ async function setAiProvider(selector) {
   if (stillInstalled === null || this.uninstallsInProgress.has(stillInstalled.id)) {
     await this.clearAiProviderSelection(service);
     throw new NotFoundError('EXTERNAL_INTEGRATION_NOT_FOUND');
+  }
+  // the uninstall of the provider selected until now may have deleted the variable between
+  // the read and the update of setValue: the update then changed no row, without an error.
+  // Not written again here, it could replace a selection made since: the user selects again
+  if ((await this.variable.getValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER)) === null) {
+    throw new ConflictError('EXTERNAL_INTEGRATION_AI_PROVIDER_NOT_SAVED');
   }
   return service.selector;
 }

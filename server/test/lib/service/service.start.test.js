@@ -127,6 +127,20 @@ describe('service.start', () => {
     expect(result.status).eq(SERVICE_STATUS.STOPPED);
   });
 
+  it('should not write its final status over the one of an uninstall made during the start', async () => {
+    serviceImpl.start = fake(async () => {
+      stateManager.deleteState('service', serviceName);
+      await db.Service.update({ status: SERVICE_STATUS.STOPPED }, { where: { name: serviceName } });
+      throw new Error('EXTERNAL_INTEGRATION_NOT_FOUND');
+    });
+
+    const result = await service.start(serviceName);
+
+    const serviceInDb = await db.Service.findOne({ where: { name: serviceName } });
+    expect(serviceInDb.status).eq(SERVICE_STATUS.STOPPED);
+    expect(result.status).eq(SERVICE_STATUS.STOPPED);
+  });
+
   it('should return null when the service does not exist', async () => {
     expect(await service.start('unknown-service')).to.equal(null);
   });

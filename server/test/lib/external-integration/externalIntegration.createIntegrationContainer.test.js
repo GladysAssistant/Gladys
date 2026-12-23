@@ -46,12 +46,12 @@ describe('externalIntegration.createIntegrationContainer', () => {
   });
 
   describe('when the integration was uninstalled in the meantime', () => {
-    // a start or an update read the row, then the uninstall revoked the tokens
+    // a start or an update read the row, then the uninstall revoked the tokens. The uninstall
+    // may even be over when the container is created
     const uninstallThenCreate = async (overrides) => {
       const service = await seedExternalService({ container_id: null, token_version: 4 });
       const supervisor = buildSupervisor(overrides);
       const { externalIntegration } = supervisor;
-      externalIntegration.uninstallsInProgress.add(service.id);
       await db.Service.update({ token_version: 5 }, { where: { id: service.id } });
       try {
         await externalIntegration.createIntegrationContainer(service);

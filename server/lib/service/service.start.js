@@ -13,12 +13,14 @@ const db = require('../../models');
  * service.start('telegram');
  */
 async function start(name, podId = null) {
-  const serviceInDb = await db.Service.findOne({
-    where: {
-      pod_id: podId,
-      name,
-    },
-  });
+  const getServiceInDb = () =>
+    db.Service.findOne({
+      where: {
+        pod_id: podId,
+        name,
+      },
+    });
+  let serviceInDb = await getServiceInDb();
 
   const service = this.getService(name);
   if (serviceInDb && !service) {
@@ -50,10 +52,14 @@ async function start(name, podId = null) {
         status = SERVICE_STATUS.ERROR;
         logger.warn(`Unable to start service ${name}`, e);
       }
-    } finally {
+    }
+    if (this.getService(name)) {
       // Store service status
       serviceInDb.set({ status });
       await serviceInDb.save();
+    } else {
+      // an external integration uninstalled during its start: its status is not ours anymore
+      serviceInDb = await getServiceInDb();
     }
   } catch (e) {
     logger.warn(`Unable to save service state`, e);

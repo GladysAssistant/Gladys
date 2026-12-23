@@ -12,14 +12,17 @@ const { UNINSTALL_MAX_DEVICES_DELETION_ROUNDS } = require('./constants');
  * when its devices cannot all be deleted: uninstalling it again goes on where this one
  * stopped. Called without being awaited, so it never rejects.
  * @param {object} service - The external integration service.
+ * @param {Array<string>} deviceIds - Ids of the devices deleted in the background. No other one
+ * can appear: a device cannot be saved in an integration being uninstalled.
  * @returns {Promise} Resolve when the uninstall is finished, or when it gave up.
  * @example
- * gladys.externalIntegration.finishUninstall(service);
+ * gladys.externalIntegration.finishUninstall(service, ['c0f20b0c-1eca-4b6e-9a9b-1e2f6e2b0b1a']);
  */
-async function finishUninstall(service) {
+async function finishUninstall(service, deviceIds) {
   const waitThenDestroyDevices = async (round) => {
-    const devices = await db.Device.findAll({ where: { service_id: service.id }, attributes: ['id'] });
-    await Promise.all(devices.map((device) => this.device.waitForBackgroundDeletion(device.id)));
+    // first, and without reading the database before: whatever fails next, no deletion is
+    // under way when the integration is shown again
+    await Promise.all(deviceIds.map((deviceId) => this.device.waitForBackgroundDeletion(deviceId)));
     // checked before deleting again: past the last round, a new background deletion
     // would go on with nobody left to remove the row after it
     const numberOfDevicesLeft = await db.Device.count({ where: { service_id: service.id } });
@@ -44,10 +47,7 @@ async function finishUninstall(service) {
     logger.info(`Integration ${service.selector} uninstalled, its devices deleted in the background`);
   } catch (e) {
     logger.error(`Unable to finish the uninstall of integration ${service.selector}, it is left stopped`, e);
-  } finally {
-    // it is left stopped: a start under way when it was uninstalled may have armed a timer since
-    this.clearTimers(service.id);
-    this.uninstallsInProgress.delete(service.id);
+    this.cancelUninstall(service);
   }
 }
 
