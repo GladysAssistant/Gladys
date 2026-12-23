@@ -67,34 +67,15 @@ jobs:
         with:
           persist-credentials: false
       - name: 💽 Setup nodejs
-        id: setup-node
         uses: actions/setup-node@v3
         with:
           node-version-file: 'server/package.json'
           cache: 'npm'
           cache-dependency-path: '**/package-lock.json'
-      - name: 💽 Install System Dependencies
-        run: |
-          sudo apt update
-          sudo apt-get install -y libudev-dev sqlite3 openssl python-is-python3
-      # Same server node_modules cache as the "Server test" job (shared key).
-      - name: 💾 Restore NPM dependencies cache
-        id: deps-cache
-        uses: actions/cache@v4
+      - name: 📦 Install the dependencies
+        uses: ./.github/actions/install-dependencies
         with:
-          path: |
-            server/node_modules
-            server/services/*/node_modules
-          key: server-deps-v1-${{ runner.os }}-node${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('server/**/package-lock.json') }}
-      - name: 📦 Install Global NPM Packages
-        if: steps.deps-cache.outputs.cache-hit != 'true'
-        run: |
-          sudo npm install typescript node-gyp -g
-      - name: 📦 Install NPM server packages
-        if: steps.deps-cache.outputs.cache-hit != 'true'
-        working-directory: ./server
-        run: |
-          npm ci
+          set: server
       - name: 🧐 Prettier check
         working-directory: ./server
         run: |
@@ -118,39 +99,15 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - name: 💽 Setup nodejs
-        id: setup-node
         uses: actions/setup-node@v3
         with:
           node-version-file: 'server/package.json'
           cache: 'npm'
           cache-dependency-path: '**/package-lock.json'
-      - name: 💽 Install System Dependencies
-        run: |
-          sudo apt update
-          sudo apt-get install -y libudev-dev sqlite3 openssl python-is-python3
-      # Installing the server dependencies takes ~40s on every run: cache the
-      # installed node_modules keyed on the lockfiles and skip the install on a
-      # cache hit (same pattern as the Cypress job). server/services/*/node_modules
-      # matters because the server postinstall installs every service's own
-      # dependencies. The node version is part of the key because the trees
-      # contain native addons built for the running node.
-      - name: 💾 Restore NPM dependencies cache
-        id: deps-cache
-        uses: actions/cache@v4
+      - name: 📦 Install the dependencies
+        uses: ./.github/actions/install-dependencies
         with:
-          path: |
-            server/node_modules
-            server/services/*/node_modules
-          key: server-deps-v1-${{ runner.os }}-node${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('server/**/package-lock.json') }}
-      - name: 📦 Install Global NPM Packages
-        if: steps.deps-cache.outputs.cache-hit != 'true'
-        run: |
-          sudo npm install typescript node-gyp -g
-      - name: 📦 Install NPM server packages
-        if: steps.deps-cache.outputs.cache-hit != 'true'
-        working-directory: ./server
-        run: |
-          npm ci
+          set: server
       - name: ✅ Test with coverage
         working-directory: ./server
         run: |
@@ -171,51 +128,38 @@ jobs:
           ## we followed the recommandatiom from CodeCov:
           ## https://community.codecov.com/t/upload-issues-unable-to-locate-build-via-github-actions-api/3954
           ## It's not that dangerous to do it, and it's the best tradeoff we could find
+  # The specs are split between the jobs of the matrix (front/cypress/split-specs.js), each with its
+  # own Gladys server on a fresh database: run one after the other, they took about 12 minutes. To
+  # split them further, add a number to the list.
   cypress-run:
-    name: Cypress run
+    name: Cypress run (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-22.04
     permissions:
       contents: read
+    strategy:
+      # every job runs to its end: one failing spec does not hide the failures of the other jobs
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: ⬇️ Checkout code
         uses: actions/checkout@v3
         with:
           persist-credentials: false
       - name: 💽 Setup nodejs
-        id: setup-node
         uses: actions/setup-node@v3
         with:
           node-version-file: 'front/package.json'
           cache: 'npm'
           cache-dependency-path: '**/package-lock.json'
-      - name: 💽 Install System Dependencies
-        run: |
-          sudo apt update
-          sudo apt-get install -y libudev-dev sqlite3 openssl python-is-python3
-      # Installing the root + front + server dependencies takes ~1min20 on every
-      # run, so cache the installed node_modules (and the Cypress binary) keyed
-      # on the lockfiles, and skip the install entirely on a cache hit.
-      # server/services/*/node_modules matters: the server postinstall installs
-      # every service's own dependencies, and the server does not boot without
-      # them. The node version is part of the key because the trees contain
-      # native addons built for the running node.
-      - name: 💾 Restore NPM dependencies cache
-        id: deps-cache
-        uses: actions/cache@v4
+      - name: 📦 Install the dependencies
+        uses: ./.github/actions/install-dependencies
         with:
-          path: |
-            node_modules
-            front/node_modules
-            server/node_modules
-            server/services/*/node_modules
-            ~/.cache/Cypress
-          key: cypress-deps-v1-${{ runner.os }}-node${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('**/package-lock.json') }}
-      - name: 📦 Install NPM packages
-        if: steps.deps-cache.outputs.cache-hit != 'true'
-        run: |
-          npm ci && npm run install-server:dev
+          set: cypress
       - name: ✅ Cypress run
         uses: cypress-io/github-action@c541a95ea92d9239347a2355f2e895cd4b3f8060 # v7.4.6
+        env:
+          SPEC_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         with:
           install: false
           start: npm run start:cypress
@@ -225,6 +169,22 @@ jobs:
           config-file: ./front/cypress/cypress.config.js
           project: ./front
           command: npm run cypress:run
+  # "Cypress run" is the status check required on master and by the merge queue: it stays a single
+  # check whatever the number of Cypress jobs, green only when all of them are. always(): a cancelled
+  # Cypress job must fail this check, a skipped one would count as passed.
+  cypress-result:
+    name: Cypress run
+    needs: cypress-run
+    if: always()
+    runs-on: ubuntu-22.04
+    permissions: {}
+    steps:
+      - name: 🧐 Check the Cypress jobs
+        env:
+          RESULT: ${{ needs.cypress-run.result }}
+        run: |
+          echo "Cypress jobs: $RESULT"
+          test "$RESULT" = "success"
   build-front:
     # Runs on merge queue builds (the front must build before merging) and on
     # non-draft pull requests. The event check must be explicit: on

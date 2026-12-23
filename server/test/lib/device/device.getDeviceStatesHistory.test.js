@@ -164,6 +164,18 @@ describe('Device.getDeviceStatesHistory', function Describe() {
     expect(noStates).to.have.lengthOf(0);
   });
 
+  it('should filter by device name search without regard to accents', async () => {
+    // like the device search: "dévice" folds down to "device"
+    const states = await deviceInstance.getDeviceStatesHistory({ search: 'TÉST DÉVICE' });
+    expect(states).to.have.lengthOf(3);
+  });
+
+  it('should filter by a device name search repeated in the query string without failing', async () => {
+    // ?search=test&search=device comes as an array: it is searched as "test,device"
+    const states = await deviceInstance.getDeviceStatesHistory({ search: ['test', 'device'] });
+    expect(states).to.have.lengthOf(0);
+  });
+
   it('should paginate with take and before cursor', async () => {
     const firstPage = await deviceInstance.getDeviceStatesHistory({ take: 2 });
     expect(firstPage).to.have.lengthOf(2);

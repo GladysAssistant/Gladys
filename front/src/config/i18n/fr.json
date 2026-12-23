@@ -434,6 +434,7 @@
     "editDashboardButton": "Éditer",
     "allDashboardsButton": "Tous les tableaux de bord",
     "editDashboardCancelButton": "Annuler",
+    "editDashboardDiscardButton": "Abandonner",
     "editDashboardDeleteButton": "Supprimer",
     "editDashboardSaveButton": "Sauvegarder",
     "editDashboardSavedButton": "Enregistré",
@@ -474,7 +475,7 @@
     "editDashboardAddSectionButton": "Ajouter une section",
     "editDashboardBoxNotEmpty": "Vous ne pouvez pas supprimer cette colonne car elle contient des widgets.",
     "editDashboardMyDashboards": "Mes tableaux de bord",
-    "editDashboardExplanation": "Ceci est votre vrai tableau de bord : touchez un widget pour l'éditer, utilisez les boutons + pour ajouter widgets, colonnes ou sections. Glissez les widgets pour les déplacer — sur téléphone, utilisez les flèches, « Déplacer vers… » ou le mode Réorganiser.",
+    "editDashboardExplanation": "Ceci est votre vrai tableau de bord : touchez un widget pour l'éditer — sur téléphone, le premier toucher le sélectionne et affiche ses boutons (flèches, « Déplacer vers… », réglages, + pour ajouter un widget à côté). Les boutons + ajoutent aussi colonnes et sections ; sur ordinateur, glissez les widgets pour les déplacer.",
     "editorDashboardSettingsButton": "Réglages du tableau de bord",
     "editorDashboardSettings": "Réglages du tableau de bord",
     "editorMoveSectionUp": "Monter la section",
@@ -756,7 +757,20 @@
         "previousPeriod": "Période précédente",
         "nextPeriod": "Période suivante",
         "currentPeriod": "En cours",
-        "backToNow": "Revenir à maintenant"
+        "backToNow": "Revenir à maintenant",
+        "expand": "Agrandir le graphique",
+        "zoomHint": "Faites glisser sur le graphique pour zoomer",
+        "zoomHintTouch": "Pincez le graphique pour zoomer",
+        "resetZoom": "Réinitialiser le zoom",
+        "series": "Séries",
+        "showSeries": "Afficher cette série",
+        "hideSeries": "Masquer cette série",
+        "stats": {
+          "min": "Min",
+          "avg": "Moy.",
+          "max": "Max",
+          "last": "Dernière"
+        }
       },
       "sun": {
         "editHouseLabel": "Sélectionnez une maison. J'utiliserai les latitude/longitude pour calculer la position du soleil.",
@@ -1211,7 +1225,7 @@
       "local": "Local",
       "external": "Communauté",
       "native": "Natif",
-      "deprecated": "Bientôt dépréciée",
+      "deprecated": "Dépréciée",
       "new": "Nouveau",
       "installed": "Installée"
     },
@@ -1771,6 +1785,16 @@
         "peak-off-peak": "heures pleines/creuses",
         "edf-tempo": "EDF Tempo"
       },
+      "tierLabels": {
+        "peak": "Heures pleines",
+        "offPeak": "Heures creuses",
+        "bluePeak": "Bleu HP",
+        "blueOffPeak": "Bleu HC",
+        "whitePeak": "Blanc HP",
+        "whiteOffPeak": "Blanc HC",
+        "redPeak": "Rouge HP",
+        "redOffPeak": "Rouge HC"
+      },
       "priceTypes": {
         "consumption": "consommation",
         "subscription": "abonnement"
@@ -2087,10 +2111,7 @@
     "free-mobile": {
       "title": "Free Mobile",
       "description": "Envoyer des sms depuis Gladys grâce à Free Mobile.",
-      "deprecatedWarning": {
-        "title": "Intégration bientôt dépréciée",
-        "description": "Cette intégration native sera supprimée dans une prochaine version de Gladys. Elle est remplacée par l'intégration communautaire <b>Free Mobile SMS</b>, qui offre les mêmes fonctionnalités et continuera d'être maintenue. Rendez-vous dans le <a href=\"/dashboard/integration/notifications\">catalogue des intégrations</a> pour l'installer, puis renseignez vos identifiants Free Mobile dans le bloc <b>Mon compte</b> de l'onglet <b>Configuration</b> de cette intégration — chaque utilisateur Gladys saisit les siens. Dans vos scènes, l'action <b>Envoyer un sms</b> continue d'utiliser cette intégration native : remplacez-la par une action <b>Envoyer un message</b> ciblant le canal Free Mobile SMS et l'utilisateur Gladys dont le compte est configuré."
-      },
+      "migrationSteps": "Après l'installation, renseignez vos identifiants Free Mobile dans le bloc <b>Mon compte</b> de l'onglet <b>Configuration</b> de la nouvelle intégration — chaque utilisateur Gladys saisit les siens. Dans vos scènes, l'action <b>Envoyer un sms</b> utilise encore cette intégration native : remplacez-la par une action <b>Envoyer un message</b> ciblant le canal Free Mobile SMS et l'utilisateur Gladys dont le compte est configuré.",
       "documentation": "Documentation Free Mobile",
       "introduction": "Ce plugin vous permet d'envoyer des sms à votre portable Free via le service de notification proposé par Free. Entrez votre identifiant client et la clé d'identification ci-dessous que vous retrouverez sur le site <a href=\"https://mobile.free.fr\"> FreeMobile</a>.",
       "username": "Identifiant client Free Mobile",
@@ -2264,7 +2285,7 @@
       "device": {
         "title": "Appareils Tasmota dans Gladys",
         "editButton": "Modifier",
-        "noDeviceFound": "Aucun appareil Tasmota trouvé. Vous pouvez ajouter des appareils avec les actions suivantes :",
+        "noDeviceFound": "Aucun appareil Tasmota trouvé.",
         "protocolLabel": "Protocole",
         "protocolMQTT": "MQTT",
         "protocolHTTP": "HTTP",
@@ -2770,6 +2791,7 @@
             "restart": "Redémarrer",
             "stop": "Arrêter",
             "interface": "Interface Zigbee2MQTT",
+            "interfaceHint": "L'interface demande un mot de passe ? Rechargez la page, ou copiez-le depuis les réglages avancés.",
             "changeKey": "Changer",
             "disconnect": "Déconnecter",
             "connect": "Se connecter",
@@ -2804,7 +2826,10 @@
               "title": "Interface Zigbee2MQTT",
               "port": "Port",
               "help": "Changer le port redémarre Zigbee2MQTT ; ses données sont gardées.",
-              "open": "Ouvrir l'interface"
+              "open": "Ouvrir l'interface",
+              "password": "Mot de passe de l'interface",
+              "passwordHelp": "Gladys ouvre l'interface sans vous le demander. Si l'interface le demande quand même (première ouverture dans ce navigateur), rechargez la page. Depuis un favori ou un autre appareil, collez ce mot de passe.",
+              "passwordHelpNoLink": "L'interface de Zigbee2MQTT demande ce mot de passe quand elle est ouverte depuis le réseau local : collez-le."
             },
             "broker": {
               "title": "Connexion au broker MQTT"
@@ -2851,10 +2876,11 @@
         "hideExistingDevices": "Cacher les appareils déjà ajoutés",
         "noDeviceDiscovered": "Aucun nouvel appareil dans le réseau. Pour en ajouter un, cliquez sur « Appairer un appareil ».",
         "noNewDevice": "Aucun nouvel appareil trouvé.",
+        "noNewSupportedDevice": "Aucun nouvel appareil pris en charge par Zigbee2MQTT.",
         "serverNoResponse": "Gladys n'est pas accessible.",
         "serverNoResponseWebSocker": "Gladys n'est pas accessible. Veuillez actualiser la page.",
-        "deviceNotHandled": "L'appareil n'est pas encore géré, veuillez nous contacter pour nous aider à le connecter dans Gladys !",
-        "createGithubIssue": "Proposer ce périphérique",
+        "deviceNotHandled": "Zigbee2MQTT connaît cet appareil, mais Gladys ne sait encore utiliser aucune de ses fonctions. Proposez-le sur le forum !",
+        "suggestDevice": "Proposer cet appareil",
         "addToGladys": "Ajouter à Gladys"
       },
       "noDeviceFound": "Aucun appareil zigbee2mqtt n'a encore été ajouté.",
@@ -2903,17 +2929,18 @@
           "joined": "Rejoint",
           "interview": "Identification",
           "ready": "Prêt",
-          "unsupported": "Non pris en charge"
+          "unsupported": "Non pris en charge",
+          "generic": "Fonctions génériques"
         },
         "stepStates": {
           "done": "(terminé)",
           "running": "(en cours)",
           "failed": "(échoué)",
           "warning": "(non pris en charge)",
+          "partial": "(prise en charge partielle)",
           "todo": "(à venir)"
         },
         "preparing": "Préparation de l'appareil…",
-        "unsupportedText": "Zigbee2MQTT ne prend pas en charge ce modèle : Gladys ne peut pas l'ajouter.",
         "failedText": "L'identification a échoué. Rapprochez l'appareil de la clé ou d'un appareil branché sur secteur, puis remettez-le en mode appairage.",
         "leftText": "L'appareil a quitté le réseau avant la fin de son identification. Remettez-le en mode appairage.",
         "add": "Ajouter à Gladys",
@@ -2926,6 +2953,31 @@
           "one": "1 appareil prêt n'est pas encore ajouté : il reste ici jusqu'à ce que vous l'ajoutiez.",
           "other": "{{count}} appareils prêts ne sont pas encore ajoutés : ils restent ici jusqu'à ce que vous les ajoutiez."
         }
+      },
+      "support": {
+        "genericBadge": "Fonctions génériques",
+        "genericText": "Zigbee2MQTT ne connaît pas ce modèle : ces fonctions sont déduites de ce que l'appareil déclare. Certaines peuvent manquer ou ne pas fonctionner.",
+        "modelIdLabel": "Identifiant du modèle",
+        "manufacturerLabel": "Fabricant",
+        "confirmTitle": "Ajouter avec des fonctions génériques ?",
+        "confirmText": "Zigbee2MQTT ne connaît pas ce modèle. Gladys va créer les fonctions que Zigbee2MQTT a déduites de ce que l'appareil déclare : certaines peuvent manquer ou ne pas fonctionner. L'ajouter quand même ?",
+        "confirmAdd": "Ajouter",
+        "unsupportedText": "Zigbee2MQTT ne connaît pas ce modèle et n'y a rien trouvé que Gladys puisse piloter.",
+        "askZigbee2mqtt": "Demander sa prise en charge à Zigbee2MQTT",
+        "copyInformation": "Copier les informations",
+        "copied": "Copié",
+        "copyRefused": "Le navigateur a refusé la copie : sélectionnez le texte ci-dessous et copiez-le.",
+        "interviewFailed": "Identification échouée",
+        "unknownModel": "Inconnu de Zigbee2MQTT",
+        "sectionTitle": "Non pris en charge par Zigbee2MQTT ({{count}})",
+        "sectionText": "Des appareils que Zigbee2MQTT ne prend pas en charge ou n'a pas pu identifier : certains s'ajoutent avec des fonctions génériques, d'autres peuvent être signalés ou doivent être réappairés.",
+        "sectionAddable": {
+          "one": "1 peut être ajouté avec des fonctions génériques.",
+          "other": "{{count}} peuvent être ajoutés avec des fonctions génériques."
+        },
+        "forumTitle": "Zigbee2MQTT : prise en charge de {{model}}",
+        "forumCut": "(coupé : les exposes sont trop longs pour un lien)",
+        "onlySecondary": "Gladys n'utilise que la batterie ou le signal de cet appareil. Proposez-le sur le forum pour qu'il ait ses fonctions !"
       }
     },
     "nodeRed": {
@@ -3176,7 +3228,7 @@
         "productKeyLabel": "Clé produit",
         "createGithubIssue": "Proposer ce périphérique",
         "createGithubIssuePartial": "Proposer nouvelles fonctions",
-        "githubIssueLocalPrepInfo": "Pour inclure toutes les informations locales dans l'issue, vous pouvez d'abord lancer un <strong>Scan local auto</strong> depuis la page de découverte pour enrichir tous les appareils avec leurs données locales.<br />Ensuite, passez en mode local sur l'appareil si nécessaire, renseignez l'IP et le protocole, puis lancez une <strong>Lecture locale des DP</strong> avec succès avant de cliquer sur le bouton de proposition.",
+        "githubIssueLocalPrepInfo": "Pour inclure toutes les informations locales dans l'issue, passez en mode local sur l'appareil si nécessaire, renseignez l'IP et le protocole, puis lancez une <strong>Lecture locale des DP</strong> avec succès avant de cliquer sur le bouton de proposition.",
         "githubIssueInfo": "Un rapport sera envoyé avec les informations du périphérique. Les données sensibles (clé locale et IP) sont masquées.",
         "githubIssuePayloadCopied": "Les détails ont été copiés dans le presse-papiers. Collez-les dans le corps de l'issue GitHub.",
         "githubIssuePayloadInfo": "Les détails sont trop longs pour l'URL. Copiez le contenu ci-dessous et collez-le dans le corps de l'issue GitHub.",
@@ -3885,9 +3937,10 @@
       "title": "Xiaomi Home",
       "description": "Gérez les appareils Xiaomi via le pont Xiaomi.",
       "deprecatedWarning": {
-        "title": "Intégration obsolète",
-        "description": "Cette intégration repose sur le mode développeur des anciennes passerelles Xiaomi/Aqara, qui n'est plus accessible sur les modèles et applications récents. Elle n'est plus maintenue pour les nouveaux équipements. Les produits Xiaomi compatibles seront pris en charge via <a href=\"/dashboard/integration/device/matter\">Matter</a>. Si vous possédez déjà une passerelle configurée en mode développeur, elle peut continuer à fonctionner."
+        "title": "Intégration dépréciée : migrez vos appareils",
+        "description": "Cette intégration native est <b>dépréciée</b> et <b>sera supprimée de Gladys début 2027</b>. Elle repose sur le mode développeur des anciennes passerelles Xiaomi/Aqara, qui n'existe plus sur les modèles et applications récents. N'attendez pas qu'elle cesse de fonctionner : appairez vos capteurs Xiaomi/Aqara directement avec <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, ou passez par <a href=\"/dashboard/integration/device/matter\">Matter</a> pour les produits compatibles, puis cliquez sur <b>Migrer</b> sur chacun de vos appareils pour conserver leur historique, vos scènes et vos tableaux de bord."
       },
+      "deviceAdditionClosed": "Appairez vos nouveaux capteurs Xiaomi/Aqara directement avec <a href=\"/dashboard/integration/device/zigbee2mqtt\">Zigbee2MQTT</a>, ou passez par <a href=\"/dashboard/integration/device/matter\">Matter</a> pour les produits compatibles.",
       "deviceTab": "Appareils",
       "documentation": "Documentation Xiaomi",
       "device": {
@@ -4055,7 +4108,7 @@
         "title": "Appareils Nuki dans Gladys",
         "search": "Rechercher les appareils",
         "updates": "Vérifier les mises à jour",
-        "noDeviceFound": "Aucun appareil Nuki trouvé. Vous pouvez ajouter des appareils avec les actions suivantes :",
+        "noDeviceFound": "Aucun appareil Nuki trouvé.",
         "protocolLabel": "Protocole",
         "protocolMQTT": "MQTT",
         "protocolHTTP": "HTTP",
@@ -4080,7 +4133,7 @@
       },
       "setup": {
         "title": "Configuration nuki",
-        "nukiDescription": "Pour commander vos appareils par le biais de NukiWeb, Gladys doit être connectée à internet et vous devez obtenir un jeton API. Suivez ces étapes :<br><br>1. Si vous n’avez pas encore de compte Nuki Web, créez-en un en suivant <a href=\"https://help.nuki.io/hc/fr/articles/360016485718-Activer-et-désactiver-un-compte-Nuki-Web\" target=\"_blank\" rel=\"noopener noreferrer\">ces explications</a> puis  allez sur le <a href=\"https://web.nuki.io/\" target=\"_blank\" rel=\"noopener noreferrer\">le site NukiWeb</a><br>2. Menu <a href=\"https://web.nuki.io/#/pages/web-api\" target=\"_blank\" rel=\"noopener noreferrer\">API</a>, puis \"Générer un jeton d'API\" pour obtenir votre jeton API<br>3. Entrez votre jeton API ci-dessous (Attention, il ne s’agit pas de la clé OAuth2, mais bien du jeton API créé précédemment)<br>4. Faites une recherche dans <a href=\"/dashboard/integration/device/nuki/http\">Découverte Web</a> pour ajouter vos appareils<br><br>⚠️ Note : Cette configuration est <u>facultative</u> si votre installation est paramétrée avec MQTT.<br> En utilisant ce mode, le status de la serrure ne sera mise à jour qu’une fois par minute (par ex en cas de changement sur une autre application). ",
+        "nukiDescription": "Pour commander vos appareils par le biais de NukiWeb, Gladys doit être connectée à internet et vous devez obtenir un jeton API. Suivez ces étapes :<br><br>1. Si vous n’avez pas encore de compte Nuki Web, créez-en un en suivant <a href=\"https://help.nuki.io/hc/fr/articles/360016485718-Activer-et-désactiver-un-compte-Nuki-Web\" target=\"_blank\" rel=\"noopener noreferrer\">ces explications</a> puis  allez sur le <a href=\"https://web.nuki.io/\" target=\"_blank\" rel=\"noopener noreferrer\">le site NukiWeb</a><br>2. Menu <a href=\"https://web.nuki.io/#/pages/web-api\" target=\"_blank\" rel=\"noopener noreferrer\">API</a>, puis \"Générer un jeton d'API\" pour obtenir votre jeton API<br>3. Entrez votre jeton API ci-dessous (Attention, il ne s’agit pas de la clé OAuth2, mais bien du jeton API créé précédemment)<br><br>⚠️ Note : Cette configuration est <u>facultative</u> si votre installation est paramétrée avec MQTT.<br> En utilisant ce mode, le status de la serrure ne sera mise à jour qu’une fois par minute (par ex en cas de changement sur une autre application). ",
         "apiKeyLabel": "Jeton API",
         "apiKeyPlaceholder": "Entrez le jeton API Nuki web",
         "saveLabel": "Enregistrer la configuration",
@@ -4220,7 +4273,126 @@
         "deviceHasUpdates": "Cet appareil existe déjà dans Gladys avec de nouvelles fonctionnalités ou des modifications. Vous pouvez le mettre à jour avec le bouton ci-dessous.",
         "deviceAlreadyExist": "Un appareil avec le même identifiant unique existe déjà, vous pouvez le mettre à jour avec le bouton ci-dessous.",
         "replaceExisting": "Mettre à jour l'appareil existant",
-        "nodeDisconnected": "Déconnecté"
+        "available": "Disponible",
+        "unavailable": "Indisponible",
+        "unavailableReason": {
+          "node-offline": "Le nœud ne répond plus",
+          "bridged-unreachable": "Le pont signale cet appareil injoignable"
+        }
+      },
+      "roles": {
+        "outlet": "Sortie",
+        "light": "Lumière",
+        "switch": "Interrupteur",
+        "button": "Bouton",
+        "temperature": "Température",
+        "humidity": "Humidité",
+        "illuminance": "Luminosité",
+        "occupancy": "Présence",
+        "contact": "Ouverture",
+        "leak": "Fuite d'eau",
+        "rain": "Pluie",
+        "freeze": "Gel",
+        "cover": "Volet",
+        "thermostat": "Thermostat",
+        "airConditioner": "Climatiseur",
+        "fan": "Ventilateur",
+        "airPurifier": "Purificateur",
+        "airQuality": "Qualité de l'air",
+        "lock": "Serrure",
+        "vacuum": "Aspirateur",
+        "energy": "Énergie"
+      },
+      "node": {
+        "unnamed": "Nœud {{nodeId}}",
+        "status": {
+          "connected": "Connecté",
+          "reconnecting": "Reconnexion",
+          "offline": "Hors ligne"
+        },
+        "firmwareShort": "Firmware {{version}}",
+        "linkedDevicesCount": {
+          "singular": "{{count}} appareil Gladys",
+          "plural": "{{count}} appareils Gladys"
+        },
+        "sections": {
+          "status": "Statut",
+          "appliance": "Appareil",
+          "network": "Réseau",
+          "controllers": "Contrôleurs ayant accès",
+          "devices": "Appareils",
+          "actions": "Actions"
+        },
+        "statusLabel": "Statut",
+        "lastContact": "Dernier contact",
+        "never": "Inconnu",
+        "manufacturer": "Fabricant",
+        "product": "Produit",
+        "label": "Libellé",
+        "firmware": "Firmware",
+        "hardware": "Version matérielle",
+        "serialNumber": "Numéro de série",
+        "identifiers": "Identifiants",
+        "network": {
+          "type": "Réseau",
+          "types": {
+            "wifi": "Wi-Fi",
+            "thread": "Thread",
+            "ethernet": "Ethernet",
+            "unknown": "Inconnu"
+          },
+          "signal": "Signal",
+          "threadRole": "Rôle Thread",
+          "threadRoles": {
+            "unspecified": "Non précisé",
+            "unassigned": "Non attribué",
+            "sleepy-end-device": "Appareil terminal en veille",
+            "end-device": "Appareil terminal",
+            "reed": "Appareil terminal éligible routeur",
+            "router": "Routeur",
+            "leader": "Leader"
+          },
+          "channel": "canal {{channel}}",
+          "powerSource": "Alimentation",
+          "powerSources": {
+            "battery": "Batterie",
+            "mains": "Secteur"
+          },
+          "ipAddresses": "Adresses IP"
+        },
+        "signal": {
+          "excellent": "Excellent",
+          "good": "Bon",
+          "fair": "Moyen",
+          "weak": "Faible"
+        },
+        "controllers": {
+          "unknown": "Les contrôleurs sont listés quand le nœud est connecté.",
+          "unknownController": "Contrôleur (fabricant {{vendorId}})",
+          "thisController": "Ce Gladys"
+        },
+        "noGladysDevices": "Aucun appareil de ce nœud n'est encore dans Gladys : ajoutez-les depuis l'onglet Appareils.",
+        "bridgedDevices": "Appareils du pont",
+        "reachable": "Joignable",
+        "unreachable": "Injoignable",
+        "unavailableNotice": "Ce nœud ne répond plus : ses appareils sont indisponibles. Vérifiez qu'il est alimenté et à portée de son réseau.",
+        "cachedNotice": "Le nœud n'est pas connecté pour le moment : les valeurs affichées sont les dernières connues.",
+        "loadError": "Les informations de ce nœud n'ont pas pu être chargées.",
+        "identify": "Identifier",
+        "identifySuccess": "L'appareil s'identifie pendant 15 secondes (il clignote ou bipe, selon le modèle).",
+        "identifyError": "Le nœud n'a pas pu s'identifier.",
+        "share": {
+          "button": "Partager avec une autre application",
+          "title": "Partager avec une autre application",
+          "opening": "Ouverture d'une fenêtre d'appairage sur le nœud…",
+          "error": "Le nœud n'a pas pu être partagé.",
+          "description": "Dans Apple Maison, Google Home, Alexa ou SmartThings, ajoutez un appareil Matter et scannez ce code, ou saisissez le code ci-dessous. <b>Gladys garde le contrôle de l'appareil.</b>",
+          "remaining": "Le code expire dans {{minutes}}:{{seconds}}.",
+          "expired": "La fenêtre d'appairage est fermée : partagez à nouveau le nœud pour obtenir un nouveau code.",
+          "close": "Fermer"
+        },
+        "remove": "Retirer ce nœud",
+        "removeTitle": "Retirer ce nœud ?"
       },
       "discoverDeviceDescr": "Ajouter un nouvel appareil Matter",
       "nameLabel": "Nom",
@@ -4272,8 +4444,6 @@
         "saveButton": "Enregistrer",
         "error": "Une erreur est survenue lors de l'enregistrement des paramètres",
         "nodesTitle": "Nœuds Matter",
-        "nodeIdLabel": "ID du nœud",
-        "nodeDetailsLabel": "Détails du nœud",
         "actionsLabel": "Actions",
         "decommissionButton": "Décommissionner",
         "decommission": {
@@ -4307,7 +4477,21 @@
           "confirmButton": "Oui, tout réinitialiser",
           "cancelButton": "Annuler",
           "error": "Une erreur est survenue lors de la réinitialisation de l'intégration."
-        }
+        },
+        "node": {
+          "ids": "ID du nœud : {{nodeId}} | ID fabricant : {{vendorId}} | ID produit : {{productId}}",
+          "device": "Appareil : {{name}} (endpoint {{number}})",
+          "childEndpoint": "Endpoint enfant :",
+          "clusterId": "ID du cluster",
+          "clusterName": "Nom du cluster",
+          "attributes": "Attributs",
+          "commands": "Commandes",
+          "showKeys": "Afficher les clés",
+          "hideKeys": "Masquer les clés",
+          "allKeys": "Toutes les clés :"
+        },
+        "expertMode": "Mode expert",
+        "expertModeDescription": "Affiche les endpoints et clusters de chaque nœud, et l'export des nœuds."
       }
     },
     "mcp": {
@@ -4331,7 +4515,18 @@
     "backToIntegrations": "Retour aux intégrations",
     "menuScrollLeft": "Faire défiler le menu vers la gauche",
     "menuScrollRight": "Faire défiler le menu vers la droite",
-    "deprecationWarning": "Cette intégration native sera bientôt <b>dépréciée</b> au profit d'une intégration externe équivalente maintenue par la communauté. Les deux versions vont co-exister dans le catalogue pendant la transition — vous pouvez continuer à utiliser celle-ci pour le moment.",
+    "deprecationWarning": {
+      "title": "Intégration dépréciée : migrez vers la nouvelle intégration",
+      "description": "Cette intégration native est <b>dépréciée</b> : elle n'évolue plus et <b>sera supprimée de Gladys début 2027</b>. Elle est remplacée par une intégration externe maintenue par la communauté, qui reprend ses fonctionnalités et continue d'être améliorée. N'attendez pas : installez la nouvelle intégration dès maintenant et cessez d'utiliser celle-ci.",
+      "migrateDevices": "Une fois la nouvelle intégration installée et vos appareils ajoutés dans celle-ci, revenez ici et cliquez sur <b>Migrer</b> sur chacun des appareils de cette intégration native : leur historique, vos scènes et vos tableaux de bord sont transférés vers le nouvel appareil.",
+      "installButton": "Installer la nouvelle intégration",
+      "documentationLink": "Lire la documentation de la nouvelle intégration"
+    },
+    "deviceAdditionClosed": {
+      "title": "L'ajout de nouveaux appareils est fermé",
+      "description": "Cette intégration est dépréciée et sera supprimée de Gladys début 2027 : on ne peut plus y ajouter d'appareils. Vos appareils existants continuent de fonctionner jusqu'à ce que vous les migriez.",
+      "replacement": "Ajoutez vos nouveaux appareils dans l'intégration qui la remplace."
+    },
     "thermostat": {
       "title": "Thermostat",
       "description": "Créez des thermostats virtuels, ou programmez ceux que vous avez déjà",
@@ -4636,7 +4831,7 @@
         "hours": "heures",
         "valueTypeSimple": "Simple",
         "valueTypeComputed": "Calculée",
-        "computedExplanationText": "À la place d'une valeur fixe, vous pouvez entrer ici un calcul basé sur une variable de scène. Pour injecter une variable, tapez '{{'. Attention, vous devez avoir défini une variable auparavant."
+        "computedExplanationText": "À la place d'une valeur fixe, vous pouvez entrer ici un calcul basé sur une variable de scène. Pour injecter une variable, tapez '{{'. Une variable vient d'un bloc placé avant celui-ci, par exemple 'Définir une variable' ou 'Récupérer le dernier état', ou du déclencheur de la scène lorsqu'il transmet des informations."
       },
       "messageSend": {
         "userLabel": "Utilisateur",
@@ -4649,14 +4844,14 @@
         "serviceIntegrationInternal": "intégration native",
         "textLabel": "Message",
         "textPlaceholder": "Texte du message",
-        "explanationText": "Pour injecter une variable, tapez '{{'. Attention, vous devez avoir défini une variable auparavant dans une action 'Définir une variable' ou 'Récupérer le dernier état' placée avant ce bloc message."
+        "explanationText": "Pour injecter une variable, tapez '{{'. Une variable vient d'un bloc placé avant celui-ci, par exemple 'Définir une variable' ou 'Récupérer le dernier état', ou du déclencheur de la scène lorsqu'il transmet des informations."
       },
       "messageCameraSend": {
         "userLabel": "Utilisateur",
         "cameraLabel": "Camera",
         "textLabel": "Message",
         "textPlaceholder": "Texte du message",
-        "explanationText": "Pour injecter une variable, tapez '{{'. Attention, vous devez avoir défini une variable auparavant dans une action 'Définir une variable' ou 'Récupérer le dernier état' placée avant ce bloc message."
+        "explanationText": "Pour injecter une variable, tapez '{{'. Une variable vient d'un bloc placé avant celui-ci, par exemple 'Définir une variable' ou 'Récupérer le dernier état', ou du déclencheur de la scène lorsqu'il transmet des informations."
       },
       "askAi": {
         "description": "Cette action enverra un message à l'IA via Gladys Plus et vous répondra par message. Si vous joignez une image de caméra, l'IA pourra voir ce qu'il y a sur l'image et même faire une action en conséquence.",
@@ -4665,13 +4860,13 @@
         "cameraLabel": "Joindre une image de caméra (optionnel)",
         "textLabel": "Ma question pour l'IA",
         "textPlaceholder": "Texte du message",
-        "explanationText": "Pour injecter une variable, tapez '{{'. Attention, vous devez avoir défini une variable auparavant dans une action 'Définir une variable' ou 'Récupérer le dernier état' placée avant ce bloc message."
+        "explanationText": "Pour injecter une variable, tapez '{{'. Une variable vient d'un bloc placé avant celui-ci, par exemple 'Définir une variable' ou 'Récupérer le dernier état', ou du déclencheur de la scène lorsqu'il transmet des informations."
       },
       "smsSend": {
-        "deprecatedTitle": "Action bientôt dépréciée",
-        "deprecatedDescription": "Cette action utilise l'intégration native Free Mobile, qui sera supprimée dans une prochaine version de Gladys. Installez l'intégration communautaire <b>Free Mobile SMS</b>, renseignez vos identifiants Free Mobile dans le bloc <b>Mon compte</b> de l'onglet <b>Configuration</b> de cette intégration, puis remplacez cette action par une action <b>Envoyer un message</b> ciblant le canal Free Mobile SMS et l'utilisateur Gladys dont le compte est configuré.",
+        "deprecatedTitle": "Action dépréciée",
+        "deprecatedDescription": "Cette action utilise l'intégration native Free Mobile, qui sera supprimée de Gladys début 2027. Installez l'intégration communautaire <b>Free Mobile SMS</b>, renseignez vos identifiants Free Mobile dans le bloc <b>Mon compte</b> de l'onglet <b>Configuration</b> de cette intégration, puis remplacez cette action par une action <b>Envoyer un message</b> ciblant le canal Free Mobile SMS et l'utilisateur Gladys dont le compte est configuré.",
         "textLabel": "Message",
-        "explanationText": "Pour injecter une variable, tapez '{{'. Attention, vous devez avoir défini une variable auparavant dans une action 'Définir une variable' ou 'Récupérer le dernier état' placée avant ce bloc message.",
+        "explanationText": "Pour injecter une variable, tapez '{{'. Une variable vient d'un bloc placé avant celui-ci, par exemple 'Définir une variable' ou 'Récupérer le dernier état', ou du déclencheur de la scène lorsqu'il transmet des informations.",
         "messagePlaceholder": "Mon message"
       },
       "turnOnLights": {
@@ -4718,9 +4913,9 @@
         "namePlaceholder": "Ex : temps d'attente",
         "valueTypeText": "Texte",
         "valueTypeComputed": "Calculée",
-        "textExplanationText": "Entrez ici la valeur de la variable. Pour injecter une autre variable dans le texte, tapez '{{'.",
+        "textExplanationText": "Entrez ici la valeur de la variable. Pour injecter une autre variable dans le texte, tapez '{{' : elle peut venir d'un bloc placé avant celui-ci, ou du déclencheur de la scène lorsqu'il transmet des informations.",
         "textPlaceholder": "Valeur de la variable",
-        "computedExplanationText": "Entrez ici un calcul, son résultat sera stocké dans la variable. Pour injecter une variable dans le calcul, tapez '{{'.",
+        "computedExplanationText": "Entrez ici un calcul, son résultat sera stocké dans la variable. Pour injecter une variable dans le calcul, tapez '{{' : elle peut venir d'un bloc placé avant celui-ci, ou du déclencheur de la scène lorsqu'il transmet des informations.",
         "computedPlaceholder": "Ex : 2 * 3"
       },
       "getDate": {
@@ -4740,8 +4935,8 @@
         "useCustomValue": "Saisir une valeur personnalisée",
         "useValueList": "Choisir dans la liste des valeurs",
         "valueTypeComputed": "Calculée",
-        "computedExplanationText": "À la place d'une valeur fixe, vous pouvez entrer ici un calcul basé sur une variable de scène. Pour injecter une variable, tapez '{{'. Attention, vous devez avoir défini une variable auparavant dans une action 'Définir une variable' ou 'Récupérer le dernier état' placée avant ce bloc.",
-        "textExplanationText": "Entrez ici le texte à envoyer à votre appareil. Pour injecter une variable de scène dans le texte, tapez '{{'. Attention, vous devez avoir défini une variable auparavant dans une action 'Définir une variable' ou 'Récupérer le dernier état' placée avant ce bloc."
+        "computedExplanationText": "À la place d'une valeur fixe, vous pouvez entrer ici un calcul basé sur une variable de scène. Pour injecter une variable, tapez '{{'. Une variable vient d'un bloc placé avant celui-ci, par exemple 'Définir une variable' ou 'Récupérer le dernier état', ou du déclencheur de la scène lorsqu'il transmet des informations.",
+        "textExplanationText": "Entrez ici le texte à envoyer à votre appareil. Pour injecter une variable de scène dans le texte, tapez '{{'. Une variable vient d'un bloc placé avant celui-ci, par exemple 'Définir une variable' ou 'Récupérer le dernier état', ou du déclencheur de la scène lorsqu'il transmet des informations."
       },
       "onlyContinueIf": {
         "variableLabel": "Appareil ou variable",
@@ -4755,7 +4950,7 @@
         "useCustomValue": "Saisir une valeur personnalisée",
         "useValueList": "Choisir dans la liste des valeurs",
         "logicExplanationText": "Les conditions de ce bloc sont reliées par un OU : le bloc est validé dès qu'une seule d'entre elles est réalisée. Pour faire un ET, ajoutez plusieurs blocs « Condition sur variables » : ils devront alors tous être validés.",
-        "explanationText": "Choisissez ce que vous comparez : l'état actuel d'un appareil, lu au moment où la scène arrive sur ce bloc, ou une variable définie par une action 'Définir une variable' ou 'Récupérer le dernier état' placée avant ce bloc. Dans le champ de valeur, entrez soit une valeur brute soit un calcul basé sur une variable de scène : pour injecter une variable, tapez '{{'."
+        "explanationText": "Choisissez ce que vous comparez : l'état actuel d'un appareil, lu au moment où la scène arrive sur ce bloc, ou une variable définie par une action 'Définir une variable' ou 'Récupérer le dernier état' placée avant ce bloc. Dans le champ de valeur, entrez soit une valeur brute soit un calcul basé sur une variable de scène : pour injecter une variable, tapez '{{', qu'elle vienne d'un bloc placé avant celui-ci ou du déclencheur de la scène."
       },
       "conditionIfThenElse": {
         "conditions": "Conditions",
@@ -4793,7 +4988,10 @@
         "description": "La scène continuera si l'heure actuelle est comprise entre les bornes spécifiées, aux jours spécifiés. Si une condition est vide, elle ne sera pas prise en compte.",
         "beforeLabel": "Avant",
         "afterLabel": "Après",
-        "daysOfTheWeekLabel": "Jour de la semaine"
+        "daysOfTheWeekLabel": "Jour de la semaine",
+        "betweenSummary": "Entre {{after}} et {{before}}",
+        "afterSummary": "Après {{after}}",
+        "beforeSummary": "Avant {{before}}"
       },
       "userPresence": {
         "userLabel": "Utilisateur",
@@ -4827,7 +5025,7 @@
         "headersValuePlaceholder": "Valeur",
         "responseData": "Réponse",
         "tryButton": "Essayer",
-        "variablesExplanation": "Pour injecter une variable définie dans un bloc \"Définir une variable\" ou \"Récupérer le dernier état\", tapez \"{{\". Cette variable ne sera injectée que lors de l'exécution de la scène, et non pas lors du clic sur le bouton \"Essayer\".",
+        "variablesExplanation": "Pour injecter une variable, tapez \"{{\". Une variable vient d'un bloc placé avant celui-ci, par exemple \"Définir une variable\" ou \"Récupérer le dernier état\", ou du déclencheur de la scène lorsqu'il transmet des informations. Les variables ne sont injectées que lors de l'exécution de la scène, et non pas lors du clic sur le bouton \"Essayer\".",
         "requestError": "Une erreur est survenue lors de la requête. Êtes vous sûr d'avoir bien rempli le formulaire ?"
       },
       "scene": {
@@ -4904,7 +5102,7 @@
         "topic": "Topic",
         "topicPlaceholder": "gladys/my-topic",
         "messageLabel": "Message",
-        "variablesExplanation": "Pour injecter une variable, tapez '{{'. Attention, vous devez avoir défini une variable auparavant dans une action 'Définir une variable' ou 'Récupérer le dernier état' placée avant ce bloc message.",
+        "variablesExplanation": "Pour injecter une variable, tapez '{{'. Une variable vient d'un bloc placé avant celui-ci, par exemple 'Définir une variable' ou 'Récupérer le dernier état', ou du déclencheur de la scène lorsqu'il transmet des informations.",
         "messagePlaceholder": "Mon message"
       },
       "zigbee2mqttMessage": {
@@ -4912,7 +5110,7 @@
         "topicPlaceholder": "zigbee2mqtt/mon-appareil/set",
         "topicExplanation": "Le topic est publié tel quel : vous devez écrire le topic MQTT complet, préfixe 'zigbee2mqtt/' inclus (par exemple 'zigbee2mqtt/mon-appareil/set').",
         "messageLabel": "Message",
-        "variablesExplanation": "Pour injecter une variable, tapez '{{'. Attention, vous devez avoir défini une variable auparavant dans une action 'Définir une variable' ou 'Récupérer le dernier état' placée avant ce bloc message.",
+        "variablesExplanation": "Pour injecter une variable, tapez '{{'. Une variable vient d'un bloc placé avant celui-ci, par exemple 'Définir une variable' ou 'Récupérer le dernier état', ou du déclencheur de la scène lorsqu'il transmet des informations.",
         "messagePlaceholder": "Mon message"
       },
       "playMedia": {
@@ -4935,9 +5133,9 @@
         "volumeLabel": "Volume",
         "valueTypeSimple": "Simple",
         "valueTypeComputed": "Calculé",
-        "computedExplanationText": "À la place d'un volume fixe, vous pouvez entrer ici un calcul basé sur une variable de scène, par exemple pour parler moins fort la nuit. Pour injecter une variable, tapez '{{'. Attention, vous devez avoir défini une variable auparavant dans une action 'Définir une variable' ou 'Récupérer le dernier état' placée avant ce bloc.",
+        "computedExplanationText": "À la place d'un volume fixe, vous pouvez entrer ici un calcul basé sur une variable de scène, par exemple pour parler moins fort la nuit. Pour injecter une variable, tapez '{{'. Une variable vient d'un bloc placé avant celui-ci, par exemple 'Définir une variable' ou 'Récupérer le dernier état', ou du déclencheur de la scène lorsqu'il transmet des informations.",
         "textLabel": "Message à dire sur l'enceinte",
-        "variablesExplanation": "Pour injecter une variable, tapez '{{'. Attention, vous devez avoir défini une variable auparavant dans une action 'Définir une variable' ou 'Récupérer le dernier état' placée avant ce bloc message."
+        "variablesExplanation": "Pour injecter une variable, tapez '{{'. Une variable vient d'un bloc placé avant celui-ci, par exemple 'Définir une variable' ou 'Récupérer le dernier état', ou du déclencheur de la scène lorsqu'il transmet des informations."
       },
       "energyCurrentPrice": {
         "description": "La scène ne continuera que si le prix actuel du kWh du contrat actif sur le compteur sélectionné respecte la condition ci-dessous. Sans contrat actif, la scène s'arrête.",
@@ -5159,6 +5357,12 @@
       "device": {
         "get-value": {
           "last_value": "Dernière valeur de l'appareil"
+        },
+        "newState": {
+          "deviceName": "Nom de l'appareil déclencheur",
+          "deviceFeatureName": "Nom de la fonctionnalité déclencheuse",
+          "lastValue": "Nouvelle valeur du déclencheur",
+          "previousValue": "Valeur précédente du déclencheur"
         }
       },
       "calendar": {
@@ -5463,7 +5667,7 @@
     },
     "searchActionsPlaceholder": "Rechercher une action…",
     "searchTriggersPlaceholder": "Rechercher un déclencheur…",
-    "deprecatedActionBadge": "Bientôt dépréciée",
+    "deprecatedActionBadge": "Dépréciée",
     "noResultsFound": "Aucun résultat",
     "whenSectionTitle": "Quand",
     "whenSectionSubtitle": "la scène démarre dès qu'un seul de ces événements se produit",
@@ -5771,7 +5975,7 @@
     "deleteUserError": "Impossible de supprimer cet utilisateur.",
     "plus": {
       "title": "Accès à distance avec Gladys Plus",
-      "description": "Pour contrôler Gladys depuis l'extérieur, une personne a besoin d'un compte Gladys Plus lié à son utilisateur Gladys, et vous devez autoriser ses clés de chiffrement ici, chez vous. Tout se passe sur cette page : inviter, suivre, autoriser.",
+      "description": "Pour contrôler Gladys depuis l'extérieur, une personne a besoin d'un compte Gladys Plus lié à son utilisateur Gladys, et vous devez autoriser ses clés de chiffrement ici, chez vous. Tout se passe sur cette page : inviter, suivre, autoriser. Ces comptes sont inclus dans votre abonnement : aucun coût supplémentaire par personne.",
       "whyTitle": "Pourquoi dois-je autoriser des clés ?",
       "whyText": "Chaque utilisateur Gladys Plus possède ses propres clés de chiffrement. En autorisant un utilisateur, vous validez localement, sur votre instance, que ses clés sont acceptées : c'est cette validation locale qui protège votre maison des attaques « de l'homme du milieu » (man-in-the-middle). <b>Personne, pas même les serveurs Gladys Plus, ne peut donner accès à votre instance sans cette validation faite chez vous.</b>",
       "whyKeysChangedText": "Les clés d'un utilisateur changent lorsqu'il réinitialise son mot de passe Gladys Plus : son accès est alors automatiquement révoqué par sécurité et il apparaît comme « Clés modifiées ». Vérifiez avec lui que les nouvelles empreintes correspondent à celles affichées sur sa page Gladys Plus, puis autorisez-le à nouveau.",
@@ -5829,7 +6033,7 @@
       "unlinkedTitle": "Comptes Gladys Plus non liés à un utilisateur",
       "unlinkedHint": "Ces personnes font partie de votre compte Gladys Plus mais ne sont pas encore rattachées à un utilisateur Gladys : leur invitation est en attente, ou elles n'ont pas encore choisi leur utilisateur Gladys sur Gladys Plus.",
       "invite": {
-        "description": "{{name}} recevra un e-mail pour créer son compte Gladys Plus. Ce compte sera automatiquement lié à cet utilisateur Gladys : pas d'utilisateur à choisir, et personne ne peut choisir celui d'un autre.",
+        "description": "{{name}} recevra un e-mail pour créer son compte Gladys Plus. Ce compte sera automatiquement lié à cet utilisateur Gladys : pas d'utilisateur à choisir, et personne ne peut choisir celui d'un autre. Il est inclus dans votre abonnement, sans coût supplémentaire. Il doit être créé depuis le lien de cet e-mail : s'inscrire sur le site de Gladys Plus créerait un compte séparé, avec son propre abonnement.",
         "emailLabel": "E-mail",
         "emailPlaceholder": "prenom@exemple.fr",
         "invalidEmail": "Cette adresse e-mail n'est pas valide.",
@@ -6440,7 +6644,7 @@
       }
     },
     "plansTitle": "Deux formules, sans surprise",
-    "plansSubtitle": "Lite pour l'essentiel, Plus pour l'expérience complète. Tu peux passer de l'une à l'autre à tout moment.",
+    "plansSubtitle": "Un seul abonnement par maison, pour tout le foyer. Lite pour l'essentiel, Plus pour l'expérience complète. Tu peux passer de l'une à l'autre à tout moment.",
     "perMonth": "/ mois",
     "litePlan": {
       "name": "Lite",
@@ -6452,7 +6656,7 @@
         "offlineAlert": "Alerte email si ta Gladys est hors ligne",
         "voiceAssistants": "Google Home & Amazon Alexa",
         "openApi": "API REST ouverte",
-        "familyAccounts": "Comptes pour toute la famille"
+        "familyAccounts": "Comptes pour toute la famille, sans surcoût"
       }
     },
     "plusPlan": {
@@ -6581,7 +6785,7 @@
     "networkError": "Erreur réseau: êtes-vous sûr que votre instance Gladys est connectée à Internet ?",
     "gatewayNoInstanceFound": "Aucune instance connectée à Gladys Plus. Vous devez d'abord connecter votre instance Gladys à Gladys Plus avant de pouvoir l'utiliser ici.",
     "gatewayAccessBilling": "Pour accéder à la facturation, cliquez ici.",
-    "unknownError": "Une erreur inconnue est survenue. Veuillez nous contacter pour plus d'informations.",
+    "unknownError": "Une erreur inconnue est survenue. Veuillez réessayer plus tard.",
     "twoFactorCodeLabel": "Code 2FA",
     "twoFactorCodePlaceholder": "Code à 6 chiffres",
     "loginTwoFactorButtonText": "Finaliser la connexion",
@@ -8246,7 +8450,25 @@
     "emptyStateMessage": "Envoie-moi un message !",
     "messagePlaceholder": "Ecrivez votre message...",
     "sendingInProgress": "Envoi en cours ...",
-    "typingInProgress": "Ecrit...",
+    "aiThinking": {
+      "label": "Gladys réfléchit",
+      "elapsedSeconds": "{{seconds}} s",
+      "elapsedMinutes": "{{minutes}} min {{seconds}} s",
+      "phrases": {
+        "thinking": "Je réfléchis…",
+        "pondering": "Je cogite…",
+        "gatheringThoughts": "Je rassemble mes idées…",
+        "warmingUpNeurons": "Je fais chauffer mes neurones…",
+        "mullingItOver": "Je mouline…",
+        "connectingDots": "Je relie les points…",
+        "weighingOptions": "Je pèse le pour et le contre…",
+        "gearsTurning": "Ça turbine là-dedans…",
+        "bestAnswer": "Je cherche la meilleure réponse…",
+        "crunching": "Je carbure…",
+        "tidyingIdeas": "Je mets de l’ordre dans mes idées…",
+        "touringHouse": "Je fais le tour de la maison dans ma tête…"
+      }
+    },
     "gladysAlt": "Gladys",
     "toolCall": {
       "statusUsed": "Utilisé",
@@ -8278,6 +8500,7 @@
     "subtitle": "Suivez tout ce qui se passe dans votre maison, en temps réel.",
     "live": "En direct",
     "jumpToDate": "Aller à une date",
+    "datePlaceholder": "Date",
     "browsingPast": "Vous consultez l'historique du {{date}}.",
     "backToLive": "Revenir au direct",
     "allRooms": "Toutes les pièces",
@@ -8458,7 +8681,7 @@
     "noInstanceFoundStepComeBack": "Revenez sur cette page, puis cliquez sur le bouton ci-dessous.",
     "noInstanceFoundRetryButton": "J'ai connecté mon instance, réessayer",
     "noInstanceFoundTutorialLink": "Besoin d'un guide pas à pas avec des captures d'écran ? <a href=\"https://gladysassistant.com/fr/docs/plus/connect-gladys-plus/\" target=\"_blank\" rel=\"noopener noreferrer\">Consultez le tutoriel dans notre documentation</a>.",
-    "noInstanceFoundNote": "Vous aviez déjà fait cette étape par le passé ? Il faut parfois la refaire, par exemple lorsque votre double authentification (2FA) a été réinitialisée : reconnectez-vous simplement dans l'onglet « Gladys Plus » de votre instance. Besoin d'aide ? Écrivez-nous à <a href=\"mailto:hello@gladysassistant.com\">hello@gladysassistant.com</a>.",
+    "noInstanceFoundNote": "Vous aviez déjà fait cette étape par le passé ? Il faut parfois la refaire, par exemple lorsque votre double authentification (2FA) a été réinitialisée : reconnectez-vous simplement dans l'onglet « Gladys Plus » de votre instance.",
     "error": "Une erreur est survenue. Votre utilisateur est-il autorisé localement dans votre instance Gladys ?",
     "keysChangedTitle": "Votre accès doit être autorisé à nouveau",
     "keysChangedIntro": "Vos clés de chiffrement Gladys Plus ont changé depuis que votre instance Gladys les a autorisées. C'est normal après une réinitialisation de votre mot de passe Gladys Plus (« Mot de passe oublié ») : de nouvelles clés sont alors générées. Par sécurité, votre instance refuse toute clé qu'elle n'a pas validée elle-même. Rien n'est cassé : il suffit d'autoriser à nouveau votre utilisateur, depuis chez vous.",
@@ -8538,13 +8761,13 @@
     "title": "Gladys Assistant",
     "alreadyHaveAccount": "Avez-vous déjà un compte ?",
     "signin": "Se connecter",
-    "supportText": "Support à hello@gladysassistant.com",
     "createAccount": "Créez votre compte Gladys Plus",
     "emailAlreadyExistError": "Un compte avec cet e-mail existe déjà",
     "browserNotCompatibleError": "Désolé, votre navigateur n'est pas compatible avec la passerelle Gladys. Votre navigateur doit prendre en charge l'API WebCrypto.",
     "tokenError": "Vous devez d'abord vous abonner au pack Gladys Community sur le site Web de Gladys !",
-    "unknownError": "Une erreur inconnue s'est produite. Veuillez réessayer plus tard ou me contacter à hello@gladysassistant.com pour comprendre ce qui s'est passé.",
-    "invalidInvitationError": "Nous ne pouvons pas récupérer votre invitation. Peut-être qu'il était déjà utilisé ou a expiré ! Veuillez nous contacter à hello@gladysassistant.com."
+    "unknownError": "Une erreur inconnue s'est produite. Veuillez réessayer plus tard.",
+    "invalidInvitationError": "Ce lien d'invitation est invalide, déjà utilisé ou a été annulé. Si vous avez déjà créé votre compte, connectez-vous simplement. Sinon, demandez à la personne qui vous a invité de vous envoyer une nouvelle invitation.",
+    "invitationUnreachableError": "Impossible de joindre Gladys Plus pour récupérer votre invitation. Vérifiez votre connexion et rechargez la page : votre invitation est peut-être toujours valide."
   },
   "gatewaySubscribe": {
     "registerGladysPlus": "S'inscrire à Gladys Plus",
@@ -8733,7 +8956,10 @@
     },
     "validate": "Valider",
     "title": "Choisir",
-    "sameKindHint": "Seuls les appareils du même type sont listés : ils partagent une seule condition."
+    "sameKindHint": "Seuls les appareils du même type sont listés : ils partagent une seule condition.",
+    "suggestions": "Suggestions",
+    "lightRow": "Lumière",
+    "lightDetails": "Choisir les réglages de {{name}} un par un"
   },
   "devicePickerField": {
     "title": "Choisir des appareils",
@@ -8745,5 +8971,60 @@
     "empty": "Aucun appareil sélectionné.",
     "remove": "Retirer {{name}}",
     "notFound": "Appareil introuvable"
+  },
+  "quickEdit": {
+    "addMenuTitle": "Ajouter au tableau de bord",
+    "addDevice": "Ajouter un appareil",
+    "addDeviceHint": "Dans un widget existant ou un nouveau",
+    "addWidget": "Ajouter un widget",
+    "addWidgetHint": "Météo, scènes, caméra, graphique…",
+    "editLayout": "Modifier la mise en page",
+    "editLayoutHint": "Sections, colonnes, ordre des widgets",
+    "addDevices": "Ajouter des appareils",
+    "addDevicesTo": "Ajouter à « {{name}} »",
+    "editDevices": "Renommer, réordonner",
+    "editDevicesHint": "Les appareils de ce widget",
+    "widgetSettings": "Modifier le widget",
+    "moveWidget": "Déplacer",
+    "removeWidget": "Retirer du tableau de bord",
+    "add": "Ajouter",
+    "next": "Suivant",
+    "undo": "Annuler",
+    "addedOne": "{{name}} ajouté à « {{widget}} »",
+    "addedMany": {
+      "one": "1 appareil ajouté à « {{widget}} »",
+      "other": "{{count}} appareils ajoutés à « {{widget}} »"
+    },
+    "addedNewWidget": {
+      "one": "{{name}} ajouté au tableau de bord",
+      "other": "{{count}} appareils ajoutés au tableau de bord"
+    },
+    "widgetUpdated": "« {{name}} » mis à jour",
+    "widgetRemoved": "« {{name}} » retiré du tableau de bord",
+    "changedError": "Ce tableau de bord a été modifié ailleurs entre-temps : rechargez la page, puis recommencez.",
+    "saveError": "L'enregistrement a échoué. Vérifiez la connexion à Gladys, puis recommencez.",
+    "loadError": "Impossible de charger les appareils. Vérifiez la connexion à Gladys."
+  },
+  "addToDashboard": {
+    "title": "Où l'ajouter ?",
+    "button": "Ajouter au tableau de bord",
+    "existingWidgets": "Dans un widget existant",
+    "newWidget": "Dans un nouveau widget",
+    "top": "En haut du tableau de bord",
+    "topHint": "Avant « {{name}} »",
+    "bottom": "En bas du tableau de bord",
+    "bottomHint": "Après « {{name}} »",
+    "emptyDashboard": "Le tableau de bord est vide",
+    "devicesCount": {
+      "one": "1 appareil",
+      "other": "{{count}} appareils"
+    },
+    "alreadyThere": "Déjà dans ce widget",
+    "noDashboard": "Aucun tableau de bord pour l'instant : créez-en un depuis l'accueil.",
+    "loadError": "Impossible de charger les tableaux de bord. Vérifiez la connexion à Gladys.",
+    "saveError": "L'enregistrement a échoué. Vérifiez la connexion à Gladys, puis recommencez.",
+    "changedError": "Ce tableau de bord a été modifié ailleurs entre-temps : rechargez la page, puis recommencez.",
+    "addedTo": "Ajouté à « {{name}} »",
+    "see": "Voir"
   }
 }

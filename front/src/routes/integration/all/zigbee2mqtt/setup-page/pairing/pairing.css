@@ -1,4 +1,4 @@
-/* Zigbee2mqtt pairing window (docs/specs/zigbee2mqtt-pairing.md, D). Light colors only: dark mode is the app-wide
+/* Zigbee2mqtt pairing window (zigbee2mqtt/docs/pairing.md, D). Light colors only: dark mode is the app-wide
    inversion filter, as for the wizard. */
 
 .pairing {
@@ -292,6 +292,16 @@
 .timeline-warning {
   color: #b7791f;
   font-weight: 600;
+}
+
+/* generic features: reached, amber as the badge of its card */
+.timeline-partial {
+  color: #b7791f;
+  font-weight: 600;
+}
+
+.timeline-partial .timelineDot {
+  background: currentColor;
 }
 
 /* ---------- what happened to it ---------- */

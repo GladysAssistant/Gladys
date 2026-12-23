@@ -397,7 +397,7 @@ const Ready = ({ view }) => {
   );
 };
 
-// ④ The first device: the pairing window (docs/specs/zigbee2mqtt-pairing.md, D)
+// ④ The first device: the pairing window (zigbee2mqtt/docs/pairing.md, D)
 const Pair = ({ view }) => (
   <div data-cy="z2m-wizard-pair-step">
     <h2 class={style.mobileTitle}>
@@ -430,7 +430,7 @@ const getSaveError = view => {
 };
 
 /**
- * @description The wizard on a phone (docs/specs/zigbee2mqtt-installation.md, M.3): a focus page, one decision
+ * @description The wizard on a phone (zigbee2mqtt/docs/installation.md, M.3): a focus page, one decision
  * per screen, the way forward in the bottom bar, the other ways in a sheet. Same view and actions as the desktop.
  */
 class WizardMobile extends Component {

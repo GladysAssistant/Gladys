@@ -47,7 +47,7 @@ const NukiPage = ({ children, user }) => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="nuki" />
     {children}
   </IntegrationSubPageLayout>
 );

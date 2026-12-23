@@ -45,7 +45,7 @@ const ZwaveJSUIPage = ({ children, user }) => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="zwavejs-ui" />
     {children}
   </IntegrationSubPageLayout>
 );

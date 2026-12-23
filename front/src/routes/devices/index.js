@@ -3,6 +3,7 @@ import { connect } from 'unistore/preact';
 import get from 'get-value';
 
 import withIntlAsProp from '../../utils/withIntlAsProp';
+import normalizeSearchText from '../../utils/normalizeSearchText';
 import DevicesPage from './DevicesPage';
 import { getDeviceIntegration, disambiguateIntegrationNames } from './integrationLinks';
 
@@ -63,13 +64,12 @@ class Devices extends Component {
   };
 
   matchSearch = device => {
-    const query = this.state.search.trim().toLowerCase();
+    // without regard to case or accents, like the device search of the server
+    const query = normalizeSearchText(this.state.search.trim());
     if (!query.length) {
       return true;
     }
-    return [device.name, device.selector, device.external_id].some(
-      value => value && value.toLowerCase().includes(query)
-    );
+    return [device.name, device.selector, device.external_id].some(value => normalizeSearchText(value).includes(query));
   };
 
   matchRoomFilter = device => {

@@ -7,6 +7,7 @@ import { MQTT_MODE } from '../constants';
 import MqttExternalCredentials from '../local/MqttExternalCredentials';
 import { isExternal } from './dashboardState';
 import AdvancedSettingsMobile from './AdvancedSettingsMobile';
+import InterfacePassword from './InterfacePassword';
 import style from './dashboard.css';
 
 const T = 'integration.zigbee2mqtt.setup.dashboard';
@@ -209,7 +210,7 @@ class AdvancedSettings extends Component {
   cancelReset = () => this.setState({ confirmReset: false });
 
   // The phone layout: the broker of an external Zigbee2mqtt edited in fields of the kit, saved from the bottom bar,
-  // and a leave guard while something is not saved (docs/specs/zigbee2mqtt-installation.md, N.5)
+  // and a leave guard while something is not saved (zigbee2mqtt/docs/installation.md, N.5)
   updateBroker = (field, value) => this.setState(prevState => ({ broker: { ...prevState.broker, [field]: value } }));
 
   isDirty = () => {
@@ -375,6 +376,9 @@ class AdvancedSettings extends Component {
                 <small class="form-text text-muted">
                   <Text id={`${T}.advanced.interface.help`} />
                 </small>
+                {configuration.z2mFrontendAuthToken && (
+                  <InterfacePassword password={configuration.z2mFrontendAuthToken} linked={Boolean(z2mUrl)} />
+                )}
                 {z2mUrl && (
                   <a href={z2mUrl} target="_blank" rel="noopener noreferrer" data-cy="z2m-dashboard-open-interface">
                     <Text id={`${T}.advanced.interface.open`} />

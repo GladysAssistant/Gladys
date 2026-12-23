@@ -11,8 +11,6 @@ const SignupBase = ({ children, ...props }) => (
         <a href="/login">
           <Text id="gatewaySignup.signin" />
         </a>
-        <br />
-        <Text id="gatewaySignup.supportText" />
       </div>
     )}
   </AuthLayout>

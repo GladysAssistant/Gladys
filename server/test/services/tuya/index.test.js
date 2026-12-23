@@ -49,6 +49,9 @@ describe('TuyaService', () => {
   });
 
   afterEach(() => {
+    // A disconnected device left with its quick reconnects pending tries again 3 and 6 seconds later, during the test
+    // files run next by the Mocha worker: on their fake clock when they install one
+    tuyaService.device.stopReconnect();
     setIntervalStub.restore();
     clearIntervalStub.restore();
     sinon.resetHistory();
@@ -224,5 +227,35 @@ describe('TuyaService', () => {
     assert.calledOnce(tuyaService.device.getStatus);
     assert.notCalled(tuyaService.device.getConfiguration);
     assert.notCalled(tuyaService.device.connect);
+  });
+
+  it('should give up the quick reconnects after the third attempt', async () => {
+    // setInterval is already stubbed by beforeEach
+    const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      tuyaService.device.getStatus = fake.resolves({ configured: true, manual_disconnect: false });
+      tuyaService.device.getConfiguration = fake.resolves({ config: 'ok' });
+      // Still disconnected after each attempt
+      tuyaService.device.connect = fake.resolves();
+
+      await tuyaService.start();
+      tuyaService.device.status = STATUS.ERROR;
+      tuyaService.device.autoReconnectAllowed = true;
+
+      await intervalCallback();
+      assert.calledOnce(tuyaService.device.connect);
+      // Tried again 3 and 6 seconds later
+      await clock.tickAsync(5999);
+      assert.calledTwice(tuyaService.device.connect);
+      expect(tuyaService.device.quickReconnectInProgress).to.equal(true);
+      await clock.tickAsync(1);
+      assert.calledThrice(tuyaService.device.connect);
+      expect(tuyaService.device.quickReconnectInProgress).to.equal(false);
+      // Then left to the periodic reconnect
+      await clock.tickAsync(60000);
+      assert.calledThrice(tuyaService.device.connect);
+    } finally {
+      clock.restore();
+    }
   });
 });

@@ -45,7 +45,7 @@ describe('zigbee2mqtt pullMissingImages', () => {
     })();
     // ASSERT
     // Both started before either ends
-    expect(pulls.map(({ image }) => image)).to.deep.equal(['koenkk/zigbee2mqtt:2.14.2', 'eclipse-mosquitto:2.0.15']);
+    expect(pulls.map(({ image }) => image)).to.deep.equal(['koenkk/zigbee2mqtt:2.14.4', 'eclipse-mosquitto:2.0.15']);
     pulls[0].resolve(true);
     await new Promise((resolve) => {
       setImmediate(resolve);

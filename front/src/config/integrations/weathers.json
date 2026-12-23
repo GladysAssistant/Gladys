@@ -5,6 +5,7 @@
     "whiteBackground": true,
     "cloud": true,
     "deprecated": true,
-    "categories": ["environment"]
+    "categories": ["environment"],
+    "replacedBy": "GladysAssistant/gladys-openweather"
   }
 ]

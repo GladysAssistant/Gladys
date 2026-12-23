@@ -46,7 +46,7 @@ export const ACTION_ICON = {
 };
 
 // Action types on their way out. They stay in the picker because existing scenes
-// still use them, but they carry a "soon deprecated" badge.
+// still use them, but they carry a "deprecated" badge.
 export const DEPRECATED_ACTIONS = [ACTIONS.SMS.SEND];
 
 // Icons used for each trigger type, in the picker and in the trigger card headers

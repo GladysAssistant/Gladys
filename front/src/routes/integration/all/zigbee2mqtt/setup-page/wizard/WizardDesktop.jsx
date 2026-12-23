@@ -146,7 +146,7 @@ const StepReady = ({ view, actions }) => {
   );
 };
 
-// ④ The first device: the pairing window (docs/specs/zigbee2mqtt-pairing.md, D)
+// ④ The first device: the pairing window (zigbee2mqtt/docs/pairing.md, D)
 const StepPair = ({ view, actions }) => (
   <div data-cy="z2m-wizard-pair-step">
     <div class="mb-3">

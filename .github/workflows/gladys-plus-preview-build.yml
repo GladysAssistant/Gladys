@@ -7,6 +7,12 @@ run-name: Gladys Plus preview build ${{ github.head_ref }}
 # `workflow_run`, uploads that artifact as a preview version of the Gladys Plus
 # Worker and comments its URL. The code of the pull request therefore never
 # runs next to the Cloudflare token.
+#
+# This build runs for every pull request, forks included: it has no secret,
+# and a fork runs its own copy of this file anyway, so no condition written
+# here could protect anything. Whether a build is published is decided by the
+# deploy workflow alone (branches of this repository, and forks of members of
+# the organization).
 
 on:
   pull_request:
@@ -20,15 +26,13 @@ on:
       - '.github/workflows/gladys-plus-preview-*.yml'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref }}
+  # By pull request number: two forks can use the same branch name.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: Build Gladys Plus front
-    # Like Cloudflare Pages before, no preview for pull requests coming from
-    # forks: they would publish any content on the Gladys Plus preview URLs.
-    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read

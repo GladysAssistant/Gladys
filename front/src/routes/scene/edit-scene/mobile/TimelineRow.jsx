@@ -1,3 +1,4 @@
+import { Text } from 'preact-i18n';
 import cx from 'classnames';
 
 import SwipeRow from '../../SwipeRow';
@@ -39,7 +40,18 @@ const TimelineRow = ({ info, variant, running, onOpen, onDelete, dataCy }) => (
           {running && <span class={style.runningDot} aria-hidden="true" />}
           {info.title}
         </span>
-        {info.summary && <span class={style.rowSub}>{info.summary}</span>}
+        {info.conditionLines
+          ? info.conditionLines.map((line, index) => (
+              <span key={index} class={style.rowSub} data-cy={dataCy ? `${dataCy}-condition` : undefined}>
+                {index > 0 && (
+                  <span class={style.rowConditionAnd}>
+                    <Text id="editScene.conditionAndText" />{' '}
+                  </span>
+                )}
+                {line}
+              </span>
+            ))
+          : info.summary && <span class={style.rowSub}>{info.summary}</span>}
       </span>
       <i class={cx('fe fe-chevron-right', style.rowChevron)} aria-hidden="true" />
     </button>

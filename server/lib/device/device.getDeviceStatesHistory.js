@@ -1,5 +1,6 @@
 const db = require('../../models');
 const { BadParameters } = require('../../utils/coreErrors');
+const { removeAccentsString } = require('../../utils/accents');
 
 const DEFAULT_TAKE = 100;
 const MAX_TAKE = 500;
@@ -115,7 +116,9 @@ async function getDeviceStatesHistory(options = {}) {
   });
 
   const categories = options.categories ? options.categories.split(',') : null;
-  const search = options.search ? options.search.toLowerCase() : null;
+  // without regard to case or accents, like the device search (see device.get.js); String()
+  // searches a parameter repeated in the query string (an array) as "a,b"
+  const search = options.search ? removeAccentsString(String(options.search).toLowerCase()) : null;
 
   // Always constrain the query to the list of matching feature ids: it both
   // applies the filters and excludes states of deleted device features
@@ -129,7 +132,7 @@ async function getDeviceStatesHistory(options = {}) {
       if (options.room_id && (!feature.device.room || feature.device.room.id !== options.room_id)) {
         return false;
       }
-      if (search && !feature.device.name.toLowerCase().includes(search)) {
+      if (search && !removeAccentsString(feature.device.name.toLowerCase()).includes(search)) {
         return false;
       }
       return true;

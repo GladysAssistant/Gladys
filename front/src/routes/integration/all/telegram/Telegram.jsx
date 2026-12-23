@@ -23,7 +23,7 @@ const TelegramPage = ({ children, ...props }) => (
       </DeviceConfigurationLink>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="telegram" />
     <div class="card">
       <div class="card-body">
         <div

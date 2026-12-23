@@ -40,7 +40,7 @@ const TuyaPage = ({ children, user }) => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="tuya" />
     {children}
   </IntegrationSubPageLayout>
 );

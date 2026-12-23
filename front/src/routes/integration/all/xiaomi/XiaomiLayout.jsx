@@ -30,8 +30,9 @@ const XiaomiLayout = ({ children, user }) => (
       </Fragment>
     }
   >
-    <div class="alert alert-warning mb-4">
+    <div class="alert alert-danger mb-4">
       <h4 class="alert-title">
+        <i class="fe fe-alert-triangle mr-2" />
         <Text id="integration.xiaomi.deprecatedWarning.title" />
       </h4>
       <MarkupText id="integration.xiaomi.deprecatedWarning.description" />

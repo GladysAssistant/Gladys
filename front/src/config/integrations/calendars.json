@@ -6,6 +6,7 @@
     "local": true,
     "cloud": true,
     "deprecated": true,
-    "categories": ["services"]
+    "categories": ["services"],
+    "replacedBy": "bertrandda/gladys-caldav-sync"
   }
 ]

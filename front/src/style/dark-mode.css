@@ -59,11 +59,6 @@ body.dark-mode {
   filter: none;
 }
 
-/* Fix z-index issue for input icon addons */
-.dark-mode .input-icon-addon {
-  z-index: 2 !important;
-}
-
 /* Make sure primary elements look good */
 .dark-mode .bg-primary,
 .dark-mode .nav-pills .nav-link.active {

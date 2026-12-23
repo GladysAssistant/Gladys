@@ -2,9 +2,6 @@ import { RequestStatus } from '../utils/consts';
 import update from 'immutability-helper';
 import uuid from 'uuid';
 
-const TYPING_MIN_TIME = 400;
-const TYPING_MAX_TIME = 600;
-
 const sortMessages = messages => messages.sort((a, b) => a.created_at - b.created_at);
 
 function createActions(store) {
@@ -58,33 +55,22 @@ function createActions(store) {
       });
       newMessages = sortMessages(newMessages);
       store.setState({
-        gladysIsTyping: false,
         messages: newMessages
       });
       actions.scrollToBottom();
     },
-    setGladysTypingStatus(state, payload) {
-      store.setState({
-        gladysIsTyping: Boolean(payload && payload.thinking)
-      });
-    },
+    // Displayed as soon as it arrives: while the AI works, the thinking
+    // indicator already tells the user an answer is coming.
     pushMessage(state, message) {
+      const newMessages = sortMessages(
+        update(store.getState().messages, {
+          $push: [message]
+        })
+      );
       store.setState({
-        gladysIsTyping: true
+        messages: newMessages
       });
       actions.scrollToBottom();
-      const randomWait = Math.floor(Math.random() * TYPING_MAX_TIME) + TYPING_MIN_TIME;
-      setTimeout(() => {
-        let newMessages = update(store.getState().messages, {
-          $push: [message]
-        });
-        newMessages = sortMessages(newMessages);
-        store.setState({
-          gladysIsTyping: false,
-          messages: newMessages
-        });
-        actions.scrollToBottom();
-      }, randomWait);
     },
     onKeyPress(state, e) {
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -130,19 +116,12 @@ function createActions(store) {
         store.setState(newState);
         // then we send the message
         await state.httpClient.post('/api/v1/message', messagePayload);
-        // then we remove the message loading
-        const finalState = update(state, {
-          messages: {
-            $set: sortMessages(newState.messages)
-          },
-          MessageSendStatus: {
-            $set: RequestStatus.Success
-          },
-          currentMessageTextInput: {
-            $set: ''
-          }
+        // then we remove the message loading. Only the status: Gladys may already have said it
+        // is thinking, or answered, while the request was running — the state from before the
+        // request would undo it.
+        store.setState({
+          MessageSendStatus: RequestStatus.Success
         });
-        store.setState(finalState);
         actions.scrollToBottom();
       } catch (e) {
         store.setState({

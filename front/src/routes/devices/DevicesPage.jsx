@@ -47,7 +47,7 @@ const DevicesPage = ({ children, ...props }) => (
               </div>
             )}
             <div class={cx('page-options', 'd-flex', style.pageOptions)}>
-              <select onChange={props.selectRoom} class="form-control custom-select w-auto mr-2">
+              <select onChange={props.selectRoom} class="form-control custom-select w-auto">
                 <option value="">
                   <Text id="devicesList.allRooms" />
                 </option>
@@ -60,7 +60,7 @@ const DevicesPage = ({ children, ...props }) => (
                   </option>
                 ))}
               </select>
-              <select onChange={props.selectIntegration} class="form-control custom-select w-auto mr-2">
+              <select onChange={props.selectIntegration} class="form-control custom-select w-auto">
                 <option value="">
                   <Text id="devicesList.allIntegrations" />
                 </option>

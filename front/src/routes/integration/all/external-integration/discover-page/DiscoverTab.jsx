@@ -6,6 +6,7 @@ import DiscoveredBox from './DiscoveredBox';
 import style from './style.css';
 import { RequestStatus } from '../../../../../utils/consts';
 import withIntlAsProp from '../../../../../utils/withIntlAsProp';
+import normalizeSearchText from '../../../../../utils/normalizeSearchText';
 import {
   MobileSectionHeader,
   MobileGroup,
@@ -26,9 +27,10 @@ import {
 
 // client-side filter: the discovered list is already fully loaded (a
 // network integration can publish ~1000 devices, one per client on the
-// network) and never paginated server-side
+// network) and never paginated server-side; without regard to case or accents, like the
+// device search of the server
 const matchesSearch = (device, search) =>
-  device.name.toLowerCase().includes(search) || device.external_id.toLowerCase().includes(search);
+  normalizeSearchText(device.name).includes(search) || normalizeSearchText(device.external_id).includes(search);
 
 // an added device stays listed while it waits for its "Update" (re-published
 // with a different structure): hiding it would hide the only way to apply it;
@@ -69,7 +71,7 @@ const DiscoverTab = ({
   isMobile,
   intl
 }) => {
-  const search = (deviceSearch || '').trim().toLowerCase();
+  const search = normalizeSearchText((deviceSearch || '').trim());
   const visibleDevices =
     discoveredDevices && hideExistingDevices
       ? discoveredDevices.filter(device => !isHidden(device, addedThisVisit))

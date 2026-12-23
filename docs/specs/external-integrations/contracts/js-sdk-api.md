@@ -2,7 +2,7 @@
 
 # C.8 JS SDK: public API of `@gladysassistant/integration-sdk`
 
-Complete example (the demo fits in ~40 lines):
+Complete example:
 
 ```js
 const { GladysIntegration } = require('@gladysassistant/integration-sdk');
