@@ -23,6 +23,6 @@ class Zigbee2mqttIntegration extends Component {
 }
 
 export default connect(
-  'user,zigbee2mqttDevices,houses,getZigbee2mqttStatus,zigbee2mqttSearch,getZigbee2mqttOrderDir,z2mUrl,showZ2mUrlWarning,z2mConfigured',
+  'user,zigbee2mqttDevices,zigbee2mqttDeviceHealth,houses,getZigbee2mqttStatus,zigbee2mqttSearch,getZigbee2mqttOrderDir,z2mUrl,showZ2mUrlWarning,z2mConfigured',
   actions
 )(withMobileViewport(Zigbee2mqttIntegration));
