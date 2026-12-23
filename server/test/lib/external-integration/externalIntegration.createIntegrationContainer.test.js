@@ -4,6 +4,7 @@ const sinon = require('sinon').createSandbox();
 const { assert: sinonAssert, fake } = sinon;
 
 const db = require('../../../models');
+const { NotFoundError } = require('../../../utils/coreErrors');
 const { buildSupervisor, seedExternalService, TEST_CONTAINERS_MANIFEST } = require('./testUtils.test');
 
 describe('externalIntegration.createIntegrationContainer', () => {
@@ -42,5 +43,36 @@ describe('externalIntegration.createIntegrationContainer', () => {
     const { externalIntegration, system } = buildSupervisor();
     await externalIntegration.createIntegrationContainer(service);
     sinonAssert.notCalled(system.connectToNetwork);
+  });
+
+  describe('when the integration was uninstalled in the meantime', () => {
+    // a start or an update read the row, then the uninstall revoked the tokens
+    const uninstallThenCreate = async (overrides) => {
+      const service = await seedExternalService({ container_id: null, token_version: 4 });
+      const supervisor = buildSupervisor(overrides);
+      const { externalIntegration } = supervisor;
+      externalIntegration.uninstallsInProgress.add(service.id);
+      await db.Service.update({ token_version: 5 }, { where: { id: service.id } });
+      try {
+        await externalIntegration.createIntegrationContainer(service);
+        throw new Error('should have thrown');
+      } catch (e) {
+        expect(e).to.be.instanceOf(NotFoundError);
+      }
+      const serviceInDb = await db.Service.findOne({ where: { id: service.id } });
+      expect(serviceInDb.container_id).to.equal(null);
+      return supervisor;
+    };
+
+    it('should remove the container it has just created', async () => {
+      const { system } = await uninstallThenCreate();
+      sinonAssert.calledOnceWithExactly(system.removeContainer, 'container-1', { force: true });
+    });
+
+    it('should still refuse when that container cannot be removed', async () => {
+      const removeContainer = fake.rejects(new Error('CANNOT_REMOVE'));
+      await uninstallThenCreate({ system: { removeContainer } });
+      sinonAssert.calledOnce(removeContainer);
+    });
   });
 });

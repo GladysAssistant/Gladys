@@ -25,6 +25,11 @@ async function scheduleRestart(service) {
     return;
   }
   await this.saveStatus(service, SERVICE_STATUS.DEGRADED);
+  // no await between this check and the timer: uninstall clears the timers right after
+  // it is marked as in progress, so none can be armed behind its back
+  if (this.uninstallsInProgress.has(service.id)) {
+    return;
+  }
   const delay = Math.min(RESTART_BACKOFF_BASE_MS * 2 ** (failureCount - 1), RESTART_BACKOFF_MAX_MS);
   logger.info(`External integration ${service.selector}: restart scheduled in ${delay / 1000}s`);
   // cancel a possibly pending restart before scheduling its replacement

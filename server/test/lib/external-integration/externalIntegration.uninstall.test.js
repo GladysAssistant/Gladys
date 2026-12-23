@@ -447,6 +447,13 @@ describe('externalIntegration.uninstall', () => {
       const { externalIntegration, device, system } = buildSupervisor();
       const heavyDevice = await createDevice(service, HEAVY_DEVICE);
       device.destroy = fakeDestroy(Infinity);
+      // a start under way when the integration was uninstalled arms its timer meanwhile
+      device.waitForBackgroundDeletion = fake(async () => {
+        externalIntegration.startupTimers.set(
+          service.id,
+          setTimeout(() => {}, 100000),
+        );
+      });
       const finishUninstall = sinon.spy(externalIntegration, 'finishUninstall');
 
       await externalIntegration.uninstall(service.selector);
@@ -461,6 +468,42 @@ describe('externalIntegration.uninstall', () => {
       expect(externalIntegration.uninstallsInProgress.size).to.equal(0);
       const integration = await externalIntegration.getBySelector(service.selector);
       expect(integration.status).to.equal(SERVICE_STATUS.STOPPED);
+      expect(externalIntegration.startupTimers.size).to.equal(0);
+    });
+
+    it('should wait for the deletions already started when another device fails in a new round', async () => {
+      const service = await seedExternalService();
+      const { externalIntegration, device } = buildSupervisor();
+      await createDevice(service, HEAVY_DEVICE);
+      // first round: the background deletion fails. Second one: it starts again, then another
+      // device cannot be deleted. Third one: everything goes
+      const OTHER_DEVICE = 'ext-other-device';
+      const destroy = fakeDestroy(2);
+      let otherDeviceFailed = false;
+      device.destroy = fake(async (selector) => {
+        if (selector === OTHER_DEVICE && !otherDeviceFailed) {
+          otherDeviceFailed = true;
+          throw new Error('DATABASE_LOCKED');
+        }
+        await destroy(selector);
+      });
+      const hiddenDuringWaits = [];
+      device.waitForBackgroundDeletion = fake(async () => {
+        if (hiddenDuringWaits.length === 0) {
+          await createDevice(service, OTHER_DEVICE);
+        }
+        hiddenDuringWaits.push(externalIntegration.uninstallsInProgress.has(service.id));
+      });
+      const finishUninstall = sinon.spy(externalIntegration, 'finishUninstall');
+
+      await externalIntegration.uninstall(service.selector);
+      await finishUninstall.firstCall.returnValue;
+
+      expect(otherDeviceFailed).to.equal(true);
+      // once for the first round, then once per device for the second one
+      expect(hiddenDuringWaits).to.deep.equal([true, true, true]);
+      expect(await db.Device.count({ where: { service_id: service.id } })).to.equal(0);
+      expect(await db.Service.findOne({ where: { id: service.id } })).to.equal(null);
     });
   });
 

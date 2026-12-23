@@ -20,9 +20,16 @@ async function start(name, podId = null) {
     },
   });
 
-  try {
-    const service = this.getService(name);
+  const service = this.getService(name);
+  if (serviceInDb && !service) {
+    // nothing to start: its status is left as it is. The row of an external integration
+    // outlives its uninstall while its last devices are deleted, and an ERROR written over
+    // its STOPPED status would start it again with Gladys
+    logger.warn(`Service ${name} is not loaded, it cannot be started`);
+    return serviceInDb.get({ plain: true });
+  }
 
+  try {
     // Before starting service, set service status to loading
     let status = SERVICE_STATUS.LOADING;
     // Store service status

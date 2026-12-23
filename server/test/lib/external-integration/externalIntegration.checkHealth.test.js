@@ -118,6 +118,16 @@ describe('externalIntegration.checkHealth', () => {
 });
 
 describe('externalIntegration.scheduleRestart', () => {
+  it('should not schedule the restart of an integration being uninstalled', async () => {
+    const service = await seedExternalService({ status: SERVICE_STATUS.STOPPED });
+    const { externalIntegration } = buildSupervisor();
+    externalIntegration.uninstallsInProgress.add(service.id);
+    await externalIntegration.scheduleRestart(service);
+    expect(externalIntegration.restartTimers.size).to.equal(0);
+    const serviceInDb = await db.Service.findOne({ where: { id: service.id } });
+    expect(serviceInDb.status).to.equal(SERVICE_STATUS.STOPPED);
+  });
+
   it('should increment failure_count, set DEGRADED and restart with backoff', async () => {
     const clock = sinon.useFakeTimers();
     const service = await seedExternalService({ status: SERVICE_STATUS.RUNNING, failure_count: 0 });

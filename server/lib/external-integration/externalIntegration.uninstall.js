@@ -132,7 +132,7 @@ async function uninstall(selector) {
       `Uninstall of integration ${selector}: ${devicesDeletedInBackground.length} device(s) deleted in the background first`,
     );
     // Not awaited: purging a long history can take minutes. This function never rejects.
-    this.finishUninstall(service, devicesDeletedInBackground);
+    this.finishUninstall(service);
     return;
   }
   await this.removeServiceRow(service);

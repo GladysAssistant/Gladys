@@ -395,6 +395,30 @@ describe('externalIntegration.setAiProvider', () => {
     expect(await variable.getValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER)).to.equal(null);
   });
 
+  it('should save the selection when the variable is deleted under its update', async () => {
+    // provider A is selected, and its uninstall clears the variable while the selection of
+    // provider B has read it and is about to update it: this update changes no row
+    const { externalIntegration, variable } = buildSupervisor();
+    const providerA = await seedAiService();
+    const providerB = await seedAiService({
+      name: 'ext-dev-other-ai-provider',
+      selector: 'ext-dev-other-ai-provider',
+    });
+    await externalIntegration.setAiProvider(providerA.selector);
+    const { update } = db.Variable.prototype;
+    const updateStub = sinon.stub(db.Variable.prototype, 'update').callsFake(async function updateVariable(...args) {
+      await externalIntegration.clearAiProviderSelection(providerA);
+      return update.apply(this, args);
+    });
+    try {
+      expect(await externalIntegration.setAiProvider(providerB.selector)).to.equal(providerB.selector);
+      sinon.assert.calledOnce(updateStub);
+    } finally {
+      sinon.restore();
+    }
+    expect(await variable.getValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER)).to.equal(providerB.selector);
+  });
+
   it('should not undo a later selection of another provider when rolling back', async () => {
     // provider A is removed while its selection is being re-checked, and
     // provider B is selected successfully in the meantime: the rollback of
