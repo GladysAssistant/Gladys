@@ -6,7 +6,7 @@ import get from 'get-value';
 import { WEBSOCKET_MESSAGE_TYPES } from '../../../../../server/utils/constants';
 import { DeviceFeatureCategoriesIcon } from '../../../utils/consts';
 import DeviceFeatureValueText from '../../device/DeviceFeatureValueText';
-import { getGalleryRatio, getGalleryUrl } from './gallery';
+import { getGalleryNightUrl, getGalleryRatio, getGalleryUrl } from './gallery';
 import style from './style.css';
 
 // The night image follows the sun at the box's house: its elevation is read
@@ -28,6 +28,10 @@ export const resolveHouseViewImage = async (httpClient, imageRef) => {
   return null;
 };
 
+// The uploaded night image, else the night drawing of a gallery day image.
+export const resolveHouseViewNightImage = async (httpClient, box) =>
+  box.image_night ? resolveHouseViewImage(httpClient, box.image_night) : getGalleryNightUrl(box.image);
+
 export const getPinIcon = (pin, feature) => {
   if (pin.icon) {
     return pin.icon;
@@ -47,7 +51,7 @@ class HouseViewBox extends Component {
       const imageRef = this.props.box.image;
       const [imageUrl, nightImageUrl] = await Promise.all([
         resolveHouseViewImage(this.props.httpClient, imageRef),
-        resolveHouseViewImage(this.props.httpClient, this.props.box.image_night)
+        resolveHouseViewNightImage(this.props.httpClient, this.props.box)
       ]);
       // The image width/height ratio drives the stretched-tile sizing (see
       // style.css). Gallery illustrations are viewBox-only SVGs — an <img>
@@ -63,16 +67,18 @@ class HouseViewBox extends Component {
     await this.getPinFeatures();
   };
 
-  // Night when the sun is below the horizon at the house. Without a night
-  // image or a house, or when the sun cannot be read, the day image stays.
+  // Night when the sun is below the horizon at the house. With the night mode
+  // off, without a night image or a house, or when the sun cannot be read, the
+  // day image stays.
   refreshSunState = async () => {
-    const { house, image_night: imageNight } = this.props.box;
-    if (!imageNight || !house) {
+    const { box } = this.props;
+    const hasNightImage = box.image_night || getGalleryNightUrl(box.image);
+    if (!box.night_mode || !hasNightImage || !box.house) {
       this.setState({ night: false });
       return;
     }
     try {
-      const sunState = await this.props.httpClient.get(`/api/v1/house/${house}/sun`);
+      const sunState = await this.props.httpClient.get(`/api/v1/house/${box.house}/sun`);
       this.setState({ night: sunState.elevation < 0 });
     } catch (e) {
       console.error(e);
@@ -144,7 +150,12 @@ class HouseViewBox extends Component {
     ) {
       this.refreshData();
     }
-    if (previousProps.box.house !== box.house || previousProps.box.image_night !== box.image_night) {
+    if (
+      previousProps.box.house !== box.house ||
+      previousProps.box.image !== box.image ||
+      previousProps.box.image_night !== box.image_night ||
+      previousProps.box.night_mode !== box.night_mode
+    ) {
       this.refreshSunState();
     }
   }

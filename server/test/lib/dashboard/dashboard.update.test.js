@@ -299,6 +299,7 @@ describe('dashboard.update', () => {
                 type: DASHBOARD_BOX_TYPE.HOUSE_VIEW,
                 image: 'gallery:house-solar',
                 image_night: 'asset:7a6b1e2c-3d4f-4a5b-8c9d-0e1f2a3b4c5d',
+                night_mode: true,
                 house: 'test-house',
               },
             ],
@@ -307,6 +308,7 @@ describe('dashboard.update', () => {
       ],
     });
     expect(updatedDashboard.boxes[0].columns[0][0].image_night).to.equal('asset:7a6b1e2c-3d4f-4a5b-8c9d-0e1f2a3b4c5d');
+    expect(updatedDashboard.boxes[0].columns[0][0].night_mode).to.equal(true);
   });
 
   it('should reject a house-view night image outside gallery/asset references', async () => {
