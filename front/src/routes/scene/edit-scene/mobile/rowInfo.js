@@ -49,7 +49,15 @@ export const getActionRowInfo = (action, path, context) => {
       ? getSceneDeclarationTitle(sceneIntegrations, SCENE_DECLARATION_KINDS.action, action, language)
       : null;
   const title = declarationTitle || get(dictionary, `editScene.actions.${action.type}`) || action.type;
-  let summary = getActionSummary(action, dictionary, deviceFeatures, thermostatSchedules, names, language);
+  let summary = getActionSummary(
+    action,
+    dictionary,
+    deviceFeatures,
+    thermostatSchedules,
+    names,
+    language,
+    sceneIntegrations
+  );
   // a block is read through its conditions, combined with an AND as in the block's sheet: its
   // header row shows one line per condition, so none of them is cut away (conditionLines), and
   // the places that only have room for one line join them (summary)
@@ -86,7 +94,7 @@ export const getTriggerRowInfo = (trigger, context) => {
       : null;
   return {
     title: declarationTitle || get(dictionary, `editScene.triggers.${trigger.type}`) || trigger.type,
-    summary: getTriggerSummary(trigger, dictionary, deviceFeatures, names, language),
+    summary: getTriggerSummary(trigger, dictionary, deviceFeatures, names, language, sceneIntegrations),
     icon: TRIGGER_ICON[trigger.type] || 'fe fe-box',
     colorClass: colorClassOf(TRIGGER_COLOR[trigger.type])
   };

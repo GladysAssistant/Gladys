@@ -5700,6 +5700,7 @@
       "variablesAvailable": "Information passed on to the scene actions:",
       "outputsAvailable": "Results available to the following steps:",
       "variablesHint": "Type '{{' to insert scene information, such as the details passed on by the trigger.",
+      "fieldSummary": "{{label}}: {{value}}",
       "requiredFieldError": "The field \"{{field}}\" of \"{{title}}\" is required: it cannot be left empty."
     },
     "searchConditionsPlaceholder": "Search for a condition…",
