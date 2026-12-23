@@ -1,7 +1,12 @@
 const dayjs = require('dayjs');
+const utc = require('dayjs/plugin/utc');
+const timezonePlugin = require('dayjs/plugin/timezone');
 
 const { DEVICE_FEATURE_CATEGORIES, DEVICE_FEATURE_TYPES, SYSTEM_VARIABLE_NAMES } = require('../../utils/constants');
 const { isSensorFeature } = require('../../services/mcp/lib/selectFeature');
+
+dayjs.extend(utc);
+dayjs.extend(timezonePlugin);
 
 const DEFAULT_DEVICE_STATE_NUMBER_OF_HOURS_BEFORE_STATE_IS_OUTDATED = 48;
 
@@ -9,6 +14,8 @@ const DEFAULT_DEVICE_STATE_NUMBER_OF_HOURS_BEFORE_STATE_IS_OUTDATED = 48;
 // here so the digest never shows a raw sum like 28.7603 euros
 const KWH_DECIMALS = 2;
 const COST_DECIMALS = 2;
+
+const DIGEST_DAYS_COUNT = 7;
 
 const CONSUMPTION_FEATURE_TYPES = [
   DEVICE_FEATURE_TYPES.ENERGY_SENSOR.THIRTY_MINUTES_CONSUMPTION,
@@ -163,9 +170,9 @@ function buildDigestPeriods(now = new Date()) {
       to_date: periodStart.add(6, 'day').format('YYYY-MM-DD'),
       days_count: 7,
       aggregation: 'sum_of_daily_buckets',
-      comparison_window: 'previous_7_calendar_days',
+      comparison_window: 'same_days_of_previous_week',
       note:
-        'Seven calendar days including today, using local midnight boundaries like the energy dashboard day view. This is not the same as a dashboard month view from the 1st of the month.',
+        'Seven calendar days including today, using local midnight boundaries like the energy dashboard day view. This is not the same as a dashboard month view from the 1st of the month. Energy totals stop at the data_until (kWh) and cost_data_until (cost) of each energy entry, often before to_date.',
     },
   };
 }
@@ -214,6 +221,45 @@ function getConsumptionFeaturesForDigest(devices, mainMeterDeviceId = null) {
 }
 
 /**
+ * @description Find the consumption series in a getConsumptionByDates result, skipping the subscription series.
+ * @param {Array} consumptionResults - Consumption query results.
+ * @returns {object|null} Consumption series or null.
+ * @example
+ * getConsumptionEntry([{ deviceFeature: { name: 'Consumption' }, values: [] }]);
+ */
+function getConsumptionEntry(consumptionResults) {
+  return consumptionResults?.find((entry) => !entry.deviceFeature?.is_subscription) ?? null;
+}
+
+/**
+ * @description Count the days of the current period up to its last day with data.
+ * Energy integrations report with a delay (Enedis the next day, Gazpar two or three days
+ * later): the last days of the current period are often still empty, so the previous
+ * period must be cut to the same number of days for a like-for-like comparison.
+ * @param {Array} consumptionResults - Consumption query results of the current period, grouped by day.
+ * @param {Date} periodStart - Current period start.
+ * @param {string} timezone - Gladys timezone.
+ * @returns {number|null} Number of days, from 1 to 7, or null when the period has no data.
+ * @example
+ * getReportedDaysCount([{ values: [{ created_at: new Date('2026-12-18') }] }], new Date('2026-12-14'), 'Europe/Paris');
+ */
+function getReportedDaysCount(consumptionResults, periodStart, timezone) {
+  const values = getConsumptionEntry(consumptionResults)?.values;
+  if (!values?.length) {
+    return null;
+  }
+
+  // daily buckets start at midnight in the Gladys timezone, the period at midnight in
+  // the timezone of the Node process: compare their calendar days, not their instants
+  const lastDay = dayjs(values[values.length - 1].created_at)
+    .tz(timezone)
+    .format('YYYY-MM-DD');
+  const firstDay = dayjs(periodStart).format('YYYY-MM-DD');
+  const lastDayOffset = dayjs(lastDay).diff(dayjs(firstDay), 'day');
+  return Math.min(Math.max(lastDayOffset + 1, 1), DIGEST_DAYS_COUNT);
+}
+
+/**
  * @description Sum consumption values from getConsumptionByDates result.
  * @param {Array} consumptionResults - Consumption query results.
  * @returns {number|null} Total consumption or null.
@@ -221,11 +267,7 @@ function getConsumptionFeaturesForDigest(devices, mainMeterDeviceId = null) {
  * sumConsumptionValues([{ deviceFeature: { name: 'Consumption' }, values: [{ sum_value: 12.5 }] }]);
  */
 function sumConsumptionValues(consumptionResults) {
-  if (!consumptionResults?.length) {
-    return null;
-  }
-
-  const consumptionEntry = consumptionResults.find((entry) => !entry.deviceFeature?.is_subscription);
+  const consumptionEntry = getConsumptionEntry(consumptionResults);
   if (!consumptionEntry?.values?.length) {
     return null;
   }
@@ -258,36 +300,54 @@ function roundDigestValue(value, decimals) {
 }
 
 /**
- * @description Fetch consumption totals for a period comparison.
+ * @description Fetch consumption totals for a period comparison. The previous period is cut
+ * to the days the current period has data for, so that a meter reporting with a delay is
+ * not compared with a complete previous week.
  * @param {object} context - Gateway context with device manager.
  * @param {string} selector - Device feature selector.
  * @param {Date} periodStart - Current period start.
  * @param {Date} periodEnd - Current period end.
  * @param {Date} previousPeriodStart - Previous period start.
  * @param {string} displayMode - Consumption display mode.
- * @returns {Promise<object>} Current and previous totals.
+ * @param {string} timezone - Gladys timezone.
+ * @returns {Promise<object>} Current and previous totals, and the last day with data (null without current data).
  * @example
- * fetchConsumptionTotals(context, 'meter', new Date(), new Date(), new Date(), 'kwh');
+ * fetchConsumptionTotals(context, 'meter', new Date(), new Date(), new Date(), 'kwh', 'Europe/Paris');
  */
-async function fetchConsumptionTotals(context, selector, periodStart, periodEnd, previousPeriodStart, displayMode) {
-  const [currentWeekResults, previousWeekResults] = await Promise.all([
-    context.device.energySensorManager.getConsumptionByDates([selector], {
-      from: periodStart,
-      to: periodEnd,
-      group_by: 'day',
-      display_mode: displayMode,
-    }),
-    context.device.energySensorManager.getConsumptionByDates([selector], {
-      from: previousPeriodStart,
-      to: periodStart,
-      group_by: 'day',
-      display_mode: displayMode,
-    }),
-  ]);
+async function fetchConsumptionTotals(
+  context,
+  selector,
+  periodStart,
+  periodEnd,
+  previousPeriodStart,
+  displayMode,
+  timezone,
+) {
+  const currentWeekResults = await context.device.energySensorManager.getConsumptionByDates([selector], {
+    from: periodStart,
+    to: periodEnd,
+    group_by: 'day',
+    display_mode: displayMode,
+  });
+  const reportedDaysCount = getReportedDaysCount(currentWeekResults, periodStart, timezone);
+  const previousWeekResults = await context.device.energySensorManager.getConsumptionByDates([selector], {
+    from: previousPeriodStart,
+    to: dayjs(previousPeriodStart)
+      .add(reportedDaysCount ?? DIGEST_DAYS_COUNT, 'day')
+      .toDate(),
+    group_by: 'day',
+    display_mode: displayMode,
+  });
 
   return {
     current: sumConsumptionValues(currentWeekResults),
     previous: sumConsumptionValues(previousWeekResults),
+    dataUntil:
+      reportedDaysCount === null
+        ? null
+        : dayjs(periodStart)
+            .add(reportedDaysCount - 1, 'day')
+            .format('YYYY-MM-DD'),
     currencyUnit: currentWeekResults?.[0]?.deviceFeature?.currency_unit,
   };
 }
@@ -301,9 +361,10 @@ async function fetchConsumptionTotals(context, selector, periodStart, periodEnd,
  * @param {Date} previousPeriodStart - Previous period start.
  * @param {string|null} mainMeterDeviceId - Configured main meter device id.
  * @param {Array<object>} devices - All devices with features.
+ * @param {string} timezone - Gladys timezone.
  * @returns {Promise<object|null>} Consumption entry or null.
  * @example
- * fetchEnergyConsumptionForFeature(context, candidate, new Date(), new Date(), new Date(), 'meter-id', []);
+ * fetchEnergyConsumptionForFeature(context, candidate, new Date(), new Date(), new Date(), 'meter-id', [], 'UTC');
  */
 async function fetchEnergyConsumptionForFeature(
   context,
@@ -313,6 +374,7 @@ async function fetchEnergyConsumptionForFeature(
   previousPeriodStart,
   mainMeterDeviceId,
   devices,
+  timezone,
 ) {
   try {
     const kwhTotals = await fetchConsumptionTotals(
@@ -322,6 +384,7 @@ async function fetchEnergyConsumptionForFeature(
       periodEnd,
       previousPeriodStart,
       'kwh',
+      timezone,
     );
 
     const costFeature = findCostFeatureForConsumption(candidate.device, candidate.feature);
@@ -335,6 +398,7 @@ async function fetchEnergyConsumptionForFeature(
           periodEnd,
           previousPeriodStart,
           'currency',
+          timezone,
         );
       } catch (e) {
         costTotals = null;
@@ -363,6 +427,7 @@ async function fetchEnergyConsumptionForFeature(
         mainMeterDeviceId !== null &&
         candidate.device.id !== mainMeterDeviceId &&
         belongsToMainMeterBranch(devices, candidate.feature, mainMeterDeviceId),
+      data_until: kwhTotals.dataUntil,
       current_week_kwh: roundDigestValue(kwhTotals.current, KWH_DECIMALS),
       previous_week_kwh: roundDigestValue(kwhTotals.previous, KWH_DECIMALS),
       ...(hasCostData
@@ -370,6 +435,7 @@ async function fetchEnergyConsumptionForFeature(
             current_week_cost: roundDigestValue(costTotals.current, COST_DECIMALS),
             previous_week_cost: roundDigestValue(costTotals.previous, COST_DECIMALS),
             cost_unit: costTotals.currencyUnit ?? costFeature?.unit ?? null,
+            cost_data_until: costTotals.dataUntil,
           }
         : {}),
     };
@@ -411,12 +477,14 @@ async function buildWeeklyDigestData() {
   const now = new Date();
   const { periodStart, periodEnd, previousPeriodStart, metadata: periodMetadata } = buildDigestPeriods(now);
 
-  const [devices, scenes, batteryThresholdRaw, outdatedHoursRaw] = await Promise.all([
+  const [devices, scenes, batteryThresholdRaw, outdatedHoursRaw, timezoneRaw] = await Promise.all([
     this.device.get(),
     this.scene.get(),
     this.variable.getValue(SYSTEM_VARIABLE_NAMES.DEVICE_BATTERY_LEVEL_WARNING_THRESHOLD),
     this.variable.getValue(SYSTEM_VARIABLE_NAMES.DEVICE_STATE_NUMBER_OF_HOURS_BEFORE_STATE_IS_OUTDATED),
+    this.variable.getValue(SYSTEM_VARIABLE_NAMES.TIMEZONE),
   ]);
+  const timezone = timezoneRaw || 'UTC';
 
   const mainMeterDeviceId = await getMainMeterDeviceId(this, devices);
 
@@ -488,6 +556,7 @@ async function buildWeeklyDigestData() {
         previousPeriodStart,
         mainMeterDeviceId,
         devices,
+        timezone,
       ),
     ),
   );
@@ -519,7 +588,7 @@ async function buildWeeklyDigestData() {
       configured_main_meter_device_id: mainMeterDeviceId,
       feature_count: energy.length,
       note:
-        'energy entries include all leaf consumption features with energy_parent_feature_id hierarchy. Siblings under the same parent are often tariff bands (e.g. Tempo HP/HC), not separate appliances. is_alternate_main_meter_source true means another view of the same main meter (e.g. Enedis API vs local Lixee TIC), not a separate load or activity trend. Do not sum parent and child values or duplicate main-meter sources. is_on_configured_main_meter_device marks the device linked to the energy price contract. Use period.from_date and period.to_date when stating totals. current_week_cost comes from linked daily-consumption-cost features only and excludes subscription charges.',
+        'energy entries include all leaf consumption features with energy_parent_feature_id hierarchy. Siblings under the same parent are often tariff bands (e.g. Tempo HP/HC), not separate appliances. is_alternate_main_meter_source true means another view of the same main meter (e.g. Enedis API vs local Lixee TIC), not a separate load or activity trend. Do not sum parent and child values or duplicate main-meter sources. is_on_configured_main_meter_device marks the device linked to the energy price contract. current_week_kwh covers period.from_date to the data_until of each entry, current_week_cost to its cost_data_until (meters such as Enedis or Gazpar report one or more days late; null means no data this week); previous_week_kwh and previous_week_cost stop at the same day of the previous week. current_week_cost comes from linked daily-consumption-cost features only and excludes subscription charges.',
     },
     recent_scenes: recentlyExecutedScenes,
   };
@@ -528,6 +597,7 @@ async function buildWeeklyDigestData() {
 module.exports = {
   buildWeeklyDigestData,
   sumConsumptionValues,
+  getReportedDaysCount,
   roundDigestValue,
   isConsumptionFeature,
   shouldCheckFeatureForStale,
