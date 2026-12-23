@@ -1,0 +1,8 @@
+/* The date of the last state change, under the name of a binary sensor: same caption as the
+   summary of a light row (light/style.css), so the state badge keeps its single line. */
+.lastStateChange {
+  margin-top: 0.05rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--gl-muted, #7c8396);
+}
