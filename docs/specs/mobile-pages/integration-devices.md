@@ -213,11 +213,9 @@ The integration has one page and no "Discovery": a camera is created by hand, in
 
 - **Devices.** The devices per transport as pills, above the list. The sheet adds one **"keep
   the history" switch per feature** that can be historized, counted in the unsaved changes.
-- **Discovery.** The scan is the button of the page. "Hide devices already added" is a switch
-  row, the same preference as the switch of the card (on by default, remembered by the browser);
-  the empty states are the card's: everything hidden, a search matching only hidden devices, or
-  nothing matching. The error of a device that could not be created is the one of the card, with
-  the rejected fields.
+- **Discovery.** The scan is the button of the page. Hiding the devices already created is a
+  switch row, the same preference as the card's, with the card's empty states. The error of a
+  device that could not be created is the one of the card, with the rejected fields.
 
 ### Zigbee2MQTT
 
