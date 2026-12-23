@@ -4373,7 +4373,7 @@
         "reachable": "Joignable",
         "unreachable": "Injoignable",
         "unavailableNotice": "Ce nœud ne répond plus : ses appareils sont indisponibles. Vérifiez qu'il est alimenté et à portée de son réseau. Les informations ci-dessous sont les dernières connues.",
-        "cachedNotice": "Le nœud n'est pas connecté pour le moment : les valeurs affichées sont les dernières connues.",
+        "cachedNotice": "Les valeurs affichées sont les dernières connues.",
         "loadError": "Les informations de ce nœud n'ont pas pu être chargées.",
         "identify": "Identifier",
         "identifySuccess": "L'appareil s'identifie pendant 15 secondes (il clignote ou bipe, selon le modèle).",

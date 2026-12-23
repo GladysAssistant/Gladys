@@ -4442,7 +4442,7 @@
         "reachable": "Reachable",
         "unreachable": "Unreachable",
         "unavailableNotice": "This node no longer answers: its devices are unavailable. Check that it is powered and within range of its network. The information below is the last known.",
-        "cachedNotice": "The node is not connected right now: the values shown are the last known ones.",
+        "cachedNotice": "The values shown are the last known ones.",
         "loadError": "The information of this node could not be loaded.",
         "identify": "Identify",
         "identifySuccess": "The appliance identifies itself for 15 seconds (it blinks or beeps, depending on the model).",
