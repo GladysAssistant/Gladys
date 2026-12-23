@@ -151,4 +151,19 @@ describe('Dashboard house-view night image', () => {
       expect(response.statusCode).to.equal(200);
     });
   });
+
+  it('shows the day image without waiting for a slow night image', () => {
+    // the night asset answers long after the default Cypress timeout
+    cy.intercept('GET', '**/api/v1/dashboard_asset/*', { statusCode: 404, body: {}, delay: 20000 });
+    cy.intercept('GET', '**/api/v1/house/*/sun', sunReply(25));
+    openDashboard(true, { image_night: 'asset:7a6b1e2c-3d4f-4a5b-8c9d-0e1f2a3b4c5d' });
+    boxImage().should('be.visible');
+  });
+
+  it('does not load the night image with the night mode off', () => {
+    cy.intercept('GET', '**/api/v1/dashboard_asset/*', { statusCode: 404, body: {} }).as('asset');
+    openDashboard(false, { image_night: 'asset:7a6b1e2c-3d4f-4a5b-8c9d-0e1f2a3b4c5d' });
+    boxImage().should('be.visible');
+    cy.get('@asset.all').should('have.length', 0);
+  });
 });

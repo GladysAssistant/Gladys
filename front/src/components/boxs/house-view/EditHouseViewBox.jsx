@@ -124,14 +124,19 @@ class EditHouseViewBox extends Component {
 
   refreshImagePreview = async () => {
     try {
-      const [imageUrl, nightImageUrl] = await Promise.all([
-        resolveHouseViewImage(this.props.httpClient, this.props.box.image),
-        resolveHouseViewNightImage(this.props.httpClient, this.props.box)
-      ]);
-      this.setState({ imageUrl, nightImageUrl });
+      const imageUrl = await resolveHouseViewImage(this.props.httpClient, this.props.box.image);
+      this.setState({ imageUrl });
     } catch (e) {
       console.error(e);
     }
+  };
+
+  // loaded on its own, and only with the night mode on: a slow night asset
+  // never holds back the day preview and its controls
+  refreshNightPreview = async () => {
+    const { box } = this.props;
+    const nightImageUrl = box.night_mode ? await resolveHouseViewNightImage(this.props.httpClient, box) : null;
+    this.setState({ nightImageUrl });
   };
 
   addPinOnImage = e => {
@@ -205,6 +210,7 @@ class EditHouseViewBox extends Component {
 
   componentDidMount() {
     this.refreshImagePreview();
+    this.refreshNightPreview();
     this.getHouses();
   }
 
@@ -213,11 +219,16 @@ class EditHouseViewBox extends Component {
   }
 
   componentDidUpdate(previousProps) {
-    if (
-      previousProps.box.image !== this.props.box.image ||
-      previousProps.box.image_night !== this.props.box.image_night
-    ) {
+    const { box } = this.props;
+    if (previousProps.box.image !== box.image) {
       this.refreshImagePreview();
+    }
+    if (
+      previousProps.box.image !== box.image ||
+      previousProps.box.image_night !== box.image_night ||
+      previousProps.box.night_mode !== box.night_mode
+    ) {
+      this.refreshNightPreview();
     }
   }
 

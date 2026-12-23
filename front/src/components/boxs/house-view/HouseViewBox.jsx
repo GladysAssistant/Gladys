@@ -54,20 +54,19 @@ export const getPinIcon = (pin, feature) => {
 };
 
 class HouseViewBox extends Component {
+  sunRequestId = 0;
+
   refreshData = async () => {
     try {
       const imageRef = this.props.box.image;
-      const [imageUrl, nightImageUrl] = await Promise.all([
-        resolveHouseViewImage(this.props.httpClient, imageRef),
-        resolveHouseViewNightImage(this.props.httpClient, this.props.box)
-      ]);
+      const imageUrl = await resolveHouseViewImage(this.props.httpClient, imageRef);
       // The image width/height ratio drives the stretched-tile sizing (see
       // style.css). Gallery illustrations are viewBox-only SVGs — an <img>
       // reports no natural size for them — so their ratio is declared in
       // gallery.js; an uploaded photo's ratio is measured on load instead.
       const [kind, id] = (imageRef || '').split(':');
       const imageRatio = kind === 'gallery' ? getGalleryRatio(id) : null;
-      this.setState({ imageUrl, nightImageUrl, imageRatio, error: false });
+      this.setState({ imageUrl, imageRatio, error: false });
     } catch (e) {
       console.error(e);
       this.setState({ error: true });
@@ -75,10 +74,22 @@ class HouseViewBox extends Component {
     await this.getPinFeatures();
   };
 
+  // The night image loads on its own, and only with the night mode on: a slow
+  // night asset never holds back the day image or the pins.
+  refreshNightImage = async () => {
+    const { box } = this.props;
+    const nightImageUrl = box.night_mode ? await resolveHouseViewNightImage(this.props.httpClient, box) : null;
+    this.setState({ nightImageUrl });
+  };
+
   // Night when the sun is below the horizon at the house. With the night mode
   // off, without a night image or a house, or when the sun cannot be read, the
   // day image stays.
   refreshSunState = async () => {
+    // A sun answer for an earlier house or night mode must not land after the
+    // box changed (same request id guard as the sun box).
+    this.sunRequestId += 1;
+    const { sunRequestId } = this;
     const { box } = this.props;
     const hasNightImage = box.image_night || getGalleryNightUrl(box.image);
     if (!box.night_mode || !hasNightImage || !box.house) {
@@ -87,10 +98,14 @@ class HouseViewBox extends Component {
     }
     try {
       const sunState = await this.props.httpClient.get(`/api/v1/house/${box.house}/sun`);
-      this.setState({ night: sunState.elevation < 0 });
+      if (sunRequestId === this.sunRequestId) {
+        this.setState({ night: sunState.elevation < 0 });
+      }
     } catch (e) {
       console.error(e);
-      this.setState({ night: false });
+      if (sunRequestId === this.sunRequestId) {
+        this.setState({ night: false });
+      }
     }
   };
 
@@ -141,6 +156,7 @@ class HouseViewBox extends Component {
 
   componentDidMount() {
     this.refreshData();
+    this.refreshNightImage();
     this.refreshSunState();
     this.sunInterval = setInterval(this.refreshSunState, SUN_REFRESH_INTERVAL_MS);
     this.props.session.dispatcher.addListener(
@@ -151,12 +167,15 @@ class HouseViewBox extends Component {
 
   componentDidUpdate(previousProps) {
     const { box } = this.props;
+    if (previousProps.box.image !== box.image || previousProps.box.pins !== box.pins) {
+      this.refreshData();
+    }
     if (
       previousProps.box.image !== box.image ||
       previousProps.box.image_night !== box.image_night ||
-      previousProps.box.pins !== box.pins
+      previousProps.box.night_mode !== box.night_mode
     ) {
-      this.refreshData();
+      this.refreshNightImage();
     }
     if (
       previousProps.box.house !== box.house ||
@@ -170,6 +189,7 @@ class HouseViewBox extends Component {
 
   componentWillUnmount() {
     clearInterval(this.sunInterval);
+    this.sunRequestId += 1;
     this.props.session.dispatcher.removeListener(
       WEBSOCKET_MESSAGE_TYPES.DEVICE.NEW_STATE,
       this.updateDeviceStateWebsocket

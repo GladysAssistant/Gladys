@@ -93,11 +93,11 @@ const boxSchema = Joi.object().keys({
     .max(100),
   // house-view box: an illustration with live device values pinned on it.
   // The image is either a bundled illustration ("gallery:<key>") or an
-  // uploaded dashboard asset ("asset:<id>"). The optional night image, same
-  // format, replaces it between sunset and sunrise at the box's `house`, only
-  // while `night_mode` is on.
+  // uploaded dashboard asset ("asset:<id>"). The optional night image, always
+  // an upload (gallery images bring their own night drawing), replaces it
+  // between sunset and sunrise at the box's `house`, only while `night_mode` is on.
   image: Joi.string().pattern(/^(gallery|asset):[a-zA-Z0-9-]+$/),
-  image_night: Joi.string().pattern(/^(gallery|asset):[a-zA-Z0-9-]+$/),
+  image_night: Joi.string().pattern(/^asset:[a-zA-Z0-9-]+$/),
   night_mode: Joi.boolean(),
   pins: Joi.array()
     .items(

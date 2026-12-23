@@ -311,7 +311,7 @@ describe('dashboard.update', () => {
     expect(updatedDashboard.boxes[0].columns[0][0].night_mode).to.equal(true);
   });
 
-  it('should reject a house-view night image outside gallery/asset references', async () => {
+  it('should reject a house-view night image outside an uploaded asset', async () => {
     const promise = dashboard.update('0cd30aef-9c4e-4a23-88e3-3547971296e5', 'test-dashboard', {
       boxes: [
         {
@@ -321,6 +321,25 @@ describe('dashboard.update', () => {
                 type: DASHBOARD_BOX_TYPE.HOUSE_VIEW,
                 image: 'gallery:house-solar',
                 image_night: 'https://evil.com/x.png',
+              },
+            ],
+          ],
+        },
+      ],
+    });
+    return assert.isRejected(promise);
+  });
+
+  it('should reject a gallery reference as a house-view night image', async () => {
+    const promise = dashboard.update('0cd30aef-9c4e-4a23-88e3-3547971296e5', 'test-dashboard', {
+      boxes: [
+        {
+          columns: [
+            [
+              {
+                type: DASHBOARD_BOX_TYPE.HOUSE_VIEW,
+                image: 'gallery:house-solar',
+                image_night: 'gallery:house-solar',
               },
             ],
           ],
