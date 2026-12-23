@@ -29,8 +29,16 @@ export const resolveHouseViewImage = async (httpClient, imageRef) => {
 };
 
 // The uploaded night image, else the night drawing of a gallery day image.
-export const resolveHouseViewNightImage = async (httpClient, box) =>
-  box.image_night ? resolveHouseViewImage(httpClient, box.image_night) : getGalleryNightUrl(box.image);
+// Never throws: a night image that fails to load (deleted asset) leaves the
+// box on its day image instead of hiding it.
+export const resolveHouseViewNightImage = async (httpClient, box) => {
+  try {
+    return box.image_night ? await resolveHouseViewImage(httpClient, box.image_night) : getGalleryNightUrl(box.image);
+  } catch (e) {
+    console.error(e);
+    return null;
+  }
+};
 
 export const getPinIcon = (pin, feature) => {
   if (pin.icon) {
@@ -170,7 +178,9 @@ class HouseViewBox extends Component {
 
   render(props, { imageUrl, nightImageUrl, night, imageRatio, featuresBySelector, error }) {
     const boxTitle = props.box.name;
-    const shownImageUrl = night && nightImageUrl ? nightImageUrl : imageUrl;
+    // night_mode is checked again here: a sun answer still in flight when the
+    // night mode is turned off must not bring the night image back
+    const shownImageUrl = night && props.box.night_mode && nightImageUrl ? nightImageUrl : imageUrl;
     const pins = props.box.pins || [];
     return (
       <div class="card">

@@ -111,6 +111,8 @@
   position: absolute;
   top: 0;
   left: 0;
+  /* fallback without container units: close to 30 degrees on the gallery tiles */
+  clip-path: polygon(0 90%, 100% 10%, 100% 100%, 0 100%);
   clip-path: polygon(0 calc(50% + 28.87cqw), 100% calc(50% - 28.87cqw), 100% 100%, 0 100%);
 }
 

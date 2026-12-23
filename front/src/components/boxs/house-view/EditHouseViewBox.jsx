@@ -91,13 +91,18 @@ class EditHouseViewBox extends Component {
   };
 
   updateHouse = e => {
-    this.props.updateBoxConfig(this.props.x, this.props.y, { house: e.target.value });
+    // the empty option clears the house: an empty string fails the box validation
+    this.props.updateBoxConfig(this.props.x, this.props.y, { house: e.target.value || undefined });
   };
 
   getHouses = async () => {
     try {
       const houses = await this.props.httpClient.get('/api/v1/house');
       this.setState({ houses });
+      // the night mode was turned on before the houses arrived: give it its house now
+      if (this.props.box.night_mode && !this.props.box.house && houses.length > 0) {
+        this.props.updateBoxConfig(this.props.x, this.props.y, { house: houses[0].selector });
+      }
     } catch (e) {
       console.error(e);
     }

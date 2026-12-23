@@ -15,7 +15,7 @@ const boxImage = () => cy.get(`img[alt="${BOX_NAME}"]`);
 describe('Dashboard house-view night image', () => {
   let dashboardSelector;
 
-  const openDashboard = nightMode =>
+  const openDashboard = (nightMode, extra = {}, page = '') =>
     cy
       .request({
         method: 'POST',
@@ -33,7 +33,8 @@ describe('Dashboard house-view night image', () => {
                     name: BOX_NAME,
                     image: 'gallery:house-solar',
                     night_mode: nightMode,
-                    house: Cypress.env('house').selector
+                    house: Cypress.env('house').selector,
+                    ...extra
                   }
                 ]
               ]
@@ -44,7 +45,7 @@ describe('Dashboard house-view night image', () => {
       .its('body.selector')
       .then(selector => {
         dashboardSelector = selector;
-        cy.visit(`/dashboard/${selector}`);
+        cy.visit(`/dashboard/${selector}${page}`);
       });
 
   beforeEach(() => {
@@ -73,7 +74,8 @@ describe('Dashboard house-view night image', () => {
         cy.wait('@sun');
         boxImage()
           .invoke('attr', 'src')
-          .should('not.equal', daySrc);
+          .should('not.equal', daySrc)
+          .and('contain', 'house-solar-night');
       });
   });
 
@@ -117,5 +119,29 @@ describe('Dashboard house-view night image', () => {
     cy.get('[data-cy="edit-box-0-0"]').click();
     cy.get('[data-cy="edit-panel"] img[alt="house-solar"]').click();
     cy.get('[data-cy="edit-panel"] .custom-switch-input').should('be.checked');
+  });
+
+  it('keeps the day image when the uploaded night image fails to load', () => {
+    cy.intercept('GET', '**/api/v1/house/*/sun', sunReply(-8)).as('sun');
+    cy.intercept('GET', '**/api/v1/dashboard_asset/*', { statusCode: 404, body: {} }).as('asset');
+    openDashboard(true, { image_night: 'asset:7a6b1e2c-3d4f-4a5b-8c9d-0e1f2a3b4c5d' });
+    cy.wait(['@asset', '@sun']);
+    boxImage()
+      .should('be.visible')
+      .invoke('attr', 'src')
+      .should('contain', 'house-solar')
+      .and('not.contain', 'night');
+  });
+
+  it('clears the house when the empty option is picked, and still saves', () => {
+    openDashboard(true, {}, '/edit');
+    cy.get('[data-cy="edit-box-0-0"]').click();
+    cy.get('[data-cy="edit-panel"] select').select('');
+    cy.intercept('PATCH', '**/api/v1/dashboard/*').as('saveDashboard');
+    cy.contains('.btn-outline-primary', 'dashboard.editDashboardSaveButton').click();
+    cy.wait('@saveDashboard').then(({ request, response }) => {
+      expect(request.body.boxes[0].columns[0][0]).not.to.have.property('house');
+      expect(response.statusCode).to.equal(200);
+    });
   });
 });
