@@ -2,6 +2,7 @@ const logger = require('../../../../utils/logger');
 const { hslToRgb } = require('../../../../utils/units');
 const { getDeviceParam } = require('../../../../utils/device');
 const { generateGatewayKey } = require('../utils/generateGatewayKey');
+const { WIRED_SWITCH_STATUS } = require('../utils/deviceStatus');
 
 const SERVER_PORT = 9898;
 
@@ -38,17 +39,20 @@ function setValue(device, deviceFeature, state) {
         }),
       };
       break;
-    case 'xiaomi-duplex-wired-switch':
+    case 'xiaomi-duplex-wired-switch': {
+      // The feature external_id carries the targeted channel: "xiaomi:<sid>:duplex-wired-switch:channel-0:binary"
+      const channel = (deviceFeature.external_id.split(':')[3] || 'channel-0').replace('-', '_');
       msg = {
         cmd: 'write',
         model: this.sensorModelBySensorSid.get(sid),
         sid,
         data: JSON.stringify({
-          channel_0: 'off',
+          [channel]: state === WIRED_SWITCH_STATUS.ON ? 'on' : 'off',
           key,
         }),
       };
       break;
+    }
     default:
       throw new Error('Device not handled');
   }
