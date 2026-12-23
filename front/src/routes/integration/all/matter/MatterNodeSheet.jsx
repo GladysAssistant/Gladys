@@ -46,12 +46,15 @@ const InformationRow = ({ title, value, mono, dataCy }) =>
     />
   ) : null;
 
+const isConnected = node => Boolean(node) && node.status === 'connected';
+
 /**
  * @description The sheet of a Matter node (server/services/matter/docs/names-and-nodes.md):
  * its status and last contact, the appliance (firmware…), its network and signal, the controllers
  * which have access to it, its devices, and the actions: identify, share with another ecosystem,
  * remove. Its last contact is read again every minute while it stays open on an available node,
- * from what the server keeps: the node is not asked.
+ * from what the server keeps: the node is not asked. The whole sheet is read again when the node
+ * comes back.
  */
 class MatterNodeSheet extends Component {
   state = {
@@ -78,6 +81,8 @@ class MatterNodeSheet extends Component {
     const opened = this.props.open && !previousProps.open;
     if (this.props.nodeId && (opened || (this.props.open && previousProps.nodeId !== this.props.nodeId))) {
       this.loadDetails();
+    } else if (this.props.open && isConnected(this.props.node) && !isConnected(previousProps.node)) {
+      this.reloadDetails();
     }
     if (!this.props.open && previousProps.open) {
       clearInterval(this.refreshTimer);
@@ -118,8 +123,9 @@ class MatterNodeSheet extends Component {
     });
     clearInterval(this.refreshTimer);
     this.refreshTimer = setInterval(this.refreshLastContact, LAST_CONTACT_REFRESH_MS);
+    this.detailsRequest = this.props.httpClient.get(`/api/v1/service/matter/node/${nodeId}`);
     try {
-      const details = await this.props.httpClient.get(`/api/v1/service/matter/node/${nodeId}`);
+      const details = await this.detailsRequest;
       if (this.isCurrent(selection)) {
         this.setState({ details, loading: false });
       }
@@ -128,6 +134,31 @@ class MatterNodeSheet extends Component {
       if (this.isCurrent(selection)) {
         this.setState({ loading: false, error: getErrorMessage(e) || true });
       }
+    }
+  };
+
+  // The node came back while its sheet is open: what was read before (signal, controllers…) is out of
+  // date. Silent: the sheet stays as it is until the answer, and on a failure. The HTTP clients share
+  // the GET requests in flight, so an answer prepared while the node was offline is waited for first.
+  reloadDetails = async () => {
+    const { selection } = this;
+    const { nodeId, httpClient } = this.props;
+    try {
+      await this.detailsRequest;
+    } catch (e) {
+      // already shown by the request itself
+    }
+    if (!this.isCurrent(selection)) {
+      return;
+    }
+    this.detailsRequest = httpClient.get(`/api/v1/service/matter/node/${nodeId}`);
+    try {
+      const details = await this.detailsRequest;
+      if (this.isCurrent(selection)) {
+        this.setState({ details, error: null });
+      }
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -435,7 +466,7 @@ class MatterNodeSheet extends Component {
                 <Text id="integration.matter.node.unavailableNotice" />
               </MobileNotice>
             )}
-            {!details.live && status.available !== false && (
+            {!details.live && status.available !== false && !isConnected(status) && (
               <MobileNotice icon="info">
                 <Text id="integration.matter.node.cachedNotice" />
               </MobileNotice>

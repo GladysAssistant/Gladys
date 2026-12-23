@@ -214,6 +214,42 @@ describe('Matter settings', () => {
     );
   });
 
+  it('should read the sheet again when its node comes back', () => {
+    const i18n = Cypress.env('i18n');
+    // opened while the node is offline: no signal, no controllers
+    const offlineDetails = {
+      ...plugDetails,
+      status: 'disconnected',
+      available: false,
+      live: false,
+      network: { ...plugDetails.network, rssi: null, signal_quality: null },
+      controllers: null
+    };
+    const offlineNode = { ...plugNode, is_connected: false, status: 'disconnected', available: false };
+    cy.intercept({ method: 'GET', url: api('/node?*') }, { body: [offlineNode] });
+    let nodeIsBack = false;
+    cy.intercept({ method: 'GET', url: api('/node/1') }, req =>
+      req.reply({ body: nodeIsBack ? plugDetails : offlineDetails })
+    ).as('getNodeDetails');
+    cy.visit('/dashboard/integration/device/matter/settings');
+    cy.contains('[data-cy=matter-node-row]', 'Living room plug').click();
+    cy.wait('@getNodeDetails');
+    cy.get('[data-cy=matter-node-unavailable]').should('be.visible');
+    cy.get('[data-cy=matter-node-network]').should('not.contain', 'dBm');
+    cy.waitForWebSocket().then(() => {
+      nodeIsBack = true;
+    });
+    cy.sendWebSocket({
+      type: 'matter.node-status-changed',
+      payload: { node_id: '1', status: 'connected', available: true, unreachable_device_paths: [] }
+    });
+    cy.wait('@getNodeDetails');
+    cy.get('[data-cy=matter-node-network]').should('contain', '-58 dBm');
+    cy.get('[data-cy=matter-node-controller]').should('have.length', 2);
+    cy.get('[data-cy=matter-node-unavailable]').should('not.exist');
+    cy.get('[data-cy=matter-node-sheet]').should('not.contain', i18n.integration.matter.node.cachedNotice);
+  });
+
   it('should remove a node from its sheet, with its Gladys devices when asked', () => {
     cy.intercept({ method: 'POST', url: api('/node/1/decommission') }, req => {
       req.reply({
