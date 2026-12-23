@@ -13,6 +13,27 @@ import {
   getSectionOffsets,
   findSectionIndex
 } from '../../../utils/dashboardSections';
+import { DASHBOARD_SECTION_MOBILE_ORDER } from '../../../../../server/utils/constants';
+import {
+  setDashboardAnchor,
+  takeDashboardAnchor,
+  findVisibleWidget,
+  holdElementAt
+} from '../../../utils/dashboardAnchor';
+
+// Phone editing (docs/specs/dashboard-flexible-layout-and-widgets.md, A.3 "Phone editing"): below
+// the dock breakpoint a tap selects a widget, and saving leaves the editor
+const isPhoneLayout = () => window.matchMedia && window.matchMedia('(max-width: 991.98px)').matches;
+
+const findWidgetCard = (x, y) => {
+  const wrapper = document.querySelector(`[data-widget-wrapper][data-x="${x}"][data-y="${y}"]`);
+  return wrapper ? wrapper.querySelector('[data-preview-content]') || wrapper : null;
+};
+
+const UNDO_REMOVAL_MS = 6000;
+// pseudo destination of a leave confirmation asked by the browser's back
+// gesture / button (see armHistoryGuard)
+const HISTORY_BACK = '__history_back__';
 
 class EditDashboard extends Component {
   getDashboards = async () => {
@@ -61,18 +82,94 @@ class EditDashboard extends Component {
       // The editor works on a flat list of columns so drag & drop coordinates
       // stay global, the section sizes and column widths are kept aside and
       // reassembled on save
-      const { columns, sectionSizes, columnWidths } = flattenSections(currentDashboard.boxes);
-      this.setState({
-        currentDashboard: { ...currentDashboard, boxes: columns },
-        sectionSizes,
-        columnWidths,
-        loading: false,
-        hasUnsavedChanges: false
-      });
+      const { columns, sectionSizes, columnWidths, sectionMobileOrders } = flattenSections(currentDashboard.boxes);
+      this.setState(
+        {
+          currentDashboard: { ...currentDashboard, boxes: columns },
+          sectionSizes,
+          columnWidths,
+          sectionMobileOrders,
+          undoRemoval: null,
+          loading: false,
+          hasUnsavedChanges: false,
+          selectedBoxPosition: null
+        },
+        this.applyAnchor
+      );
     } catch (e) {
       this.setState({
         loading: false
       });
+      console.error(e);
+    }
+  };
+
+  // Coming from the dashboard (dashboardAnchor): the editor opens on the widget the user was looking
+  // at, and does what was asked from the widget's long-press menu — select it, open its settings or
+  // "Move to…" — or adds a new widget at the top ("+" of the dock, "Add a widget")
+  applyAnchor = () => {
+    const { currentDashboard } = this.state;
+    const anchor = takeDashboardAnchor(currentDashboard.selector, 'editor');
+    if (!anchor) {
+      return;
+    }
+    const { x, y, intent } = anchor;
+    if (intent === 'add-top') {
+      if (currentDashboard.boxes.length > 0) {
+        this.addBoxAtPositionAndEdit(0, -1);
+        return;
+      }
+      // a dashboard whose last column was removed: the new widget needs a section and its column
+      this.addSection();
+      this.setState({}, () => this.addBoxAtPositionAndEdit(0, -1));
+      return;
+    }
+    if (!currentDashboard.boxes[x] || !currentDashboard.boxes[x][y]) {
+      return;
+    }
+    if (intent === 'settings') {
+      this.openBoxSettings(x, y);
+      return;
+    }
+    if (intent === 'move') {
+      this.openMoveBox(x, y);
+      return;
+    }
+    if (intent === 'select') {
+      this.selectBox(x, y);
+    }
+    requestAnimationFrame(() => holdElementAt(() => findWidgetCard(x, y), anchor.offset));
+  };
+
+  // Back to the dashboard: it opens on the widget the editor was showing
+  anchorForViewer = url => {
+    const { currentDashboard } = this.state;
+    if (!currentDashboard || url !== `/dashboard/${currentDashboard.selector}`) {
+      return;
+    }
+    const entries = Array.from(document.querySelectorAll('[data-widget-wrapper]')).map(wrapper => ({
+      element: wrapper.querySelector('[data-preview-content]') || wrapper,
+      x: Number(wrapper.getAttribute('data-x')),
+      y: Number(wrapper.getAttribute('data-y'))
+    }));
+    const visible = findVisibleWidget(entries);
+    if (visible) {
+      setDashboardAnchor({ ...visible, selector: currentDashboard.selector, target: 'viewer' });
+    }
+  };
+
+  // Room names, for the title of the widgets that are only told apart by
+  // their room ("Temperature in room"): a convenience, so a failure leaves
+  // the titles as they were
+  getRoomNames = async () => {
+    try {
+      const rooms = await this.props.httpClient.get('/api/v1/room');
+      const roomNames = {};
+      rooms.forEach(room => {
+        roomNames[room.selector] = room.name;
+      });
+      this.setState({ roomNames });
+    } catch (e) {
       console.error(e);
     }
   };
@@ -85,7 +182,139 @@ class EditDashboard extends Component {
   };
 
   cancelDashboardEdit = async () => {
-    route(`/dashboard/${this.state.currentDashboardSelector}`);
+    this.requestNavigation(`/dashboard/${this.state.currentDashboardSelector}`);
+  };
+
+  // ------------------------------------------------------------ leaving with unsaved changes
+  // Every way out of the editor goes through requestNavigation: Cancel, the
+  // dashboard pills, dashboard creation, any in-app link (captured on the
+  // document), the browser's back gesture (history guard) — and a reload or
+  // a closed tab (beforeunload). With unsaved changes it asks first.
+  requestNavigation = url => {
+    if (this.state.hasUnsavedChanges) {
+      this.askBeforeLeaving(url);
+      return;
+    }
+    this.navigateAway(url);
+  };
+
+  // The question can come from the app's mobile menu (a link of its drawer)
+  // or while it is open (back gesture): the menu closes, so staying brings
+  // the user back to the editor, not to a menu left open over it
+  askBeforeLeaving = destination => {
+    this.props.closeMenus();
+    this.setState({ leaveConfirm: destination });
+  };
+
+  // While the history guard is armed, the current history entry is the
+  // guard's copy of the editor URL: leaving replaces it, so the history
+  // keeps a single editor entry
+  navigateAway = url => {
+    this.anchorForViewer(url);
+    if (this.historyGuardArmed) {
+      this.historyGuardArmed = false;
+      route(url, true);
+      return;
+    }
+    route(url);
+  };
+
+  // An action that leaves the editor after a server write (creating a
+  // dashboard from the panel) asks before the write: staying must leave
+  // nothing behind on the server. The action ends with leaveTo.
+  requestLeaveAction = action => {
+    if (this.state.hasUnsavedChanges) {
+      this.askBeforeLeaving(action);
+      return;
+    }
+    action();
+  };
+
+  leaveTo = url => {
+    this.setState({ hasUnsavedChanges: false });
+    this.navigateAway(url);
+  };
+
+  confirmLeave = () => {
+    const url = this.state.leaveConfirm;
+    if (typeof url === 'function') {
+      // the action may still fail (a name already taken): the pending
+      // changes stay pending until it really leaves
+      this.setState({ leaveConfirm: null });
+      url();
+      return;
+    }
+    this.setState({ leaveConfirm: null, hasUnsavedChanges: false });
+    if (url === HISTORY_BACK) {
+      window.history.back();
+      return;
+    }
+    this.navigateAway(url);
+  };
+
+  cancelLeave = () => {
+    const fromHistory = this.state.leaveConfirm === HISTORY_BACK;
+    this.setState({ leaveConfirm: null });
+    if (fromHistory) {
+      this.armHistoryGuard();
+    }
+  };
+
+  // The back gesture of iOS Safari (and the back button) cannot be cancelled,
+  // so the editor keeps a spare copy of its own URL on top of the history
+  // once something changed: going back pops that copy (same URL, nothing
+  // re-renders) and the editor asks before really leaving
+  armHistoryGuard = () => {
+    if (this.historyGuardArmed) {
+      return;
+    }
+    window.history.pushState({ gladysEditorGuard: true }, '', window.location.href);
+    this.historyGuardArmed = true;
+  };
+
+  handlePopState = () => {
+    if (!this.historyGuardArmed) {
+      return;
+    }
+    this.historyGuardArmed = false;
+    if (this.state.hasUnsavedChanges) {
+      this.askBeforeLeaving(HISTORY_BACK);
+    } else {
+      window.history.back();
+    }
+  };
+
+  handleBeforeUnload = event => {
+    if (this.state.hasUnsavedChanges) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  };
+
+  // in-app links (navigation rail, mobile menu…) are caught before their own
+  // handler while something is pending
+  handleDocumentClick = event => {
+    if (!this.state.hasUnsavedChanges && !this.historyGuardArmed) {
+      return;
+    }
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) {
+      return;
+    }
+    const link = event.target.closest ? event.target.closest('a[href]') : null;
+    if (!link || link.target === '_blank' || link.hasAttribute('download')) {
+      return;
+    }
+    const url = new URL(link.href, window.location.href);
+    if (url.origin !== window.location.origin) {
+      return;
+    }
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    if (path === `${window.location.pathname}${window.location.search}`) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this.requestNavigation(path);
   };
 
   moveCard = async (originalX, originalY, destX, destY) => {
@@ -117,8 +346,55 @@ class EditDashboard extends Component {
         }
       }
     });
-    // any structural change closes the edit panel so it never points at a stale position
-    await this.setState({ ...newState, boxNotEmptyError: false, editingBoxPosition: null, hasUnsavedChanges: true });
+    // any structural change closes the edit panel so it never points at a stale position; the
+    // selection (phone) follows the widget that moved
+    const { selectedBoxPosition } = this.state;
+    const movedSelected =
+      selectedBoxPosition && selectedBoxPosition.x === originalX && selectedBoxPosition.y === originalY;
+    await this.setState({
+      ...newState,
+      boxNotEmptyError: false,
+      editingBoxPosition: null,
+      movingBoxPosition: null,
+      selectedBoxPosition: movedSelected ? { x: destX, y: destY } : null,
+      hasUnsavedChanges: true
+    });
+  };
+
+  // "Move to…": the touch alternative to dragging a widget to another column
+  // or section — it lands at the end of the chosen column
+  openMoveBox = (x, y) => {
+    this.setState({
+      movingBoxPosition: { x, y },
+      editingBoxPosition: null,
+      dashboardSettingsOpen: false,
+      newDashboardOpen: false
+    });
+  };
+
+  moveBoxTo = async (x, y, destX) => {
+    if (destX === x) {
+      this.closeEditPanel();
+      return;
+    }
+    const destY = this.state.currentDashboard.boxes[destX].length;
+    await this.moveCard(x, y, destX, destY);
+    this.flashWidget(destX, destY);
+  };
+
+  // bring a widget that just moved into view and mark it for a moment, so
+  // the user sees where it went
+  flashWidget = (x, y) => {
+    requestAnimationFrame(() => {
+      const widget = document.querySelector(`[data-widget-wrapper][data-x="${x}"][data-y="${y}"]`);
+      if (!widget) {
+        return;
+      }
+      const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      widget.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+      widget.classList.add('gladys-widget-flash');
+      setTimeout(() => widget.classList.remove('gladys-widget-flash'), 1600);
+    });
   };
 
   moveBoxUp = (x, y) => {
@@ -130,32 +406,118 @@ class EditDashboard extends Component {
   };
 
   openBoxSettings = (x, y) => {
-    this.setState({ editingBoxPosition: { x, y }, dashboardSettingsOpen: false, newDashboardOpen: false });
+    this.setState({
+      editingBoxPosition: { x, y },
+      selectedBoxPosition: { x, y },
+      dashboardSettingsOpen: false,
+      newDashboardOpen: false
+    });
+  };
+
+  // Phone: a tap selects a widget — its toolbar and the "+" around it show, the other widgets look
+  // like on the dashboard —, a tap on the selected one opens its settings. Elsewhere (desktop, the
+  // reorganize list where every toolbar shows) a tap opens the settings directly.
+  // Selecting shows a toolbar and the "+" around the widget (and hides the previous one's): the
+  // page is scrolled by what that moved, so the widget stays under the finger
+  selectBox = (x, y) => {
+    const card = findWidgetCard(x, y);
+    const before = card ? card.getBoundingClientRect().top : null;
+    this.setState({ selectedBoxPosition: { x, y } }, () => {
+      const after = findWidgetCard(x, y);
+      if (after && before !== null) {
+        window.scrollBy(0, after.getBoundingClientRect().top - before);
+      }
+    });
+  };
+
+  clearSelection = () => {
+    if (this.state.selectedBoxPosition) {
+      this.setState({ selectedBoxPosition: null });
+    }
+  };
+
+  onWidgetTap = (x, y) => {
+    const { selectedBoxPosition, reorganizing } = this.state;
+    const selected = selectedBoxPosition && selectedBoxPosition.x === x && selectedBoxPosition.y === y;
+    if (isPhoneLayout() && !reorganizing && !selected) {
+      this.selectBox(x, y);
+      return;
+    }
+    this.openBoxSettings(x, y);
   };
 
   openDashboardSettings = () => {
-    this.setState({ dashboardSettingsOpen: true, editingBoxPosition: null, newDashboardOpen: false });
+    this.setState({
+      dashboardSettingsOpen: true,
+      editingBoxPosition: null,
+      movingBoxPosition: null,
+      newDashboardOpen: false
+    });
   };
 
   openNewDashboard = () => {
-    this.setState({ newDashboardOpen: true, editingBoxPosition: null, dashboardSettingsOpen: false });
+    this.setState({
+      newDashboardOpen: true,
+      editingBoxPosition: null,
+      movingBoxPosition: null,
+      dashboardSettingsOpen: false
+    });
   };
 
   closeEditPanel = () => {
-    this.setState({ editingBoxPosition: null, dashboardSettingsOpen: false, newDashboardOpen: false });
+    this.setState({
+      editingBoxPosition: null,
+      movingBoxPosition: null,
+      dashboardSettingsOpen: false,
+      newDashboardOpen: false
+    });
+  };
+
+  toggleReorganize = () => {
+    this.setState(prevState => ({
+      reorganizing: !prevState.reorganizing,
+      editingBoxPosition: null,
+      movingBoxPosition: null
+    }));
+  };
+
+  // Sections whose columns stack on a phone: column by column, or row by row
+  toggleSectionMobileOrder = sectionIndex => {
+    const current = this.state.sectionMobileOrders[sectionIndex];
+    const next =
+      current === DASHBOARD_SECTION_MOBILE_ORDER.ROWS
+        ? DASHBOARD_SECTION_MOBILE_ORDER.COLUMNS
+        : DASHBOARD_SECTION_MOBILE_ORDER.ROWS;
+    const newState = update(this.state, {
+      sectionMobileOrders: {
+        [sectionIndex]: { $set: next }
+      }
+    });
+    this.setState({ ...newState, hasUnsavedChanges: true });
   };
 
   addBoxAndEdit = x => {
     // the new box lands at the end of column x: open its settings right away
     const y = this.state.currentDashboard.boxes[x].length;
     this.addBox(x);
-    this.setState({ editingBoxPosition: { x, y }, dashboardSettingsOpen: false, newDashboardOpen: false });
+    this.setState({
+      editingBoxPosition: { x, y },
+      selectedBoxPosition: { x, y },
+      dashboardSettingsOpen: false,
+      newDashboardOpen: false
+    });
   };
 
+  // addBoxAtPosition inserts after the box at y: y = -1 is the first place of the column (the
+  // "+" above its first widget)
   addBoxAtPositionAndEdit = (x, y) => {
-    // addBoxAtPosition inserts after the box at y
     this.addBoxAtPosition(x, y);
-    this.setState({ editingBoxPosition: { x, y: y + 1 }, dashboardSettingsOpen: false, newDashboardOpen: false });
+    this.setState({
+      editingBoxPosition: { x, y: y + 1 },
+      selectedBoxPosition: { x, y: y + 1 },
+      dashboardSettingsOpen: false,
+      newDashboardOpen: false
+    });
   };
 
   addBox = x => {
@@ -185,6 +547,13 @@ class EditDashboard extends Component {
   };
 
   removeBox = async (x, y) => {
+    const removedBox = this.state.currentDashboard.boxes[x][y];
+    const snapshot = {
+      boxes: this.state.currentDashboard.boxes,
+      sectionSizes: this.state.sectionSizes,
+      columnWidths: this.state.columnWidths,
+      sectionMobileOrders: this.state.sectionMobileOrders
+    };
     const newState = update(this.state, {
       currentDashboard: {
         boxes: {
@@ -194,7 +563,67 @@ class EditDashboard extends Component {
         }
       }
     });
-    await this.setState({ ...newState, boxNotEmptyError: false, editingBoxPosition: null, hasUnsavedChanges: true });
+    // removing asks nothing: an "Undo" toast restores the widget, as long as
+    // nothing else changed the canvas meanwhile (getPendingUndoRemoval)
+    clearTimeout(this.undoRemovalTimeout);
+    await this.setState({
+      ...newState,
+      boxNotEmptyError: false,
+      editingBoxPosition: null,
+      movingBoxPosition: null,
+      selectedBoxPosition: null,
+      hasUnsavedChanges: true,
+      undoRemoval:
+        removedBox && removedBox.type
+          ? {
+              snapshot,
+              type: removedBox.type,
+              // the canvas the removal left: every layout array Undo writes back
+              layoutRefs: [
+                newState.currentDashboard.boxes,
+                newState.sectionSizes,
+                newState.columnWidths,
+                newState.sectionMobileOrders
+              ]
+            }
+          : null
+    });
+    this.undoRemovalTimeout = setTimeout(() => this.setState({ undoRemoval: null }), UNDO_REMOVAL_MS);
+  };
+
+  // The toast restores a snapshot of the canvas: it only stands while the
+  // canvas is still the one the removal left — any other change to it (move,
+  // add, column, column width, phone order…) withdraws the offer, or Undo
+  // would revert that too. Every edit replaces the array it touches, so
+  // comparing references is enough.
+  getPendingUndoRemoval = () => {
+    const { undoRemoval, currentDashboard, sectionSizes, columnWidths, sectionMobileOrders } = this.state;
+    if (!undoRemoval || !currentDashboard) {
+      return null;
+    }
+    const current = [currentDashboard.boxes, sectionSizes, columnWidths, sectionMobileOrders];
+    return undoRemoval.layoutRefs.every((ref, i) => ref === current[i]) ? undoRemoval : null;
+  };
+
+  undoRemoveBox = () => {
+    const undoRemoval = this.getPendingUndoRemoval();
+    const { currentDashboard } = this.state;
+    if (!undoRemoval) {
+      return;
+    }
+    clearTimeout(this.undoRemovalTimeout);
+    const { snapshot } = undoRemoval;
+    this.setState({
+      currentDashboard: { ...currentDashboard, boxes: snapshot.boxes },
+      sectionSizes: snapshot.sectionSizes,
+      columnWidths: snapshot.columnWidths,
+      sectionMobileOrders: snapshot.sectionMobileOrders,
+      undoRemoval: null,
+      // the positions are the ones before the removal again: a selection made since would point
+      // at another widget
+      selectedBoxPosition: null,
+      hasUnsavedChanges: true
+    });
   };
 
   updateCurrentDashboardName = e => {
@@ -328,12 +757,18 @@ class EditDashboard extends Component {
       // We purge all empty boxes
       await this.removeEmptyBoxes();
 
-      const { currentDashboard: selectedDashboard, dashboards, sectionSizes, columnWidths } = this.state;
+      const {
+        currentDashboard: selectedDashboard,
+        dashboards,
+        sectionSizes,
+        columnWidths,
+        sectionMobileOrders
+      } = this.state;
       const { selector } = selectedDashboard;
 
       const currentDashboard = await this.props.httpClient.patch(`/api/v1/dashboard/${selector}`, {
         ...selectedDashboard,
-        boxes: buildSections(selectedDashboard.boxes, sectionSizes, columnWidths)
+        boxes: buildSections(selectedDashboard.boxes, sectionSizes, columnWidths, sectionMobileOrders)
       });
 
       const currentDashboardIndex = dashboards.findIndex(d => d.selector === selector);
@@ -343,18 +778,28 @@ class EditDashboard extends Component {
         }
       });
 
-      const { columns, sectionSizes: newSectionSizes, columnWidths: newColumnWidths } = flattenSections(
-        currentDashboard.boxes
-      );
+      const {
+        columns,
+        sectionSizes: newSectionSizes,
+        columnWidths: newColumnWidths,
+        sectionMobileOrders: newSectionMobileOrders
+      } = flattenSections(currentDashboard.boxes);
       await this.setState({
         currentDashboard: { ...currentDashboard, boxes: columns },
         sectionSizes: newSectionSizes,
         columnWidths: newColumnWidths,
+        sectionMobileOrders: newSectionMobileOrders,
         loading: false,
         dashboards: updatedDashboards,
         justSaved: true,
         hasUnsavedChanges: false
       });
+      // On a phone, Save is the end of the edit (one tap, not Save then Done): back to the
+      // dashboard, on the widget the editor was showing
+      if (isPhoneLayout()) {
+        this.navigateAway(`/dashboard/${selector}`);
+        return;
+      }
       // stay in the editor so the user can chain edits: the save button
       // briefly turns into a confirmation instead of routing away
       clearTimeout(this.justSavedTimeout);
@@ -405,7 +850,15 @@ class EditDashboard extends Component {
         $splice: [[insertAt, 0, DEFAULT_COLUMN_WIDTH]]
       }
     });
-    this.setState({ ...newState, boxNotEmptyError: false, hasUnsavedChanges: true });
+    // global column coordinates shifted: never point the panel at a stale box
+    this.setState({
+      ...newState,
+      boxNotEmptyError: false,
+      editingBoxPosition: null,
+      movingBoxPosition: null,
+      selectedBoxPosition: null,
+      hasUnsavedChanges: true
+    });
   };
 
   // A column is either normal (1) or wide (2): one toggle, no free resize
@@ -424,21 +877,29 @@ class EditDashboard extends Component {
   // Sections reorder with one-step arrows — dragging a whole section
   // across the canvas would be miserable, especially on mobile
   moveSection = (sectionIndex, direction) => {
-    const { sectionSizes, columnWidths, currentDashboard } = this.state;
+    const { sectionSizes, columnWidths, sectionMobileOrders, currentDashboard } = this.state;
     const target = sectionIndex + direction;
     if (target < 0 || target >= sectionSizes.length) {
       return;
     }
-    const sections = buildSections(currentDashboard.boxes, sectionSizes, columnWidths);
+    const sections = buildSections(currentDashboard.boxes, sectionSizes, columnWidths, sectionMobileOrders);
     [sections[sectionIndex], sections[target]] = [sections[target], sections[sectionIndex]];
-    const { columns, sectionSizes: newSectionSizes, columnWidths: newColumnWidths } = flattenSections(sections);
+    const {
+      columns,
+      sectionSizes: newSectionSizes,
+      columnWidths: newColumnWidths,
+      sectionMobileOrders: newSectionMobileOrders
+    } = flattenSections(sections);
     this.setState({
       currentDashboard: { ...currentDashboard, boxes: columns },
       sectionSizes: newSectionSizes,
       columnWidths: newColumnWidths,
+      sectionMobileOrders: newSectionMobileOrders,
       boxNotEmptyError: false,
       // global column coordinates shifted: never point the panel at a stale box
       editingBoxPosition: null,
+      movingBoxPosition: null,
+      selectedBoxPosition: null,
       hasUnsavedChanges: true
     });
   };
@@ -455,9 +916,19 @@ class EditDashboard extends Component {
       },
       columnWidths: {
         $push: [DEFAULT_COLUMN_WIDTH]
+      },
+      sectionMobileOrders: {
+        $push: [DASHBOARD_SECTION_MOBILE_ORDER.COLUMNS]
       }
     });
-    this.setState({ ...newState, boxNotEmptyError: false, editingBoxPosition: null, hasUnsavedChanges: true });
+    this.setState({
+      ...newState,
+      boxNotEmptyError: false,
+      editingBoxPosition: null,
+      movingBoxPosition: null,
+      selectedBoxPosition: null,
+      hasUnsavedChanges: true
+    });
   };
 
   deleteCurrentColumn = async x => {
@@ -482,9 +953,17 @@ class EditDashboard extends Component {
               },
         columnWidths: {
           $splice: [[x, 1]]
-        }
+        },
+        sectionMobileOrders: newSectionSize === 0 ? { $splice: [[sectionIndex, 1]] } : {}
       });
-      await this.setState({ ...newState, boxNotEmptyError: false, editingBoxPosition: null, hasUnsavedChanges: true });
+      await this.setState({
+        ...newState,
+        boxNotEmptyError: false,
+        editingBoxPosition: null,
+        movingBoxPosition: null,
+        selectedBoxPosition: null,
+        hasUnsavedChanges: true
+      });
     } else {
       this.setState({
         boxNotEmptyError: true,
@@ -516,10 +995,12 @@ class EditDashboard extends Component {
       await this.setState({
         askDeleteDashboard: false
       });
+      // the dashboard is gone: nothing left to protect
+      this.setState({ hasUnsavedChanges: false });
       if (currentDashboard === null) {
-        route('/dashboard');
+        this.navigateAway('/dashboard');
       } else {
-        route(`/dashboard/${currentDashboard.selector}/edit`);
+        this.navigateAway(`/dashboard/${currentDashboard.selector}/edit`);
       }
     } catch (e) {
       console.error(e);
@@ -542,10 +1023,6 @@ class EditDashboard extends Component {
     });
   };
 
-  toggleMobileReorder = () => {
-    this.setState(prevState => ({ ...prevState, isMobileReordering: !prevState.isMobileReordering }));
-  };
-
   constructor(props) {
     super(props);
     this.props = props;
@@ -553,12 +1030,18 @@ class EditDashboard extends Component {
       dashboards: [],
       sectionSizes: [],
       columnWidths: [],
+      sectionMobileOrders: [],
+      roomNames: {},
+      undoRemoval: null,
+      reorganizing: false,
+      leaveConfirm: null,
       newSelectedBoxType: {},
       askDeleteDashboard: false,
       boxNotEmptyError: false,
       columnBoxNotEmptyError: null,
-      isMobileReordering: false,
       editingBoxPosition: null,
+      movingBoxPosition: null,
+      selectedBoxPosition: null,
       dashboardSettingsOpen: false,
       newDashboardOpen: false,
       justSaved: false,
@@ -568,15 +1051,26 @@ class EditDashboard extends Component {
 
   componentDidMount() {
     this.init();
+    this.getRoomNames();
+    window.addEventListener('beforeunload', this.handleBeforeUnload);
+    window.addEventListener('popstate', this.handlePopState);
+    document.addEventListener('click', this.handleDocumentClick, true);
   }
 
   componentWillUnmount() {
     clearTimeout(this.justSavedTimeout);
+    clearTimeout(this.undoRemovalTimeout);
+    window.removeEventListener('beforeunload', this.handleBeforeUnload);
+    window.removeEventListener('popstate', this.handlePopState);
+    document.removeEventListener('click', this.handleDocumentClick, true);
   }
 
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps, prevState) {
     if (prevProps.currentUrl !== this.props.currentUrl) {
       this.init();
+    }
+    if (this.state.hasUnsavedChanges && !prevState.hasUnsavedChanges) {
+      this.armHistoryGuard();
     }
   }
 
@@ -595,12 +1089,17 @@ class EditDashboard extends Component {
       boxNotEmptyError,
       columnBoxNotEmptyError,
       savingNewDashboardList,
-      isMobileReordering,
       editingBoxPosition,
+      movingBoxPosition,
       dashboardSettingsOpen,
       newDashboardOpen,
       justSaved,
-      hasUnsavedChanges
+      hasUnsavedChanges,
+      sectionMobileOrders,
+      roomNames,
+      reorganizing,
+      leaveConfirm,
+      selectedBoxPosition
     }
   ) {
     return (
@@ -620,6 +1119,10 @@ class EditDashboard extends Component {
         moveBoxUp={this.moveBoxUp}
         moveCard={this.moveCard}
         openBoxSettings={this.openBoxSettings}
+        selectedBoxPosition={selectedBoxPosition}
+        onWidgetTap={this.onWidgetTap}
+        selectBox={this.selectBox}
+        clearSelection={this.clearSelection}
         openDashboardSettings={this.openDashboardSettings}
         openNewDashboard={this.openNewDashboard}
         closeEditPanel={this.closeEditPanel}
@@ -645,8 +1148,22 @@ class EditDashboard extends Component {
         askDeleteDashboard={askDeleteDashboard}
         updateDashboardList={this.updateDashboardList}
         savingNewDashboardList={savingNewDashboardList}
-        toggleMobileReorder={this.toggleMobileReorder}
-        isMobileReordering={isMobileReordering}
+        movingBoxPosition={movingBoxPosition}
+        openMoveBox={this.openMoveBox}
+        moveBoxTo={this.moveBoxTo}
+        sectionMobileOrders={sectionMobileOrders}
+        roomNames={roomNames}
+        toggleSectionMobileOrder={this.toggleSectionMobileOrder}
+        undoRemoval={this.getPendingUndoRemoval()}
+        undoRemoveBox={this.undoRemoveBox}
+        reorganizing={reorganizing}
+        toggleReorganize={this.toggleReorganize}
+        leaveConfirm={leaveConfirm}
+        confirmLeave={this.confirmLeave}
+        cancelLeave={this.cancelLeave}
+        requestNavigation={this.requestNavigation}
+        requestLeaveAction={this.requestLeaveAction}
+        leaveTo={this.leaveTo}
         addColumn={this.addColumn}
         addSection={this.addSection}
         moveSection={this.moveSection}
@@ -661,4 +1178,6 @@ class EditDashboard extends Component {
   }
 }
 
-export default connect('user,fullScreen,currentUrl,httpClient,gatewayAccountExpired', {})(EditDashboard);
+export default connect('user,fullScreen,currentUrl,httpClient,gatewayAccountExpired', {
+  closeMenus: () => ({ showCollapsedMenu: false, showDropDown: false })
+})(EditDashboard);

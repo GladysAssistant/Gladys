@@ -33,14 +33,18 @@
     "img": "/assets/integrations/cover/philips-hue.jpg",
     "local": true,
     "deprecated": true,
-    "categories": ["lighting"]
+    "categories": ["lighting"],
+    "replacedBy": "cicoub13/gladys-philips-hue",
+    "migrateDevices": true
   },
   {
     "key": "tasmota",
     "img": "/assets/integrations/cover/tasmota.jpg",
     "local": true,
     "deprecated": true,
-    "categories": ["lighting", "energy"]
+    "categories": ["lighting", "energy"],
+    "replacedBy": "gboulvin/Gladys-Tasmota",
+    "migrateDevices": true
   },
   {
     "key": "tpLink",
@@ -49,7 +53,9 @@
     "invertInDarkMode": true,
     "local": true,
     "deprecated": true,
-    "categories": ["lighting"]
+    "categories": ["lighting"],
+    "replacedBy": "cicoub13/gladys-tp-link",
+    "migrateDevices": true
   },
   {
     "key": "bluetooth",
@@ -64,7 +70,9 @@
     "whiteBackground": true,
     "cloud": true,
     "deprecated": true,
-    "categories": ["lighting"]
+    "categories": ["lighting"],
+    "replacedBy": "William-De71/gladys-sonoff-ewelink",
+    "migrateDevices": true
   },
   {
     "key": "owntracks",
@@ -79,7 +87,9 @@
     "whiteBackground": true,
     "local": true,
     "deprecated": true,
-    "categories": ["protocols", "multimedia"]
+    "categories": ["protocols", "multimedia"],
+    "replacedBy": "prohand/gladys-broadlink",
+    "migrateDevices": true
   },
   {
     "key": "nuki",
@@ -88,7 +98,10 @@
     "whiteBackground": true,
     "local": true,
     "cloud": true,
-    "categories": ["security"]
+    "deprecated": true,
+    "categories": ["security"],
+    "replacedBy": "gboulvin/Gladys-Nuki",
+    "migrateDevices": true
   },
   {
     "key": "enedis",
@@ -113,7 +126,9 @@
     "invertInDarkMode": true,
     "cloud": true,
     "deprecated": true,
-    "categories": ["lighting", "climate"]
+    "categories": ["lighting", "climate"],
+    "replacedBy": "Terdious/gladys-tuya",
+    "migrateDevices": true
   },
   {
     "key": "melcloud",
@@ -122,7 +137,9 @@
     "whiteBackground": true,
     "cloud": true,
     "deprecated": true,
-    "categories": ["climate"]
+    "categories": ["climate"],
+    "replacedBy": "GladysAssistant/gladys-melcloud",
+    "migrateDevices": true
   },
   {
     "key": "nodeRed",
@@ -131,7 +148,8 @@
     "whiteBackground": true,
     "local": true,
     "deprecated": true,
-    "categories": ["protocols"]
+    "categories": ["protocols"],
+    "replacedBy": "gboulvin/Gladys-Node-RED"
   },
   {
     "key": "matterbridge",
@@ -147,7 +165,9 @@
     "img": "/assets/integrations/cover/netatmo.jpg",
     "cloud": true,
     "deprecated": true,
-    "categories": ["climate", "security", "environment"]
+    "categories": ["climate", "security", "environment"],
+    "replacedBy": "Terdious/gladys-netatmo",
+    "migrateDevices": true
   },
   {
     "key": "sonos",
@@ -156,7 +176,9 @@
     "invertInDarkMode": true,
     "local": true,
     "deprecated": true,
-    "categories": ["multimedia"]
+    "categories": ["multimedia"],
+    "replacedBy": "vincentBesseau/gladys-sonos",
+    "migrateDevices": true
   },
   {
     "key": "zwavejs-ui",
@@ -165,7 +187,9 @@
     "invertInDarkMode": true,
     "local": true,
     "deprecated": true,
-    "categories": ["protocols"]
+    "categories": ["protocols"],
+    "replacedBy": "sescandell/gladys-zwavejs",
+    "migrateDevices": true
   },
   {
     "key": "google-cast",
@@ -173,7 +197,9 @@
     "img": "/assets/integrations/cover/google-cast.jpg",
     "local": true,
     "deprecated": true,
-    "categories": ["multimedia"]
+    "categories": ["multimedia"],
+    "replacedBy": "gboulvin/Gladys-Google-Cast",
+    "migrateDevices": true
   },
   {
     "key": "airplay",

@@ -27,11 +27,13 @@ module.exports = (actionsFunc) => {
       throw new Error(`Action type "${action.type}" does not exist.`);
     }
 
-    // send message to tell UI the action is executed
+    // send message to tell UI the action is executed. The message goes to every client: it names
+    // the running scene (set on the scope by scene.execute), so an editor showing another scene
+    // does not mark its own step at the same path
     if (path !== undefined) {
       self.event.emit(EVENTS.WEBSOCKET.SEND_ALL, {
         type: WEBSOCKET_MESSAGE_TYPES.SCENE.EXECUTING_ACTION,
-        payload: { path },
+        payload: { path, sceneSelector: scope.sceneSelector },
       });
     }
     try {
@@ -46,14 +48,15 @@ module.exports = (actionsFunc) => {
         }
         logger.warn(e);
       }
-    }
-
-    // send message to tell the UI the action has finished being executed
-    if (path !== undefined) {
-      self.event.emit(EVENTS.WEBSOCKET.SEND_ALL, {
-        type: WEBSOCKET_MESSAGE_TYPES.SCENE.FINISHED_EXECUTING_ACTION,
-        payload: { path },
-      });
+    } finally {
+      // send message to tell the UI the action has finished being executed, also when it
+      // aborted the scene: otherwise the editor would keep the step marked as executing
+      if (path !== undefined) {
+        self.event.emit(EVENTS.WEBSOCKET.SEND_ALL, {
+          type: WEBSOCKET_MESSAGE_TYPES.SCENE.FINISHED_EXECUTING_ACTION,
+          payload: { path, sceneSelector: scope.sceneSelector },
+        });
+      }
     }
 
     return null;

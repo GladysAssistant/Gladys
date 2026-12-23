@@ -196,7 +196,7 @@ const encodeValue = (serviceUuid, characteristicUuid, value) => {
     return defaultEncodeValue(value);
   }
 
-  return (INFORMATION_SERVICES[serviceUuid][characteristicUuid].decode || defaultEncodeValue)(value);
+  return (INFORMATION_SERVICES[serviceUuid][characteristicUuid].encode || defaultEncodeValue)(value);
 };
 
 module.exports = {

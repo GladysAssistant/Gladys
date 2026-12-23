@@ -5,6 +5,7 @@ const { isNumeric } = require('../../utils/device');
 const { NotFoundError } = require('../../utils/coreErrors');
 const { SYSTEM_VARIABLE_NAMES, DEVICE_FEATURE_CATEGORIES, DEVICE_FEATURE_TYPES } = require('../../utils/constants');
 const { getStandardDeviceIncludes } = require('../../utils/deviceQueryIncludes');
+const { removeAccentsString } = require('../../utils/accents');
 
 const DEFAULT_OPTIONS = {
   skip: 0,
@@ -73,24 +74,41 @@ async function get(options) {
     queryParams.limit = optionsWithDefault.take;
   }
 
-  if (optionsWithDefault.search) {
-    queryParams.where = {
-      [Op.or]: [
-        Sequelize.where(Sequelize.fn('lower', Sequelize.col('t_device.name')), {
-          [Op.like]: `%${optionsWithDefault.search}%`,
-        }),
-        Sequelize.where(Sequelize.fn('lower', Sequelize.col('t_device.external_id')), {
-          [Op.like]: `%${optionsWithDefault.search}%`,
-        }),
-      ],
-    };
-  }
-
+  // the service is resolved before the search, which then only reads the devices of this service
+  let service = null;
   if (optionsWithDefault.service) {
-    const service = await this.serviceManager.getLocalServiceByName(optionsWithDefault.service);
+    service = await this.serviceManager.getLocalServiceByName(optionsWithDefault.service);
     if (!service) {
       throw new NotFoundError('SERVICE_NOT_FOUND');
     }
+  }
+
+  // The search compares the name and the external_id without regard to case or accents
+  // ("entree" finds "Capteur P entrée", "eclairage" finds "Éclairage salon"), with the helper of
+  // the scene search. The texts are compared here, not in SQL: SQLite's lower() only knows ASCII
+  // letters, and each accented letter folded in SQL nests one more REPLACE(), up to the depth
+  // limit of its parser. The devices found are then read like the others.
+  if (optionsWithDefault.search) {
+    // a query string parameter repeated in the URL (?search=a&search=b) comes as an array:
+    // String() searches it as "a,b", as before
+    const search = removeAccentsString(String(optionsWithDefault.search).toLowerCase());
+    const matchesSearch = (text) => removeAccentsString(text.toLowerCase()).includes(search);
+    // the devices tab of an integration searches on each keystroke: only its devices are read
+    const devicesToSearch = await db.Device.findAll({
+      attributes: ['id', 'name', 'external_id'],
+      where: service ? { service_id: service.id } : {},
+      raw: true,
+    });
+    queryParams.where = {
+      id: {
+        [Op.in]: devicesToSearch
+          .filter((deviceToSearch) => matchesSearch(deviceToSearch.name) || matchesSearch(deviceToSearch.external_id))
+          .map((deviceToSearch) => deviceToSearch.id),
+      },
+    };
+  }
+
+  if (service) {
     const condition = {
       service_id: service.id,
     };

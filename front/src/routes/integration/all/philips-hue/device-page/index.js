@@ -3,13 +3,12 @@ import { connect } from 'unistore/preact';
 import actions from './actions';
 import PhilipsHuePage from '../PhilipsHuePage';
 import DevicePage from './DevicePage';
-import FoundDevices from './FoundDevices';
+import DeviceAdditionClosed from '../../../../../components/integration/DeviceAdditionClosed';
 
 class PhilipsHueDevicePage extends Component {
   componentWillMount() {
     this.props.getPhilipsHueDevices();
     this.props.getHouses();
-    this.props.getPhilipsHueNewDevices();
     this.props.getIntegrationByName('philips-hue');
   }
 
@@ -17,13 +16,14 @@ class PhilipsHueDevicePage extends Component {
     return (
       <PhilipsHuePage user={props.user}>
         {props.philipsHueDevices && props.philipsHueDevices.length ? <DevicePage {...props} /> : <div />}
-        <FoundDevices {...props} />
+        {/* deprecated integration: no new device can be added (docs/specs/device-migration.md) */}
+        <DeviceAdditionClosed integration="philipsHue" />
       </PhilipsHuePage>
     );
   }
 }
 
 export default connect(
-  'session,user,philipsHueDevices,houses,getPhilipsHueDevicesStatus,philipsHueNewDevices,getPhilipsHueCreateDeviceStatus,getPhilipsHueNewDevicesStatus,philipsHueDeviceSearch,getPhilipsHueDeviceOrderDir',
+  'session,user,philipsHueDevices,houses,getPhilipsHueDevicesStatus,philipsHueDeviceSearch,getPhilipsHueDeviceOrderDir',
   actions
 )(PhilipsHueDevicePage);

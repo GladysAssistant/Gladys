@@ -14,6 +14,9 @@ describe('Matter.refreshDevices', () => {
       job: {
         wrapper: fake.returns(null),
       },
+      event: {
+        emit: fake(),
+      },
     };
     const MatterMain = {};
     const ProjectChipMatter = {};
@@ -151,7 +154,10 @@ describe('Matter.refreshDevices', () => {
         isConnected: false,
         connect: fake(),
         events: {
-          initialized: new Promise(() => {}),
+          stateChanged: {
+            on: fake(),
+            off: fake(),
+          },
         },
         getDevices: fake.returns([
           {

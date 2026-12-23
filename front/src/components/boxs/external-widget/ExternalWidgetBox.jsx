@@ -21,6 +21,7 @@ import {
   WidgetButtons,
   WidgetActionForm
 } from './WidgetComponents';
+import { sendDeviceFeatureValue, StatesToGoBackTo } from '../../../utils/deviceCommand';
 import style from './style.css';
 
 // Integration statuses and what the card does with them (spec section 12):
@@ -55,7 +56,9 @@ class ExternalWidgetBox extends Component {
 
   // --- declaration and status ---------------------------------------------
 
-  loadDeclaration = async () => {
+  // reloadContent: the content on screen may be stale (the socket was down)
+  // and is pulled again even when the card already has one
+  loadDeclaration = async ({ reloadContent = false } = {}) => {
     const { box, httpClient } = this.props;
     try {
       const widgets = await loadWidgetList(httpClient);
@@ -69,7 +72,7 @@ class ExternalWidgetBox extends Component {
         integrationStatus: declaration ? declaration.integration_status : null
       });
       if (declaration && SERVING_STATUSES.includes(declaration.integration_status)) {
-        if (!SERVING_STATUSES.includes(previousStatus) || !this.state.content) {
+        if (reloadContent || !SERVING_STATUSES.includes(previousStatus) || !this.state.content) {
           // setState is asynchronous: the status just learned is passed along
           this.fetchContent(declaration.integration_status);
         }
@@ -187,9 +190,12 @@ class ExternalWidgetBox extends Component {
       this.wasDisconnected = true;
     } else if (this.wasDisconnected) {
       this.wasDisconnected = false;
-      // the statuses may have moved while the socket was down
+      // the statuses may have moved while the socket was down, and the
+      // widget-updated and DEVICE.NEW_STATE events of that time are lost:
+      // the content, with its device-bound features, is pulled again, the
+      // current one staying on screen until the new one arrives
       invalidateWidgetList();
-      this.loadDeclaration();
+      this.loadDeclaration({ reloadContent: true });
     }
   };
 
@@ -225,6 +231,18 @@ class ExternalWidgetBox extends Component {
     } catch (e) {
       console.error(e);
     }
+  };
+
+  // the state each command on its way goes back to if it cannot be sent
+  statesToGoBackTo = new StatesToGoBackTo();
+
+  // A state from Gladys (the websocket, or a rollback of DeviceCommandError.jsx)
+  onDeviceNewStateFromGladys = payload => {
+    this.statesToGoBackTo.keepStateFromGladys(payload.device_feature_selector, {
+      last_value: payload.last_value,
+      last_value_changed: payload.last_value_changed
+    });
+    this.onDeviceNewState(payload);
   };
 
   onDeviceNewState = payload => {
@@ -375,16 +393,32 @@ class ExternalWidgetBox extends Component {
       return;
     }
     this.setPending(index, true);
+    // Displayed before the request leaves: the answer to it comes before the device is
+    // driven, and a failure reported by Gladys (a state flagged `rollback`, see
+    // DeviceCommandError.jsx) can come back first — applied after the request, the optimistic
+    // value would overwrite the real state it had just been given.
+    const selector = component.device_feature_selector;
+    const previous = this.state.featuresBySelector[selector];
+    const command = this.statesToGoBackTo.start(selector, {
+      last_value: previous ? previous.last_value : undefined,
+      last_value_changed: previous ? previous.last_value_changed : undefined
+    });
+    this.onDeviceNewState({
+      device_feature_selector: selector,
+      last_value: component.value,
+      last_value_changed: new Date()
+    });
+    let failure = null;
     try {
-      await this.props.httpClient.post(`/api/v1/device_feature/${component.device_feature_selector}/value`, {
-        value: component.value
-      });
-      this.onDeviceNewState({
-        device_feature_selector: component.device_feature_selector,
-        last_value: component.value
-      });
+      await sendDeviceFeatureValue(this.props.httpClient, selector, component.value);
     } catch (e) {
-      console.error(e);
+      failure = e;
+    }
+    const stateToGoBackTo = this.statesToGoBackTo.finish(command);
+    if (failure) {
+      console.error(failure);
+      // the request failed: back to the last state known (a feature not loaded is ignored)
+      this.onDeviceNewState({ device_feature_selector: selector, ...stateToGoBackTo });
       this.showActionMessage({ error: true, text: null });
     }
     this.setPending(index, false);
@@ -397,7 +431,7 @@ class ExternalWidgetBox extends Component {
     const { dispatcher } = this.props.session;
     dispatcher.addListener(WEBSOCKET_MESSAGE_TYPES.EXTERNAL_INTEGRATION.STATUS_CHANGED, this.onStatusChanged);
     dispatcher.addListener(WEBSOCKET_MESSAGE_TYPES.EXTERNAL_INTEGRATION.WIDGET_UPDATED, this.onWidgetUpdated);
-    dispatcher.addListener(WEBSOCKET_MESSAGE_TYPES.DEVICE.NEW_STATE, this.onDeviceNewState);
+    dispatcher.addListener(WEBSOCKET_MESSAGE_TYPES.DEVICE.NEW_STATE, this.onDeviceNewStateFromGladys);
     dispatcher.addListener('websocket.connected', this.onWebsocketConnected);
   }
 
@@ -426,7 +460,7 @@ class ExternalWidgetBox extends Component {
     const { dispatcher } = this.props.session;
     dispatcher.removeListener(WEBSOCKET_MESSAGE_TYPES.EXTERNAL_INTEGRATION.STATUS_CHANGED, this.onStatusChanged);
     dispatcher.removeListener(WEBSOCKET_MESSAGE_TYPES.EXTERNAL_INTEGRATION.WIDGET_UPDATED, this.onWidgetUpdated);
-    dispatcher.removeListener(WEBSOCKET_MESSAGE_TYPES.DEVICE.NEW_STATE, this.onDeviceNewState);
+    dispatcher.removeListener(WEBSOCKET_MESSAGE_TYPES.DEVICE.NEW_STATE, this.onDeviceNewStateFromGladys);
     dispatcher.removeListener('websocket.connected', this.onWebsocketConnected);
   }
 

@@ -38,7 +38,7 @@ const SonosPage = ({ children, user }) => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="sonos" />
     {children}
   </IntegrationSubPageLayout>
 );

@@ -67,9 +67,22 @@ const ChipsScroll = ({
 
     el.addEventListener('wheel', onWheel, { passive: false });
 
+    // Measured on the next frame, not in the observer callback: a state change made inside the
+    // callback that resized the observed box again in the same frame would be reported by the
+    // browser as a "ResizeObserver loop" error (a row hidden by a focus page on a phone goes
+    // through the observer every time)
     let resizeObserver;
+    let resizeFrame = null;
     if (typeof ResizeObserver === 'function') {
-      resizeObserver = new ResizeObserver(updateScrollState);
+      resizeObserver = new ResizeObserver(() => {
+        if (resizeFrame !== null) {
+          return;
+        }
+        resizeFrame = requestAnimationFrame(() => {
+          resizeFrame = null;
+          updateScrollState();
+        });
+      });
       resizeObserver.observe(el);
     }
 
@@ -93,6 +106,9 @@ const ChipsScroll = ({
       el.removeEventListener('wheel', onWheel);
       if (resizeObserver) {
         resizeObserver.disconnect();
+      }
+      if (resizeFrame !== null) {
+        cancelAnimationFrame(resizeFrame);
       }
     };
   }, [updateScrollState]);
@@ -119,9 +135,8 @@ const ChipsScroll = ({
       updateScrollState();
     };
 
-    // centering makes the overflow arrows appear, and the edge padding they
-    // reserve (the callers' :has() rules) lands on later frames and shifts
-    // the target — re-run on the next frames until the position settles
+    // re-run on the next frames until the position settles, in case the
+    // layout of the row is still moving when it is first centered
     let raf;
     let attempts = 0;
     const run = () => {
@@ -137,8 +152,12 @@ const ChipsScroll = ({
     // On a cold load the fallback font is narrower than the webfont: a row
     // that fitted (centering a no-op, arrows hidden) can overflow once the
     // real font lands, pushing the active chip past the fold. So re-center
-    // here, not just re-measure — that also settles the edge padding the
-    // arrows reserve when they appear at that point.
+    // here, not just re-measure.
+    //
+    // The arrows are laid over the row: they must never change its padding.
+    // A padding that grows as an arrow appears (first pixel scrolled) and
+    // shrinks as it goes (edge reached) shifts every chip under the finger —
+    // the row visibly jumped at both ends of the scroll.
     let cancelled = false;
     const centerWhenFontsReady = async () => {
       if (!document.fonts || !document.fonts.ready) {

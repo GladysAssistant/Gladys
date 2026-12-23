@@ -45,7 +45,7 @@ const MELCloudPage = ({ children, user }) => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="melcloud" />
     {children}
   </IntegrationSubPageLayout>
 );

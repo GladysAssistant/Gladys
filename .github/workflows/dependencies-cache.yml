@@ -1,0 +1,49 @@
+name: Dependencies cache
+
+# Creates on master the caches of the installed dependencies that the pull request tests read
+# (.github/actions/install-dependencies). A pull request can only read the caches of its own runs and the
+# ones created on master, and a merge queue build only the ones created on master: without this workflow,
+# the first run of every pull request and every merge queue build installed everything again.
+#
+# On every push to master, as a new lockfile or a new node version on the runners changes the keys. When
+# the caches exist, it only checks it, without downloading them.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# One at a time: a push right after another finds the caches the first one created
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  cache:
+    name: Cache the ${{ matrix.set }} dependencies
+    # Same runner as the pull request tests: a cache restores where it was built
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - set: server
+            node-version-file: server/package.json
+          - set: cypress
+            node-version-file: front/package.json
+    steps:
+      - name: ⬇️ Checkout Gladys code
+        uses: actions/checkout@v3
+        with:
+          persist-credentials: false
+      - name: 💽 Setup nodejs
+        uses: actions/setup-node@v3
+        with:
+          node-version-file: ${{ matrix.node-version-file }}
+      - name: 📦 Install the dependencies when they are not cached
+        uses: ./.github/actions/install-dependencies
+        with:
+          set: ${{ matrix.set }}
+          lookup-only: 'true'

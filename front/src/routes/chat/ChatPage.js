@@ -13,7 +13,7 @@ import style from './style.css';
 import dashboardStyle from '../dashboard/style.css';
 
 const IntegrationPage = connect(
-  'user,messages,currentMessageTextInput,gladysIsTyping,MessageGetStatus,httpClient',
+  'user,messages,currentMessageTextInput,gladysIsThinking,MessageGetStatus,httpClient',
   actions
 )(
   ({
@@ -25,7 +25,8 @@ const IntegrationPage = connect(
     setMessageTextInput,
     onKeyPress,
     sendMessage,
-    gladysIsTyping,
+    scrollToBottom,
+    gladysIsThinking,
     httpClient
   }) => {
     const textareaRef = useRef(null);
@@ -98,6 +99,13 @@ const IntegrationPage = connect(
       resizeComposerInput();
     }, [currentMessageTextInput]);
 
+    // the thinking indicator shows up below the last message: keep it in sight
+    useEffect(() => {
+      if (gladysIsThinking) {
+        scrollToBottom();
+      }
+    }, [gladysIsThinking, scrollToBottom]);
+
     return (
       // Same Horizon glass theme and scene as the dashboard — the chat
       // composes on the global .glass-theme class (see routes/dashboard/style.css)
@@ -115,8 +123,9 @@ const IntegrationPage = connect(
                     <div class="loader" />
                     <div class={cx('dimmer-content', style.chatCardBody)}>
                       <div class={style.chatMessagesArea}>
-                        {messages && messages.length ? (
-                          <ChatItems user={user} messages={messages} gladysIsTyping={gladysIsTyping} />
+                        {/* an answer can be on its way before any message is listed (a scene asking the AI) */}
+                        {(messages && messages.length) || gladysIsThinking ? (
+                          <ChatItems user={user} messages={messages} gladysIsThinking={gladysIsThinking} />
                         ) : (
                           <EmptyChat />
                         )}

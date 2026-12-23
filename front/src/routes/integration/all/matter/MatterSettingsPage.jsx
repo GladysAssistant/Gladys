@@ -1,132 +1,115 @@
-import { Text } from 'preact-i18n';
+import { Text, MarkupText } from 'preact-i18n';
 import { Component } from 'preact';
 import { RequestStatus } from '../../../../utils/consts';
 import { connect } from 'unistore/preact';
 import cx from 'classnames';
+import get from 'get-value';
 import MatterPage from './MatterPage';
+import MatterNodeList from './MatterNodeList';
+import MatterNodeSheet from './MatterNodeSheet';
+import MatterExpertTree from './MatterExpertTree';
+import { MobileSwitch } from '../../../../components/mobile';
+import withIntlAsProp from '../../../../utils/withIntlAsProp';
+import { MATTER_WEBSOCKET_MESSAGE_TYPES } from '../../../../../../server/services/matter/utils/constants';
+import { applyNodeStatusToNodes, createStatusEventsTracker, getNodeDisplayName } from './matterUtils';
 
-const DeviceDisplay = ({
-  device,
-  nodeId,
-  collapsedDevices,
-  visibleKeys,
-  toggleDevice,
-  toggleKeys,
-  parentPath = ''
-}) => {
-  const devicePath = parentPath ? `${parentPath}-${device.number}` : `${nodeId}-${device.number}`;
-  const isCollapsed = collapsedDevices[devicePath];
-  const level = parentPath.split('-').length - 1;
+// The expert mode (the endpoint and cluster tree) is a convenience of this browser only
+const EXPERT_MODE_STORAGE_KEY = 'matter-settings-expert-mode';
 
-  return (
-    <div class={cx('mb-4', { 'ms-4': level > 0 })}>
-      <div class="d-flex align-items-center cursor-pointer mb-3" onClick={() => toggleDevice(devicePath)}>
-        <i
-          class={cx('fe me-2', {
-            'fe-chevron-right': isCollapsed,
-            'fe-chevron-down': !isCollapsed
-          })}
-        />
-        <h6 class="mb-0">
-          {level > 0 && <span class="text-muted me-2">Child Endpoint:</span>}
-          Device: {device.name} (Endpoint: {device.number})
-        </h6>
-      </div>
+const readExpertMode = () => {
+  try {
+    return window.localStorage.getItem(EXPERT_MODE_STORAGE_KEY) === 'true';
+  } catch (e) {
+    return false;
+  }
+};
 
-      {!isCollapsed && (
-        <>
-          <div class="table-responsive">
-            <table class="table table-sm">
-              <thead>
-                <tr>
-                  <th>Cluster ID</th>
-                  <th>Cluster Name</th>
-                  <th>Attributes</th>
-                  <th>Commands</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {device.cluster_clients.map(cluster => {
-                  const clusterKey = `${devicePath}-${cluster.id}`;
-                  const areKeysVisible = visibleKeys[clusterKey];
+const saveExpertMode = expertMode => {
+  try {
+    window.localStorage.setItem(EXPERT_MODE_STORAGE_KEY, String(expertMode));
+  } catch (e) {
+    // private window or blocked storage: the mode is only kept for this visit
+  }
+};
 
-                  return (
-                    <>
-                      <tr>
-                        <td>{cluster.id}</td>
-                        <td>{cluster.name}</td>
-                        <td>
-                          <ul class="list-unstyled mb-0">
-                            {cluster.attributes.map(attr => (
-                              <li>
-                                <small>{attr}</small>
-                              </li>
-                            ))}
-                          </ul>
-                        </td>
-                        <td>
-                          <ul class="list-unstyled mb-0">
-                            {cluster.commands.map(cmd => (
-                              <li>
-                                <small>{cmd}</small>
-                              </li>
-                            ))}
-                          </ul>
-                        </td>
-                        <td>
-                          <button class="btn btn-outline-secondary btn-sm" onClick={() => toggleKeys(clusterKey)}>
-                            {areKeysVisible ? 'Hide Keys' : 'Show Keys'}
-                          </button>
-                        </td>
-                      </tr>
-                      {areKeysVisible && (
-                        <tr>
-                          <td colspan="5" class="bg-light">
-                            <div class="p-2">
-                              <small class="text-muted">All Keys:</small>
-                              <div class="row mt-2">
-                                {cluster.all_keys.map(key => (
-                                  <div class="col-lg-3 col-md-4 col-sm-6">
-                                    <small>{key}</small>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </>
-                  );
-                })}
-              </tbody>
-            </table>
+// Gladys errors are JSON objects carrying `error` or `code`. An HTML error page from a proxy (ex: 504),
+// or a Gladys Plus transport error (`error_code`: the instance did not answer) also come with a
+// `response`, but they do not mean that Gladys refused the request.
+const isAnswerFromGladys = e => {
+  const data = e.response && e.response.data;
+  return Boolean(data && typeof data === 'object' && !data.error_code && (data.error || data.code));
+};
+
+// a node list loaded without its Gladys devices (or by an older server) shows "no linked devices"
+const getLinkedGladysDevices = node => node.gladys_devices || [];
+
+const DecommissionFeedback = ({ feedback, onDismiss }) => {
+  const dismissButton = <button type="button" class="close" onClick={onDismiss} />;
+  if (feedback.status === 'error') {
+    return (
+      <div class="alert alert-danger alert-dismissible">
+        {dismissButton}
+        <Text id="integration.matter.settings.decommission.error" fields={{ name: feedback.name }} />
+        {feedback.message && (
+          <div>
+            <small>{feedback.message}</small>
           </div>
-
-          {device.child_endpoints && device.child_endpoints.length > 0 && (
-            <div class="mt-4">
-              {device.child_endpoints.map(childDevice => (
-                <DeviceDisplay
-                  device={childDevice}
-                  nodeId={nodeId}
-                  collapsedDevices={collapsedDevices}
-                  visibleKeys={visibleKeys}
-                  toggleDevice={toggleDevice}
-                  toggleKeys={toggleKeys}
-                  parentPath={devicePath}
-                />
-              ))}
-            </div>
-          )}
-        </>
+        )}
+      </div>
+    );
+  }
+  if (feedback.status === 'noResponse') {
+    return (
+      <div class="alert alert-warning alert-dismissible">
+        {dismissButton}
+        <Text id="integration.matter.settings.decommission.noResponse" fields={{ name: feedback.name }} />
+      </div>
+    );
+  }
+  return (
+    <>
+      <div class="alert alert-success alert-dismissible">
+        {dismissButton}
+        <Text id="integration.matter.settings.decommission.success" fields={{ name: feedback.name }} />
+        {feedback.deletedDevices.length > 0 && (
+          <span>
+            {' '}
+            <Text
+              id="integration.matter.settings.decommission.devicesDeleted"
+              plural={feedback.deletedDevices.length}
+              fields={{ count: feedback.deletedDevices.length }}
+            />
+          </span>
+        )}
+      </div>
+      {feedback.forced && (
+        <div class="alert alert-warning">
+          <Text id="integration.matter.settings.decommission.forcedWarning" fields={{ name: feedback.name }} />
+        </div>
       )}
-    </div>
+      {feedback.failedDevices.length > 0 && (
+        <div class="alert alert-warning">
+          <MarkupText
+            id="integration.matter.settings.decommission.devicesNotDeleted"
+            fields={{ name: feedback.name }}
+          />
+          <ul class="mb-0">
+            {feedback.failedDevices.map(device => (
+              <li key={device.selector}>{device.name}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
   );
 };
 
 class MatterSettingsPage extends Component {
   constructor(props) {
     super(props);
+    this.decommissionsInProgress = new Set();
+    // the status messages received while the nodes are requested win over the answer
+    this.statusEvents = createStatusEventsTracker();
     this.state = {
       matterEnabled: null,
       loading: true,
@@ -135,6 +118,11 @@ class MatterSettingsPage extends Component {
       nodes: [],
       loadingNodes: true,
       decommissioningNodes: {},
+      // the node whose sheet is open
+      selectedNodeId: null,
+      expertMode: readExpertMode(),
+      // outcome of each decommission, by node id: several nodes can be decommissioned at the same time
+      decommissionFeedbacks: {},
       collapsedDevices: {},
       visibleKeys: {},
       showConfirmReset: false,
@@ -145,7 +133,26 @@ class MatterSettingsPage extends Component {
 
   componentDidMount() {
     this.init();
+    this.props.session.dispatcher.addListener(
+      MATTER_WEBSOCKET_MESSAGE_TYPES.NODE_STATUS_CHANGED,
+      this.handleNodeStatusChanged
+    );
   }
+
+  componentWillUnmount() {
+    this.props.session.dispatcher.removeListener(
+      MATTER_WEBSOCKET_MESSAGE_TYPES.NODE_STATUS_CHANGED,
+      this.handleNodeStatusChanged
+    );
+  }
+
+  // the status of a node, live: the list and the open sheet follow it
+  handleNodeStatusChanged = payload => {
+    this.statusEvents.record(payload);
+    this.setState(prevState => ({ nodes: applyNodeStatusToNodes(prevState.nodes, payload) }));
+  };
+
+  getNodeName = node => getNodeDisplayName(node, get(this.props, 'intl.dictionary'));
 
   init = async () => {
     await this.setState({ loading: true });
@@ -184,15 +191,44 @@ class MatterSettingsPage extends Component {
     }
   };
 
-  loadNodes = async () => {
+  // GET requests already in flight are shared by the HTTP clients: a reload asked while one runs
+  // could get an answer prepared before the change that asked for it (ex: a decommission which just
+  // ended). The reloads are therefore chained, and one more runs if one was asked in the meantime.
+  loadNodes = () => {
+    if (this.loadingNodesPromise) {
+      this.nodesReloadRequested = true;
+      return this.loadingNodesPromise;
+    }
+    this.loadingNodesPromise = (async () => {
+      try {
+        do {
+          this.nodesReloadRequested = false;
+          await this.fetchNodes();
+        } while (this.nodesReloadRequested);
+      } finally {
+        this.loadingNodesPromise = null;
+      }
+    })();
+    return this.loadingNodesPromise;
+  };
+
+  fetchNodes = async () => {
     this.setState({ loadingNodes: true });
     try {
-      const nodes = await this.props.httpClient.get('/api/v1/service/matter/node');
+      const query = { with_gladys_devices: true };
+      // the endpoint and cluster tree is only read in expert mode
+      if (this.state.expertMode) {
+        query.with_clusters = true;
+      }
+      const { result, events } = await this.statusEvents.during(() =>
+        this.props.httpClient.get('/api/v1/service/matter/node', query)
+      );
+      const nodes = events.reduce(applyNodeStatusToNodes, result);
 
       // Initialize all devices as collapsed
       const collapsedDevices = {};
       nodes.forEach(node => {
-        node.devices.forEach(device => {
+        (node.devices || []).forEach(device => {
           const deviceKey = `${node.node_id}-${device.number}`;
           collapsedDevices[deviceKey] = true;
         });
@@ -229,25 +265,86 @@ class MatterSettingsPage extends Component {
     }
   };
 
-  decommissionNode = async nodeId => {
-    this.setState({
+  openNode = nodeId => {
+    this.setState({ selectedNodeId: nodeId });
+  };
+
+  closeNode = () => {
+    this.setState({ selectedNodeId: null });
+  };
+
+  toggleExpertMode = async () => {
+    const expertMode = !this.state.expertMode;
+    saveExpertMode(expertMode);
+    await this.setState({ expertMode });
+    await this.loadNodes();
+  };
+
+  setDecommissionFeedback = (nodeId, feedback) => {
+    this.setState(prevState => {
+      const decommissionFeedbacks = { ...prevState.decommissionFeedbacks };
+      if (feedback) {
+        decommissionFeedbacks[nodeId] = feedback;
+      } else {
+        delete decommissionFeedbacks[nodeId];
+      }
+      return { decommissionFeedbacks };
+    });
+  };
+
+  // asked from the sheet of the node, once the user confirmed
+  decommissionNode = async (node, deleteGladysDevices) => {
+    const nodeId = node.node_id;
+    // synchronous guard: setState is asynchronous, a double click would otherwise send two requests
+    if (this.decommissionsInProgress.has(nodeId)) {
+      return;
+    }
+    this.decommissionsInProgress.add(nodeId);
+    const name = this.getNodeName(node);
+    // only the devices the user saw in the confirmation are sent: the server deletes nothing else
+    const gladysDeviceSelectors = deleteGladysDevices
+      ? getLinkedGladysDevices(node).map(gladysDevice => gladysDevice.selector)
+      : [];
+    this.setDecommissionFeedback(nodeId, null);
+    this.setState(prevState => ({
+      // the node is leaving: its sheet closes, the outcome is shown above the list
+      selectedNodeId: null,
       decommissioningNodes: {
-        ...this.state.decommissioningNodes,
+        ...prevState.decommissioningNodes,
         [nodeId]: true
       }
-    });
+    }));
     try {
-      await this.props.httpClient.post(`/api/v1/service/matter/node/${nodeId}/decommission`);
-      await this.loadNodes();
+      const result = await this.props.httpClient.post(`/api/v1/service/matter/node/${nodeId}/decommission`, {
+        gladys_device_selectors: gladysDeviceSelectors
+      });
+      this.setDecommissionFeedback(nodeId, {
+        status: 'success',
+        name,
+        forced: result.forced,
+        deletedDevices: result.deleted_devices,
+        failedDevices: result.failed_devices
+      });
     } catch (e) {
       console.error(e);
+      if (isAnswerFromGladys(e)) {
+        // Gladys answered with an error: the node has not been removed
+        const { data } = e.response;
+        this.setDecommissionFeedback(nodeId, { status: 'error', name, message: data.error || data.message });
+      } else {
+        // timeout, connection lost, proxy or Gladys Plus error: Gladys may still have removed the node
+        this.setDecommissionFeedback(nodeId, { status: 'noResponse', name });
+      }
     }
-    this.setState({
+    this.decommissionsInProgress.delete(nodeId);
+    this.setState(prevState => ({
       decommissioningNodes: {
-        ...this.state.decommissioningNodes,
+        ...prevState.decommissioningNodes,
         [nodeId]: false
       }
-    });
+    }));
+    // in every case, the list shows the actual state of the nodes
+    await this.loadNodes();
   };
 
   enableMatter = async () => {
@@ -354,6 +451,9 @@ class MatterSettingsPage extends Component {
       loading,
       loadingNodes,
       decommissioningNodes,
+      selectedNodeId,
+      expertMode,
+      decommissionFeedbacks,
       collapsedDevices,
       visibleKeys,
       hasIpv6,
@@ -361,6 +461,7 @@ class MatterSettingsPage extends Component {
       resetting,
       resetError
     } = this.state;
+    const selectedNode = nodes.find(node => node.node_id === selectedNodeId);
 
     return (
       <MatterPage user={this.props.user}>
@@ -419,7 +520,7 @@ class MatterSettingsPage extends Component {
                       <h4 class="mb-0">
                         <Text id="integration.matter.settings.nodesTitle" />
                       </h4>
-                      {nodes && nodes.length > 0 && (
+                      {expertMode && nodes && nodes.length > 0 && (
                         <button onClick={this.downloadNodesJson} class="btn btn-secondary btn-sm flex-shrink-0 ml-2">
                           <i class="fe fe-download" />
                           <span class="d-none d-sm-inline-block ml-2">
@@ -429,57 +530,23 @@ class MatterSettingsPage extends Component {
                       )}
                     </div>
 
+                    {Object.keys(decommissionFeedbacks).map(nodeId => (
+                      <DecommissionFeedback
+                        key={nodeId}
+                        feedback={decommissionFeedbacks[nodeId]}
+                        onDismiss={() => this.setDecommissionFeedback(nodeId, null)}
+                      />
+                    ))}
+
                     <div
                       class={cx('dimmer', {
-                        active: loadingNodes
+                        active: loadingNodes || Object.values(decommissioningNodes).some(Boolean)
                       })}
                     >
                       <div class="loader" />
                       <div class="dimmer-content">
                         {nodes && nodes.length > 0 ? (
-                          <div class="table-responsive">
-                            {nodes.map(node => (
-                              <div class={cx('card mb-4', { 'dimmer active': decommissioningNodes[node.node_id] })}>
-                                {decommissioningNodes[node.node_id] && <div class="loader" />}
-                                <div class="dimmer-content">
-                                  <div class="card-header">
-                                    <div class="d-flex justify-content-between align-items-start w-100">
-                                      <div style="min-width: 0;">
-                                        <h5 class="mb-0">
-                                          {node.node_information.vendor_name} - {node.node_information.product_name}
-                                        </h5>
-                                        <small class="text-muted" style="overflow-wrap: break-word;">
-                                          Node ID: {node.node_id} | Vendor ID: {node.node_information.vendor_id} |
-                                          Product ID: {node.node_information.product_id}
-                                        </small>
-                                      </div>
-                                      <button
-                                        onClick={() => this.decommissionNode(node.node_id)}
-                                        class={cx('btn btn-danger btn-sm flex-shrink-0 ml-2', {
-                                          loading: decommissioningNodes[node.node_id]
-                                        })}
-                                        disabled={decommissioningNodes[node.node_id]}
-                                      >
-                                        <Text id="integration.matter.settings.decommissionButton" />
-                                      </button>
-                                    </div>
-                                  </div>
-                                  <div class="card-body">
-                                    {node.devices.map(device => (
-                                      <DeviceDisplay
-                                        device={device}
-                                        nodeId={node.node_id}
-                                        collapsedDevices={collapsedDevices}
-                                        visibleKeys={visibleKeys}
-                                        toggleDevice={this.toggleDevice}
-                                        toggleKeys={this.toggleKeys}
-                                      />
-                                    ))}
-                                  </div>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
+                          <MatterNodeList nodes={nodes} getNodeName={this.getNodeName} onOpenNode={this.openNode} />
                         ) : (
                           <div class="alert alert-secondary">
                             <Text id="integration.matter.settings.noNodesFound" />
@@ -487,7 +554,47 @@ class MatterSettingsPage extends Component {
                         )}
                       </div>
                     </div>
+
+                    <div class="d-flex justify-content-between align-items-center mt-4 mb-4">
+                      <div>
+                        <div>
+                          <Text id="integration.matter.settings.expertMode" />
+                        </div>
+                        <small class="text-muted">
+                          <Text id="integration.matter.settings.expertModeDescription" />
+                        </small>
+                      </div>
+                      <MobileSwitch
+                        checked={expertMode}
+                        onChange={this.toggleExpertMode}
+                        label={get(this.props, 'intl.dictionary.integration.matter.settings.expertMode')}
+                        dataCy="matter-expert-mode"
+                      />
+                    </div>
+
+                    {expertMode && nodes && nodes.length > 0 && (
+                      <MatterExpertTree
+                        nodes={nodes}
+                        collapsedDevices={collapsedDevices}
+                        visibleKeys={visibleKeys}
+                        toggleDevice={this.toggleDevice}
+                        toggleKeys={this.toggleKeys}
+                        getNodeName={this.getNodeName}
+                      />
+                    )}
                   </div>
+
+                  <MatterNodeSheet
+                    open={Boolean(selectedNode)}
+                    nodeId={selectedNodeId}
+                    node={selectedNode}
+                    httpClient={this.props.httpClient}
+                    user={this.props.user}
+                    intl={this.props.intl}
+                    decommissioning={Boolean(selectedNode && decommissioningNodes[selectedNode.node_id])}
+                    onDecommission={this.decommissionNode}
+                    onClose={this.closeNode}
+                  />
 
                   <div class="form-group">
                     <button onClick={this.disableMatter} class="btn btn-danger" disabled={saving}>
@@ -545,4 +652,4 @@ class MatterSettingsPage extends Component {
   }
 }
 
-export default connect('httpClient,user', {})(MatterSettingsPage);
+export default withIntlAsProp(connect('httpClient,user,session', {})(MatterSettingsPage));

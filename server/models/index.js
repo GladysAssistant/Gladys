@@ -1,3 +1,4 @@
+const fs = require('fs');
 const os = require('os');
 const Sequelize = require('sequelize');
 const { DuckDBInstance, DuckDBTimestampValue } = require('@duckdb/node-api');
@@ -10,6 +11,10 @@ const logger = require('../utils/logger');
 const { formatDateInUTC } = require('../utils/date');
 
 const config = getConfig();
+
+// Sequelize creates the folder of the SQLite database when it connects, with this very call,
+// but DuckDB is opened before that and does not create it. No-op when the folder exists.
+fs.mkdirSync(path.dirname(config.storage), { recursive: true });
 
 // SQLite
 const sequelize = new Sequelize('mainDB', null, null, config);
@@ -346,15 +351,19 @@ const duckDbClose = async () => {
   }
 };
 
-const duckDbCreateTableIfNotExist = async () => {
-  logger.info(`DuckDB - Creating database table if not exist`);
-  await duckDbWriteConnectionAllAsync(`
+// The DuckDB schema of Gladys. A backup restore creates the table with it too:
+// the schema comes from Gladys, only the rows come from the backup.
+const DUCKDB_CREATE_DEVICE_FEATURE_STATE_TABLE = `
     CREATE TABLE IF NOT EXISTS t_device_feature_state (
         device_feature_id UUID,
         value DOUBLE,
         created_at TIMESTAMPTZ
     );
-  `);
+  `;
+
+const duckDbCreateTableIfNotExist = async () => {
+  logger.info(`DuckDB - Creating database table if not exist`);
+  await duckDbWriteConnectionAllAsync(DUCKDB_CREATE_DEVICE_FEATURE_STATE_TABLE);
 };
 
 const duckDbInsertState = async (deviceFeatureId, value, createdAt) => {
@@ -559,6 +568,7 @@ const db = {
   duckDbWriteConnectionAllAsync,
   duckDbReadConnectionAllAsync,
   duckDbClose,
+  DUCKDB_CREATE_DEVICE_FEATURE_STATE_TABLE,
   duckDbCreateTableIfNotExist,
   duckDbInsertState,
   duckDbUpdateState,

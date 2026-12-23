@@ -21,6 +21,8 @@ const {
 } = require('../utils/fanMatterMapping');
 const { convertGladysRunModeToMatter, convertGladysCleanModeToMatter } = require('../utils/vacuumCleanerStateMapping');
 const { gladysAcModeToMatterSystemMode } = require('../utils/thermostatMatterMapping');
+const { ensureNodeConnected } = require('../utils/ensureNodeConnected');
+const { isDevicePathUnder } = require('../utils/getMatterAvailability');
 
 /**
  * @description Find a device recursively through child endpoints.
@@ -94,13 +96,24 @@ async function setValue(gladysDevice, gladysFeature, value) {
     throw new Error(`Device not found for path ${devicePath.join(':')}`);
   }
 
+  // A bridge which says it can not reach the bridged device would only answer with an error
+  const targetPath = devicePath.join(':');
+  const assertTargetReachable = () => {
+    const unreachableDevicePaths = this.unreachableDevicePaths.get(nodeId.toString()) || new Set();
+    if (Array.from(unreachableDevicePaths).some((unreachablePath) => isDevicePathUnder(targetPath, unreachablePath))) {
+      throw new Error(`Matter: Device ${targetPath} of node ${nodeId} is unreachable, the command could not be sent`);
+    }
+  };
+  assertTargetReachable();
+
   // Connect if not already connected
-  if (!node.isConnected) {
-    logger.warn(`Matter: Node ${nodeId} is not connected, connecting...`);
-    node.connect();
-    await node.events.initialized;
-    logger.info(`Matter: Node ${nodeId} connected.`);
+  // (bounded wait, so that an offline node never blocks the action or the scene forever)
+  const isConnected = await ensureNodeConnected(node, { nodeId });
+  if (!isConnected) {
+    throw new Error(`Matter: Node ${nodeId} is unreachable, the command could not be sent`);
   }
+  // the bridge may have reported the device unreachable while the node was connecting
+  assertTargetReachable();
 
   // Handle binary device (a switch, or the on/off of a light: both are the "binary" type)
   // Locks share the same "binary" type, but they are controlled through the DoorLock cluster below

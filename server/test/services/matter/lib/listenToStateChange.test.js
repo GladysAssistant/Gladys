@@ -214,6 +214,22 @@ describe('Matter.listenToStateChange', () => {
       state: 136,
     });
   });
+  it('should not emit a state when IlluminanceMeasurement reports null', async () => {
+    // null means "value unknown" (Matter spec 2.2.6.1); without the guard,
+    // 10 ** ((null - 1) / 10000) rounds to 1 lux and gets emitted
+    const clusterClient = {
+      id: IlluminanceMeasurement.Complete.id,
+      addMeasuredValueAttributeListener: (callback) => {
+        callback(null);
+      },
+    };
+    const device = {
+      number: 1,
+      getClusterClientById: (id) => (id === clusterClient.id ? clusterClient : null),
+    };
+    await matterHandler.listenToStateChange(1234n, '1', device);
+    assert.notCalled(gladys.event.emit);
+  });
   it('should listen to state change (TemperatureMeasurement)', async () => {
     const clusterClient = {
       id: TemperatureMeasurement.Complete.id,

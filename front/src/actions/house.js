@@ -40,8 +40,13 @@ function getDefaultHouseName(state) {
 }
 
 function createActions(store) {
+  // Only the answer of the last list request is shown: the list asked for when the page opens can
+  // come back after the search typed meanwhile, and would bring back the houses it hides.
+  let lastHousesRequest = 0;
   const actions = {
     async getHouses(state) {
+      lastHousesRequest += 1;
+      const request = lastHousesRequest;
       store.setState({
         housesGetStatus: RequestStatus.Getting
       });
@@ -55,22 +60,31 @@ function createActions(store) {
           params.search = state.housesSearch;
         }
         const houses = await state.httpClient.get(`/api/v1/house`, params);
+        if (request !== lastHousesRequest) {
+          return;
+        }
         sortRoomsInHouses(houses);
         store.setState({
           houses,
           housesGetStatus: RequestStatus.Success
         });
       } catch (e) {
+        if (request !== lastHousesRequest) {
+          return;
+        }
         store.setState({
           housesGetStatus: RequestStatus.Error
         });
       }
     },
-    async search(state, e) {
+    // The field holds what is typed at once, only the request waits for the typing to pause: the
+    // field is bound to the store, so if the search waited too, a render meanwhile (the houses
+    // loaded) would put the field back to the previous search and lose what was typed.
+    search(state, e) {
       store.setState({
         housesSearch: e.target.value
       });
-      await actions.getHouses(store.getState());
+      debouncedGetHouses();
     },
     async changeOrderDir(state, e) {
       store.setState({
@@ -232,7 +246,7 @@ function createActions(store) {
           houseCreatedOrUpdated = await state.httpClient.post(`/api/v1/house`, house);
         }
 
-        const promises = house.rooms.map(async room => {
+        const saveRoom = room => {
           if (room.to_delete) {
             return state.httpClient.delete(`/api/v1/room/${room.selector}`);
           }
@@ -242,9 +256,24 @@ function createActions(store) {
             return state.httpClient.patch(`/api/v1/room/${room.selector}`, { name: room.name });
           }
           return room;
-        });
-
-        const rooms = await Promise.all(promises);
+        };
+        // The rooms are saved in three passes — deletions, then renames, then creations — and
+        // not all at once: the name of a room is unique, and the one a deletion or a rename
+        // frees must be free when a new room (or another rename) asks for it.
+        const isDeletion = room => Boolean(room.to_delete);
+        const isCreation = room => !room.to_delete && !room.id;
+        const rooms = new Array(house.rooms.length);
+        const savePass = keep =>
+          Promise.all(
+            house.rooms.map(async (room, index) => {
+              if (keep(room)) {
+                rooms[index] = await saveRoom(room);
+              }
+            })
+          );
+        await savePass(isDeletion);
+        await savePass(room => !isDeletion(room) && !isCreation(room));
+        await savePass(isCreation);
         const roomsWithoutDeleted = rooms.filter(room => room.selector !== undefined);
 
         // the state may have moved while the request was in flight (another
@@ -335,7 +364,7 @@ function createActions(store) {
       }
     }
   };
-  actions.debouncedSearch = debounce(actions.search, 200);
+  const debouncedGetHouses = debounce(() => actions.getHouses(store.getState()), 200);
   return actions;
 }
 

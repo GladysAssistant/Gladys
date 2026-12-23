@@ -65,8 +65,8 @@ function isSafeArchiveEntry(entry) {
 /**
  * @description Escape a value used inside a single-quoted SQL string literal.
  * DuckDB follows the SQL standard here: a single quote is escaped by doubling
- * it. Used for the `IMPORT DATABASE '...'` / `EXPORT DATABASE '...'` statements,
- * whose folder path cannot be passed as a bound parameter.
+ * it. Used for the `EXPORT DATABASE '...'` statement, whose folder path cannot be
+ * passed as a bound parameter.
  * @param {string} value - The value to escape.
  * @returns {string} The value, safe to inject between single quotes.
  * @example

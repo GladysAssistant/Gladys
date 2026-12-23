@@ -54,7 +54,9 @@ async function get(options) {
   if (optionsWithDefault.search) {
     where.push(
       Sequelize.where(Sequelize.fn('lower', replaceAccentsSQlite(Sequelize.col('t_scene.name'))), {
-        [Op.like]: `%${removeAccentsString(optionsWithDefault.search)}%`,
+        // a query string parameter repeated in the URL (?search=a&search=b) comes as an array:
+        // String() searches it as "a,b"
+        [Op.like]: `%${removeAccentsString(String(optionsWithDefault.search))}%`,
       }),
     );
   }

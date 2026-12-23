@@ -2,6 +2,7 @@ import { Text, Localizer } from 'preact-i18n';
 import { useState } from 'preact/hooks';
 import style from './style.css';
 import ChatMessageText from './ChatMessageText';
+import AiThinkingIndicator from './AiThinkingIndicator';
 
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -113,11 +114,7 @@ const Messages = ({ children, ...props }) => (
               return <OutGoingMessage key={message.id || message.created_at} user={props.user} message={message} />;
             })}
 
-          {props.gladysIsTyping && (
-            <p class={style.typingIndicator}>
-              <Text id="chat.typingInProgress" />
-            </p>
-          )}
+          {props.gladysIsThinking && <AiThinkingIndicator />}
         </div>
       </div>
     </div>

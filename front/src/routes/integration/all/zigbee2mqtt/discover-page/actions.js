@@ -1,12 +1,15 @@
 import update from 'immutability-helper';
 import createActionsIntegration from '../../../../../actions/integration';
 import createActionsHouse from '../../../../../actions/house';
+import createActionsStatus from '../commons/actions';
 import getZ2mUrl, { shouldShowZ2mUrlWarning } from '../utils/getZ2mUrl';
 import { stripDeviceStatesForSave } from '../../../../../utils/device';
+import { withoutSupportFields } from '../utils/support';
 
 function createActions(store) {
   const integrationActions = createActionsIntegration(store);
   const houseActions = createActionsHouse(store);
+  const statusActions = createActionsStatus(store);
   const actions = {
     async getZ2mUrl(state) {
       store.setState({ z2mUrl: undefined, showZ2mUrlWarning: false });
@@ -64,40 +67,6 @@ function createActions(store) {
         discoverZigbee2mqttError: null
       });
     },
-    async getPermitJoin(state) {
-      const value = await state.httpClient.get('/api/v1/service/zigbee2mqtt/permit_join');
-      store.setState({
-        permitJoin: value
-      });
-    },
-    async togglePermitJoin(state) {
-      await state.httpClient.post('/api/v1/service/zigbee2mqtt/permit_join');
-    },
-    updatePermitJoin(state, value) {
-      store.setState({
-        permitJoin: value
-      });
-    },
-    async checkStatus(state) {
-      let zigbee2mqttStatus = {
-        usbConfigured: false,
-        mqttExist: false,
-        mqttRunning: false,
-        zigbee2mqttExist: false,
-        zigbee2mqttRunning: false,
-        gladysConnected: false,
-        zigbee2mqttConnected: false,
-        z2mEnabled: false
-      };
-      try {
-        zigbee2mqttStatus = await state.httpClient.get('/api/v1/service/zigbee2mqtt/status');
-      } finally {
-        store.setState({
-          gladysConnected: zigbee2mqttStatus.gladysConnected,
-          zigbee2mqttConnected: zigbee2mqttStatus.zigbee2mqttConnected
-        });
-      }
-    },
     updateDeviceField(state, index, field, value) {
       const zigbee2mqttDevices = update(state.zigbee2mqttDevices, {
         [index]: {
@@ -118,7 +87,11 @@ function createActions(store) {
           feature.name = featureName;
         }
       });
-      const savedDevice = await state.httpClient.post(`/api/v1/device`, stripDeviceStatesForSave(device));
+      // What GET /discovered adds for the page is not saved with the device (zigbee2mqtt/docs/pairing.md, E.2)
+      const savedDevice = await state.httpClient.post(
+        `/api/v1/device`,
+        stripDeviceStatesForSave(withoutSupportFields(device))
+      );
       const zigbee2mqttDevices = state.zigbee2mqttDevices.filter(d => d.external_id !== savedDevice.external_id);
       store.setState({
         zigbee2mqttDevices
@@ -126,7 +99,7 @@ function createActions(store) {
     }
   };
 
-  return Object.assign({}, integrationActions, houseActions, actions);
+  return Object.assign({}, integrationActions, houseActions, statusActions, actions);
 }
 
 export default createActions;

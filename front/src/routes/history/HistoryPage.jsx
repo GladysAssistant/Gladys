@@ -115,16 +115,30 @@ const HistoryPage = ({ intl, user, ...props }) => {
                 </div>
               </div>
               <div class={style.headerControls}>
-                <Localizer>
-                  <input
-                    type="date"
-                    class={cx('form-control', style.dateInput)}
-                    value={props.selectedDate || ''}
-                    onChange={props.selectDate}
-                    max={dayjs().format('YYYY-MM-DD')}
-                    title={<Text id="history.jumpToDate" />}
-                  />
-                </Localizer>
+                {/* An empty date field shows nothing on iOS (no mask, no
+                    placeholder support): the calendar icon says what it is,
+                    and a label stands in for the placeholder until a date
+                    is picked. */}
+                <div class={cx('input-icon', style.dateField)}>
+                  <span class="input-icon-addon">
+                    <i class="fe fe-calendar" />
+                  </span>
+                  <Localizer>
+                    <input
+                      type="date"
+                      class={cx('form-control', style.dateInput, { [style.dateInputEmpty]: !props.selectedDate })}
+                      value={props.selectedDate || ''}
+                      onChange={props.selectDate}
+                      max={dayjs().format('YYYY-MM-DD')}
+                      title={<Text id="history.jumpToDate" />}
+                    />
+                  </Localizer>
+                  {!props.selectedDate && (
+                    <span class={style.datePlaceholder} aria-hidden="true">
+                      <Text id="history.datePlaceholder" />
+                    </span>
+                  )}
+                </div>
                 <select onChange={props.selectRoom} class={cx('form-control', 'custom-select', style.roomSelect)}>
                   <option value="">
                     <Text id="history.allRooms" />

@@ -38,7 +38,7 @@ const BroadlinkPage = ({ children, user }) => (
       </Fragment>
     }
   >
-    <DeprecationWarning />
+    <DeprecationWarning integration="broadlink" />
     {children}
   </IntegrationSubPageLayout>
 );

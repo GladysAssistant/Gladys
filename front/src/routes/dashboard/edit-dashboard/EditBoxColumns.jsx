@@ -4,6 +4,7 @@ import cx from 'classnames';
 import EditableBoxPreview from './EditableBoxPreview';
 import EditPanel from './EditPanel';
 import EmptyColumnDropZone from './EmptyColumnDropZone';
+import EditorExplanation from './EditorExplanation';
 import {
   DEFAULT_COLUMN_WIDTH,
   WIDE_COLUMN_WIDTH,
@@ -13,6 +14,7 @@ import {
   isValueTileBox,
   MAX_COLUMNS_PER_SECTION
 } from '../../../utils/dashboardSections';
+import { DASHBOARD_SECTION_MOBILE_ORDER } from '../../../../../server/utils/constants';
 import style from './style.css';
 import stylePrimary from '../style.css';
 
@@ -20,22 +22,66 @@ const getTotalColumns = props => {
   return props.homeDashboard.boxes.length;
 };
 
+// Phone (.selectionCanvas): the "+" around the selected widget only — the slot after the widget
+// above it, and its own
+const isSlotNearSelection = (props, x, y) => {
+  const selected = props.selectedBoxPosition;
+  return Boolean(selected) && selected.x === x && (selected.y === y || selected.y === y + 1);
+};
+
+// A tap on the canvas around the widgets (not on a widget, a control or the panel) ends the
+// selection
+const onCanvasClick = (event, props) => {
+  if (
+    props.clearSelection &&
+    event.target.closest &&
+    !event.target.closest('[data-widget-wrapper], button, a, input, select, [data-cy="edit-panel"]')
+  ) {
+    props.clearSelection();
+  }
+};
+
 // Editor v2: the canvas IS the dashboard — real widgets with edit
 // affordances, settings in a side panel / bottom sheet (EditPanel).
 // Widget reordering runs on the pointer-events engine (utils/pointerDrag.js).
+// Reorganize mode (props.reorganizing) collapses every widget to its toolbar
+// row — the canvas becomes a short list to reorder and move widgets on a
+// phone, instead of the full-size dashboard (CSS: .compactCanvas).
 const EditBoxColumns = ({ children, ...props }) => (
-  <div class="pb-6">
+  <div
+    class={cx('pb-6', style.selectionCanvas, { [style.compactCanvas]: props.reorganizing })}
+    data-cy="editor-canvas"
+    onClick={event => onCanvasClick(event, props)}
+  >
     <div class={style.editorTopBar}>
       <h3 class="mb-0">{props.homeDashboard.name}</h3>
-      <button
-        type="button"
-        class="btn btn-sm btn-outline-primary"
-        data-cy="dashboard-settings-button"
-        onClick={props.openDashboardSettings}
-      >
-        <i class="fe fe-sliders mr-1" />
-        <Text id="dashboard.editorDashboardSettingsButton" />
-      </button>
+      <div class={style.editorTopBarActions}>
+        <button
+          type="button"
+          class={cx('btn btn-sm btn-outline-primary', { [style.topBarButtonActive]: props.reorganizing })}
+          data-cy="reorganize-button"
+          aria-pressed={props.reorganizing ? 'true' : 'false'}
+          onClick={props.toggleReorganize}
+        >
+          <i class={cx('fe mr-1', props.reorganizing ? 'fe-maximize-2' : 'fe-list')} />
+          {props.reorganizing ? <Text id="dashboard.editorReorganizeDone" /> : <Text id="dashboard.editorReorganize" />}
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-primary"
+          data-cy="dashboard-settings-button"
+          onClick={props.openDashboardSettings}
+        >
+          <i class="fe fe-sliders mr-1" />
+          {/* the full label next to "Reorganize" wraps the bar on a phone */}
+          <span class="d-none d-sm-inline">
+            <Text id="dashboard.editorDashboardSettingsButton" />
+          </span>
+          <span class="d-sm-none">
+            <Text id="dashboard.editorDashboardSettingsShort" />
+          </span>
+        </button>
+      </div>
     </div>
     {props.dashboardAlreadyExistError && (
       <div class="alert alert-danger">
@@ -52,9 +98,7 @@ const EditBoxColumns = ({ children, ...props }) => (
         <Text id="newDashboard.unknownError" />
       </div>
     )}
-    <p class={style.editorExplanation}>
-      <Text id="dashboard.editDashboardExplanation" />
-    </p>
+    <EditorExplanation />
     <>
       {props.homeDashboard &&
         props.homeDashboard.boxes &&
@@ -73,25 +117,57 @@ const EditBoxColumns = ({ children, ...props }) => (
           return (
             <div class={style.section} data-widget-drop-section>
               <div class={style.sectionHeader}>
-                <Text id="dashboard.boxes.section" fields={{ index: sectionIndex + 1 }} />
+                <span>
+                  <Text id="dashboard.boxes.section" fields={{ index: sectionIndex + 1 }} />
+                </span>
                 <span class={style.sectionActions}>
                   {/* the add-column control lives in the section header, NOT
                       as a flex sibling of the columns: a slot in the wrapping
                       row would make the canvas wrap a few pixels before the
                       viewer does */}
-                  {sectionSize < MAX_COLUMNS_PER_SECTION && (
+                  {/* on a phone the columns of a section stack: column by
+                      column, or row by row (first widget of every column,
+                      then the second…) — meaningless with a single column */}
+                  {sectionSize > 1 && (
                     <Localizer>
                       <button
                         type="button"
-                        class={style.previewButton}
-                        onClick={() => props.addColumn(sectionIndex)}
-                        data-cy={`add-column-${sectionIndex}`}
-                        aria-label={<Text id="dashboard.editDashboardAddColumnButton" />}
-                        title={<Text id="dashboard.editDashboardAddColumnButton" />}
+                        class={style.sectionTextButton}
+                        onClick={() => props.toggleSectionMobileOrder(sectionIndex)}
+                        aria-pressed={
+                          props.sectionMobileOrders &&
+                          props.sectionMobileOrders[sectionIndex] === DASHBOARD_SECTION_MOBILE_ORDER.ROWS
+                            ? 'true'
+                            : 'false'
+                        }
+                        data-cy={`section-mobile-order-${sectionIndex}`}
+                        title={<Text id="dashboard.editorMobileOrderHelp" />}
                       >
-                        <i class="fe fe-plus" />
+                        <i class="fe fe-smartphone" aria-hidden="true" />
+                        {props.sectionMobileOrders &&
+                        props.sectionMobileOrders[sectionIndex] === DASHBOARD_SECTION_MOBILE_ORDER.ROWS ? (
+                          <Text id="dashboard.editorMobileOrderRows" />
+                        ) : (
+                          <Text id="dashboard.editorMobileOrderColumns" />
+                        )}
                       </button>
                     </Localizer>
+                  )}
+                  {/* the add-column control lives in the section header, NOT
+                      as a flex sibling of the columns: a slot in the wrapping
+                      row would make the canvas wrap a few pixels before the
+                      viewer does. It carries a text label: the canvas has
+                      several "+" (widget, column, dashboard) */}
+                  {sectionSize < MAX_COLUMNS_PER_SECTION && (
+                    <button
+                      type="button"
+                      class={style.sectionTextButton}
+                      onClick={() => props.addColumn(sectionIndex)}
+                      data-cy={`add-column-${sectionIndex}`}
+                    >
+                      <i class="fe fe-plus" aria-hidden="true" />
+                      <Text id="dashboard.editorAddColumnShort" />
+                    </button>
                   )}
                   {/* one-step reorder arrows: dragging a whole section would be hell */}
                   {props.sectionSizes.length > 1 && (
@@ -103,6 +179,7 @@ const EditBoxColumns = ({ children, ...props }) => (
                         onClick={() => props.moveSection(sectionIndex, -1)}
                         data-cy={`move-section-up-${sectionIndex}`}
                         title={<Text id="dashboard.editorMoveSectionUp" />}
+                        aria-label={<Text id="dashboard.editorMoveSectionUp" />}
                       >
                         <i class="fe fe-arrow-up" />
                       </button>
@@ -117,6 +194,7 @@ const EditBoxColumns = ({ children, ...props }) => (
                         onClick={() => props.moveSection(sectionIndex, 1)}
                         data-cy={`move-section-down-${sectionIndex}`}
                         title={<Text id="dashboard.editorMoveSectionDown" />}
+                        aria-label={<Text id="dashboard.editorMoveSectionDown" />}
                       >
                         <i class="fe fe-arrow-down" />
                       </button>
@@ -150,7 +228,7 @@ const EditBoxColumns = ({ children, ...props }) => (
                             <Localizer>
                               <button
                                 type="button"
-                                class={cx('btn p-0 ml-2', style.btnLinkDelete, {
+                                class={cx('btn p-0 ml-2', style.btnLinkDelete, style.columnWidthToggle, {
                                   [style.btnColumnWidthActive]: isWide
                                 })}
                                 onClick={() => props.toggleColumnWidth(x)}
@@ -176,12 +254,19 @@ const EditBoxColumns = ({ children, ...props }) => (
                             </Localizer>
                           )}
                           {getTotalColumns(props) > 1 && (
-                            <button
-                              class={cx('btn p-0 ml-2', style.btnLinkDelete)}
-                              onClick={() => props.deleteCurrentColumn(x)}
-                            >
-                              <i class="fe fe-trash" />
-                            </button>
+                            <Localizer>
+                              <button
+                                type="button"
+                                class={cx('btn p-0 ml-2', style.btnLinkDelete)}
+                                onClick={() => props.deleteCurrentColumn(x)}
+                                aria-label={
+                                  <Text id="dashboard.editorDeleteColumn" fields={{ index: columnIndex + 1 }} />
+                                }
+                                title={<Text id="dashboard.editorDeleteColumn" fields={{ index: columnIndex + 1 }} />}
+                              >
+                                <i class="fe fe-trash" aria-hidden="true" />
+                              </button>
+                            </Localizer>
                           )}
                         </span>
                       </div>
@@ -196,6 +281,28 @@ const EditBoxColumns = ({ children, ...props }) => (
                         data-drop-x={x}
                         data-drop-active-class={style.columnDropActive}
                       >
+                        {/* the first place of a column: adding a widget at the top no longer
+                            takes a "+" below the first widget and a ↑ */}
+                        {column.length > 0 && (
+                          <div
+                            class={cx('d-flex justify-content-center mb-2', style.addBetweenSlot, {
+                              [style.addSlotNearSelection]: isSlotNearSelection(props, x, -1)
+                            })}
+                          >
+                            <Localizer>
+                              <button
+                                type="button"
+                                class={cx('btn btn-sm px-4 py-0', style.btnAddNewBoxAtPosition)}
+                                onClick={() => props.addBoxAtPositionAndEdit(x, -1)}
+                                aria-label={<Text id="dashboard.editorAddWidgetHere" />}
+                                title={<Text id="dashboard.editorAddWidgetHere" />}
+                                data-cy={`add-box-first-${x}`}
+                              >
+                                <i class="fe fe-plus" aria-hidden="true" />
+                              </button>
+                            </Localizer>
+                          </div>
+                        )}
                         {column.length > 0 &&
                           column.map((box, y) => {
                             // preview the viewer's vertical stretch (see
@@ -217,13 +324,22 @@ const EditBoxColumns = ({ children, ...props }) => (
                                 })}
                               >
                                 <EditableBoxPreview {...props} box={box} x={x} y={y} columnLength={column.length} />
-                                <div class="d-flex justify-content-center mb-2">
-                                  <button
-                                    class={cx('btn btn-sm px-4 py-0', style.btnAddNewBoxAtPosition)}
-                                    onClick={() => props.addBoxAtPositionAndEdit(x, y)}
-                                  >
-                                    <i class="fe fe-plus" />
-                                  </button>
+                                <div
+                                  class={cx('d-flex justify-content-center mb-2', style.addBetweenSlot, {
+                                    [style.addSlotNearSelection]: isSlotNearSelection(props, x, y)
+                                  })}
+                                >
+                                  <Localizer>
+                                    <button
+                                      type="button"
+                                      class={cx('btn btn-sm px-4 py-0', style.btnAddNewBoxAtPosition)}
+                                      onClick={() => props.addBoxAtPositionAndEdit(x, y)}
+                                      aria-label={<Text id="dashboard.editorAddWidgetHere" />}
+                                      title={<Text id="dashboard.editorAddWidgetHere" />}
+                                    >
+                                      <i class="fe fe-plus" aria-hidden="true" />
+                                    </button>
+                                  </Localizer>
                                 </div>
                               </div>
                             );

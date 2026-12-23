@@ -458,6 +458,14 @@ async function getAllTools(userId) {
   const switchDeviceSelectors = switchableDevices
     .filter((device) => device.features.some((feature) => feature.category === 'switch' && feature.type === 'binary'))
     .map((device) => device.selector);
+  // The switches a switch action can pick one by one: the writable ones only, the others are skipped
+  const switchFeatureSelectors = allDevices
+    .map((device) =>
+      device.features
+        .filter((feature) => feature.category === 'switch' && feature.type === 'binary' && !feature.read_only)
+        .map((feature) => feature.selector),
+    )
+    .flat();
   const musicNotificationDeviceSelectors = allDevices
     .filter((device) =>
       device.features.some((feature) => feature.category === 'music' && feature.type === 'play_notification'),
@@ -481,6 +489,7 @@ async function getAllTools(userId) {
     areas.map(({ selector }) => selector),
     thermostatDeviceSelectors,
     thermostatScheduleSelectors,
+    switchFeatureSelectors,
   );
 
   const historyDevices = allDevices
@@ -544,9 +553,41 @@ async function getAllTools(userId) {
         },
       },
       cb: async ({ room }) => {
-        const { id } = this.findBySimilarity(rooms, room);
+        const { id, name } = this.findBySimilarity(rooms, room);
 
-        const images = await this.gladys.device.camera.getImagesInRoom(id);
+        // No room matches the name sent by the model (the AI chat does not validate it against
+        // the enum): say so with the room names, so it can ask again, before any camera is asked.
+        // "No room" has `id: null` and is a real choice.
+        if (id === undefined) {
+          return {
+            content: [
+              {
+                type: 'text',
+                text: `camera.get-image: room "${room}" not found. Available rooms: ${rooms
+                  .map((r) => r.name)
+                  .join(', ')}.`,
+              },
+            ],
+          };
+        }
+
+        // A picture taken now by each enabled camera of the room, or its last stored image
+        // (less than one hour old) when the camera cannot take one.
+        const images = await this.gladys.device.camera.getLiveImagesInRoom(id);
+
+        // An empty result would let the model claim that a picture was taken and sent.
+        if (images.length === 0) {
+          return {
+            content: [
+              {
+                type: 'text',
+                text:
+                  `camera.get-image: no camera image available in room "${name}". ` +
+                  'No picture was sent to the user, do not say that one was taken.',
+              },
+            ],
+          };
+        }
 
         return {
           content: images.map((image) => ({
