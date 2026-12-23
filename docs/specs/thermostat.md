@@ -75,6 +75,8 @@ Everything the control loop needs is a `THERMOSTAT_*` device param:
 | `THERMOSTAT_PILOT_WIRE_FEATURE`                    | **virtual or pilot-wire** — a writable `heater` / `pilot-wire-mode` feature, driven by an order (C.1.1)                                                                                                                 |
 | `THERMOSTAT_PILOT_WIRE_ORDER_<PRESET>`             | **pilot-wire only** — the order the preset sends (a `PILOT_WIRE_MODE`), default in C.1.1                                                                                                                                |
 | `THERMOSTAT_PILOT_WIRE_STANDBY_ORDER`              | **virtual with a pilot wire only** — the order sent once the room is warm enough: `1` frost protection (default), `2` eco or `0` off (C.1.1)                                                                            |
+| `THERMOSTAT_PILOT_WIRE_SWITCH_FEATURE`             | **virtual or pilot-wire** — two writable `switch` / `binary` features carrying the pilot wire in place of a module, as a JSON array of exactly two selectors, switch 1 then switch 2 (C.1.2)                           |
+| `THERMOSTAT_PILOT_WIRE_SWITCH_STATES_<ORDER>`      | **with two switches only** — the states of the two switches for `COMFORT`, `ECO`, `FROST_PROTECTION` and `OFF`: two characters, switch 1 then switch 2, `1` for on; default in C.1.2                                   |
 | `THERMOSTAT_TARGET_FEATURE`                        | **external only** — the real device's setpoint, written by the loop. Required                                                                                                                                           |
 | `THERMOSTAT_STATE_FEATURE`                         | **external only**, optional — `operating-state` or a binary boiler contact, read to show whether the equipment runs                                                                                                     |
 | `THERMOSTAT_MODE_FEATURE`                          | **external only**, optional — the real device's operating mode, if it has one: `thermostat`/`mode` or `air-conditioning`/`mode` (A.0.3)                                                                                 |
@@ -98,7 +100,7 @@ Everything the control loop needs is a `THERMOSTAT_*` device param:
 
 A room has several windows, an open-plan floor is one volume for two rooms, and a large room has several temperature probes. `THERMOSTAT_WINDOW_FEATURE` and `THERMOSTAT_TEMPERATURE_FEATURE` therefore name **one or several** features.
 
-**Format.** The value is either a single selector or a JSON array of selectors, `["salon-window","kitchen-door"]`. A single sensor is always written as a plain selector, so a device with one sensor is unchanged and no migration is needed. Every reader, server and front alike, goes through one parser (`server/utils/thermostatSelectorList.js`), which accepts both and drops empty and duplicate entries; a value that starts with `[` but is not valid JSON is read as a single selector rather than throwing. No other `*_FEATURE` param takes a list.
+**Format.** The value is either a single selector or a JSON array of selectors, `["salon-window","kitchen-door"]`. A single sensor is always written as a plain selector, so a device with one sensor is unchanged and no migration is needed. Every reader, server and front alike, goes through one parser (`server/utils/thermostatSelectorList.js`), which accepts both and drops empty and duplicate entries; a value that starts with `[` but is not valid JSON is read as a single selector rather than throwing. No other `*_FEATURE` param takes a list. `THERMOSTAT_PILOT_WIRE_SWITCH_FEATURE` is written in the same format but is a pair, not a list: always two selectors, whose order matters (C.1.2).
 
 **Windows: any open stops.** The heating is suspended as soon as one listed sensor has read `0` for `THERMOSTAT_WINDOW_DELAY` seconds (C, step 1), each sensor counting from its own opening, and resumes only when all are closed. A sensor that cannot be read is ignored — it is not taken as open.
 
@@ -329,6 +331,35 @@ The detection is the one of C.0.1, keyed by the pilot-wire selector: the two mar
 
 `THERMOSTAT_PILOT_WIRE_FEATURE` names another device's feature, so a device migration rewrites it like the other `THERMOSTAT_*_FEATURE` params (`device-migration.md` B.3).
 
+### C.1.2 A pilot wire on two switches
+
+A pilot wire is often driven by a **two-relay module and two diodes** (a FIBARO FGS-224 in Z-Wave, any double relay in Zigbee): each output feeds the wire through a diode, one per half-wave, and the four combinations of the two relays are four orders. Gladys sees two switches, not a `pilot-wire-mode` feature.
+
+The two switches are **a second way to carry the same pilot wire**, not a third actuator: `THERMOSTAT_PILOT_WIRE_SWITCH_FEATURE` names the pair in place of `THERMOSTAT_PILOT_WIRE_FEATURE`, on a `pilot-wire` thermostat (the heater regulates) or a virtual one (Gladys regulates), and everything C.1.1 says of an order applies unchanged.
+
+**The states table.** Which combination means which order depends on how each diode is wired, so it is set per thermostat: `THERMOSTAT_PILOT_WIRE_SWITCH_STATES_<ORDER>` holds the state of switch 1 then switch 2, `1` for on. The default is the usual wiring:
+
+| Order              | Switch 1 | Switch 2 | Param value | On the wire         |
+| ------------------ | -------- | -------- | ----------- | ------------------- |
+| `COMFORT`          | off      | off      | `00`        | no signal           |
+| `ECO`              | on       | on       | `11`        | both half-waves     |
+| `FROST_PROTECTION` | off      | on       | `01`        | one half-wave       |
+| `OFF`              | on       | off      | `10`        | the other half-wave |
+
+Each order needs a state of its own: two orders on one state could not be told apart when read back. Such a table is refused at save time. A stored table that is not four different valid states is read as the default **as a whole**, never mixed with it, and a pair saved with no states runs on the default.
+
+**Four orders.** The pair is read as a module that declares `OFF`, `FROST_PROTECTION`, `ECO` and `COMFORT` (C.1.1): comfort -1 and -2 are sent as comfort. A wiring with fewer orders is out of scope (G).
+
+**Reading and writing.** The order carried is the one the table names for the states of the two switches; it is unknown while either switch has no state, and the order is then written whole. Writing an order moves only the switches whose state differs, **one after the other**, switch 1 first — the two outputs are often endpoints of one node, which takes two commands in flight badly — and both writes are attempted before a failure is reported. A partial write leaves the order carried unknown and the operating state as it was; nothing tries to put the pair back in a "safe" state, the next pass writes the order whole again. Between the two writes the wire briefly carries a third order, which a heater is too slow to follow.
+
+**One wire, carried one way.** A module's feature wins over the pair: with both, the pair and its states are cleared at save time. Half a pair drives nothing and is cleared too, as is a pair on an external thermostat. A `pilot-wire` thermostat needs its feature **or** its pair, and with the pair the rules of any pilot wire apply: no plain switch, heating and hysteresis only.
+
+**Gladys is the only writer.** Unlike a module (C.1.1), two relays have no button, app or programme of their own: their reports are not followed — no preset taken, no stop, no hold — and a state changed elsewhere (a scene, the dashboard, a wall switch on the module's input) is written back by the next pass that names an order. Following them was left out: a change of order is two reports, and the first one alone reads as a third order — comfort to eco reads `OFF` for an instant — which taken as a press would stop the thermostat. **Under `gladys`, inside the hysteresis band, the order the relays carry is the band's memory**, as a switch's state is (C.2): the loop keeps the side they are on, resting (`OFF`, `FROST_PROTECTION` or the standby order) or heating (any other order), and only writes back that side's order — the standby order or `COMFORT`. The edit form says the two switches are the thermostat's, and to turn off the scenes that drove them.
+
+**The widget** names the order the two states make, with the same table, and none while either switch has no state.
+
+**Device migration.** The pair names two features of another device: a migration rewrites the migrated entry in place, the states being written by position, and refuses a mapping that would put both switches on one selector (`device-migration.md` B.3).
+
 ### C.2 Hysteresis and TPI
 
 **Virtual thermostats only** — see C.0.
@@ -378,7 +409,7 @@ The widget, scenes, MQTT, Gladys Plus and the connectors all take that one path,
 
 - only a number, or a text holding one as a scene sends it, is bounded; any other value is passed through untouched;
 - a scheduled write is not clamped: the programme is written as the user entered it;
-- a heater that regulates itself (C.1.1) is not clamped: it takes no range, and a setpoint from a scene picks the nearest preset;
+- a heater that regulates itself (C.1.1), whether its order goes through a module or two switches (C.1.2), is not clamped: it takes no range, and a setpoint from a scene picks the nearest preset;
 - a **state report** on the thermostat's own feature (over MQTT) does not enter this service: it is neither clamped nor held, and the next pass writes the programme's setpoint back.
 
 **The setpoint feature of a virtual thermostat has `has_feedback: true`**: this service saves the clamped setpoint itself, and the core must not save the requested value after it. The migration `20261105000000-thermostat-setpoint-has-feedback` gives it to every existing thermostat. The other state features (preset, mode) keep `has_feedback: false`.
@@ -584,5 +615,7 @@ On every kind of thermostat:
 - **The gauge widget on any `thermostat` / `target-temperature` feature**, the schedule being an optional layer on top. Today, showing a Netatmo on a dashboard means creating an "external" thermostat device for it.
 - **An external thermostat that keeps its own vendor programme.** Gladys's hold and the device's programme then take turns writing the setpoint (C.0.1). Until that is handled, the edit form says to disable the programme on the vendor side.
 - **A pilot-wire module that keeps its own programme or thermostat mode** (Tuya's `program` / `thermostat` modes, Heatzy's `timer_switch`): every order the programme writes is taken as a change made on the module (C.1.1). The edit form says to disable it on the module side.
+- **A pilot wire on fewer or more relays than two** (C.1.2): one relay and one diode carries two orders, and is a plain switch to a virtual thermostat.
+- **Following two switches wired as a pilot wire** (C.1.2): Gladys is their only writer, and a state changed elsewhere is written back rather than taken as a press.
 - Multi-zone grouping, open-window _detection_ by temperature drop (as opposed to a sensor).
 - **Driving a second setpoint on an external thermostat.** A reversible Matter or Zigbee device exposes a heating _and_ a cooling setpoint; one `THERMOSTAT_TARGET_FEATURE` is written, and a house wanting both creates two thermostats. Additive.
