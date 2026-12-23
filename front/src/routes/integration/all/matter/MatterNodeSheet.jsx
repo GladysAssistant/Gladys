@@ -46,16 +46,22 @@ const InformationRow = ({ title, value, mono, dataCy }) =>
     />
   ) : null;
 
+const isConnected = node => Boolean(node) && node.status === 'connected';
+const isUnavailable = node => Boolean(node) && node.available === false;
+
 /**
  * @description The sheet of a Matter node (server/services/matter/docs/names-and-nodes.md):
  * its status and last contact, the appliance (firmware…), its network and signal, the controllers
  * which have access to it, its devices, and the actions: identify, share with another ecosystem,
  * remove. Its last contact is read again every minute while it stays open on an available node,
- * from what the server keeps: the node is not asked.
+ * from what the server keeps: the node is not asked. The whole sheet is read again when the node
+ * comes back.
  */
 class MatterNodeSheet extends Component {
   state = {
     details: null,
+    // the details were read before the node was last lost: only their last known values are left
+    detailsOutdated: false,
     loading: false,
     error: null,
     identifying: false,
@@ -78,6 +84,13 @@ class MatterNodeSheet extends Component {
     const opened = this.props.open && !previousProps.open;
     if (this.props.nodeId && (opened || (this.props.open && previousProps.nodeId !== this.props.nodeId))) {
       this.loadDetails();
+    } else if (this.props.open) {
+      if (isUnavailable(this.props.node) && !isUnavailable(previousProps.node)) {
+        this.markDetailsOutdated();
+      }
+      if (isConnected(this.props.node) && !isConnected(previousProps.node)) {
+        this.reloadDetails();
+      }
     }
     if (!this.props.open && previousProps.open) {
       clearInterval(this.refreshTimer);
@@ -94,6 +107,14 @@ class MatterNodeSheet extends Component {
 
   isCurrent = selection => selection === this.selection;
 
+  // How many times the node was lost: details requested before the last time are already out of date
+  outages = 0;
+
+  markDetailsOutdated = () => {
+    this.outages += 1;
+    this.setState({ detailsOutdated: true });
+  };
+
   // Every Share is a new attempt, and closing the share sheet or selecting another node ends it: an
   // answer to an earlier attempt is ignored
   shareAttempt = 0;
@@ -101,10 +122,11 @@ class MatterNodeSheet extends Component {
   loadDetails = async () => {
     this.selection += 1;
     this.shareAttempt += 1;
-    const selection = this.selection;
+    const { selection, outages } = this;
     const { nodeId } = this.props;
     this.setState({
       details: null,
+      detailsOutdated: false,
       lastContact: null,
       loading: true,
       error: null,
@@ -118,16 +140,45 @@ class MatterNodeSheet extends Component {
     });
     clearInterval(this.refreshTimer);
     this.refreshTimer = setInterval(this.refreshLastContact, LAST_CONTACT_REFRESH_MS);
+    this.detailsRequest = this.props.httpClient.get(`/api/v1/service/matter/node/${nodeId}`);
     try {
-      const details = await this.props.httpClient.get(`/api/v1/service/matter/node/${nodeId}`);
+      const details = await this.detailsRequest;
       if (this.isCurrent(selection)) {
-        this.setState({ details, loading: false });
+        this.setState({ details, detailsOutdated: outages !== this.outages, loading: false });
       }
     } catch (e) {
       console.error(e);
       if (this.isCurrent(selection)) {
         this.setState({ loading: false, error: getErrorMessage(e) || true });
       }
+    }
+  };
+
+  // The node came back while its sheet is open: what was read before (signal, controllers…) is out of
+  // date. Silent: the sheet stays as it is, with its values marked as the last known, until the answer
+  // and on a failure. The HTTP clients share the GET requests in flight, so an answer prepared while
+  // the node was offline is waited for first.
+  reloadDetails = async () => {
+    const { selection } = this;
+    const { nodeId, httpClient } = this.props;
+    try {
+      await this.detailsRequest;
+    } catch (e) {
+      // already shown by the request itself
+    }
+    // the sheet may have been closed meanwhile
+    if (!this.isCurrent(selection) || !this.props.open) {
+      return;
+    }
+    const { outages } = this;
+    this.detailsRequest = httpClient.get(`/api/v1/service/matter/node/${nodeId}`);
+    try {
+      const details = await this.detailsRequest;
+      if (this.isCurrent(selection)) {
+        this.setState({ details, detailsOutdated: outages !== this.outages, error: null });
+      }
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -213,8 +264,10 @@ class MatterNodeSheet extends Component {
     this.props.onDecommission(this.props.node, deleteGladysDevices);
   };
 
-  renderNetwork(network) {
-    const signal = network.signal_quality && (
+  renderNetwork(network, status) {
+    // the node may go offline while the sheet is open: the signal read before is no longer true, even
+    // once the node is back, until it is read again
+    const signal = !isUnavailable(status) && !this.state.detailsOutdated && network.signal_quality && (
       <span>
         <MobilePill tone={SIGNAL_TONES[network.signal_quality]}>
           <Text id={`integration.matter.node.signal.${network.signal_quality}`} />
@@ -385,6 +438,7 @@ class MatterNodeSheet extends Component {
     { open, node, intl, user, decommissioning, onClose },
     {
       details,
+      detailsOutdated,
       lastContact: refreshedLastContact,
       loading,
       error,
@@ -434,8 +488,8 @@ class MatterNodeSheet extends Component {
                 <Text id="integration.matter.node.unavailableNotice" />
               </MobileNotice>
             )}
-            {!details.live && status.available !== false && (
-              <MobileNotice icon="info">
+            {(!details.live || detailsOutdated) && !isUnavailable(status) && (
+              <MobileNotice icon="info" data-cy="matter-node-cached">
                 <Text id="integration.matter.node.cachedNotice" />
               </MobileNotice>
             )}
@@ -499,7 +553,7 @@ class MatterNodeSheet extends Component {
             </div>
 
             <MobileSectionHeader title={<Text id="integration.matter.node.sections.network" />} />
-            <div class={style.sheetBlock}>{this.renderNetwork(details.network)}</div>
+            <div class={style.sheetBlock}>{this.renderNetwork(details.network, status)}</div>
 
             <MobileSectionHeader title={<Text id="integration.matter.node.sections.controllers" />} />
             <div class={style.sheetBlock}>{this.renderControllers(details.controllers)}</div>

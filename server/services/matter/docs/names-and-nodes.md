@@ -210,7 +210,8 @@ the user through Gladys Plus too.
 - `network`: `type`, `power_source` (`battery`, `mains`, `null`), `rssi` (Wi-Fi: the RSSI of the
   node; Thread: its best link, the parent first) and `signal_quality` (`excellent`, `good`, `fair`,
   `weak`), `thread_role`, `thread_channel`, and the `ip_addresses` of the
-  operational interfaces.
+  operational interfaces. `rssi` and `signal_quality` are `null` while the node is offline: matter.js
+  keeps the last signal in its cache without its date, and it would pass for the current one.
 - `controllers`: the fabrics of the node, read without fabric filtering, as `{ fabric_index, label,
   vendor_id, vendor_name, is_gladys }`; `vendor_name` names the main ecosystems by their vendor id.
   `null` while the node is offline: the fabrics are always read from the node.

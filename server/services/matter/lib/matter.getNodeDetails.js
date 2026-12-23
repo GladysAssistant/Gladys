@@ -63,6 +63,8 @@ async function readAttribute(clusterClient, attributeName, { remote = true, fabr
 
 /**
  * @description Reads the network of a node: its type, its addresses and the strength of its signal.
+ * The signal is only given while the node can be asked: matter.js keeps the last one in its cache,
+ * without its date, and an offline node has no signal.
  * @param {object} node - The Matter node.
  * @param {object} rootEndpoint - The root endpoint of the node.
  * @param {boolean} remote - Whether the node can be asked.
@@ -75,12 +77,12 @@ async function readNetwork(node, rootEndpoint, remote) {
   const threadClusterClient = getClusterClient(ThreadNetworkDiagnostics);
   // all at once, so that a slow node holds the sheet for one read at most: a node only has the
   // diagnostics of its own network, the others give undefined without asking it
-  const [interfaces, wifiRssi, routingRole, channel, neighborTable] = await Promise.all([
+  const [interfaces, routingRole, channel, wifiRssi, neighborTable] = await Promise.all([
     readAttribute(getClusterClient(GeneralDiagnostics), 'networkInterfaces', { remote }),
-    readAttribute(getClusterClient(WiFiNetworkDiagnostics), 'rssi', { remote }),
     readAttribute(threadClusterClient, 'routingRole', { remote }),
     readAttribute(threadClusterClient, 'channel', { remote }),
-    readAttribute(threadClusterClient, 'neighborTable', { remote }),
+    remote ? readAttribute(getClusterClient(WiFiNetworkDiagnostics), 'rssi') : undefined,
+    remote ? readAttribute(threadClusterClient, 'neighborTable') : undefined,
   ]);
   const networkInterfaces = interfaces || [];
   const type = getNetworkType(node, networkInterfaces);
