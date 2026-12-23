@@ -185,21 +185,26 @@ const getSeriesStats = (series, range) =>
 // With `tickAmount`, the axis has exactly that many graduations: a second y axis must have as many
 // as the first one, whose graduations the lines of the grid follow. The step is then the smallest
 // round one that reaches `max` in that many steps from a round bound under `min`.
+// Returns null when no round step fits (bounds that are not finite numbers): the caller leaves
+// that axis to ApexCharts.
 const getNiceRange = (min, max, tickAmount) => {
   if (tickAmount) {
     let magnitude = 10 ** Math.floor(Math.log10((max - min) / tickAmount));
-    let niceRange = null;
-    while (!niceRange) {
-      niceRange = [1, 2, 5]
+    // a few powers of ten above the rough step always fit finite bounds
+    for (let attempt = 0; attempt < 4 && Number.isFinite(magnitude) && magnitude > 0; attempt += 1) {
+      const niceRange = [1, 2, 5]
         .map(factor => {
           const step = factor * magnitude;
           const niceMin = Math.floor(min / step) * step;
           return { min: niceMin, max: niceMin + step * tickAmount, tickAmount };
         })
         .find(candidate => candidate.max >= max);
+      if (niceRange) {
+        return niceRange;
+      }
       magnitude *= 10;
     }
-    return niceRange;
+    return null;
   }
   const roughStep = (max - min) / 5;
   const magnitude = 10 ** Math.floor(Math.log10(roughStep));

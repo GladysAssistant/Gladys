@@ -263,9 +263,7 @@ class ApexChartComponent extends Component {
       const { min, max } = this.props.x_range || options.xaxis;
       options.xaxis = { ...options.xaxis, min, max };
     }
-    if (this.props.chart_type !== 'timeline') {
-      this.addUnitAxes(options);
-    }
+    const axisOfSeries = this.props.chart_type !== 'timeline' ? this.addUnitAxes(options) : null;
     // Same for the y axis, fitted by the caller on what the zoom shows (`y_range`: bounds and
     // number of graduations, or null for the scale ApexCharts picks). A chart with one y axis per
     // unit takes one per axis, in the order of the axes (an array, null items for the scale
@@ -290,7 +288,7 @@ class ApexChartComponent extends Component {
     // Always assigned: `updateOptions` merges into the live config, so a
     // missing key would keep the previous markers on the instance; empty
     // arrays do replace them
-    options.annotations = this.props.annotations || { xaxis: [], points: [] };
+    options.annotations = this.bindMarkersToAxes(this.props.annotations, axisOfSeries) || { xaxis: [], points: [] };
     if (this.chart) {
       this.chart.updateOptions(options);
     } else {
@@ -304,17 +302,33 @@ class ApexChartComponent extends Component {
   // line. Each unit gets its own y axis, the first one on the left and the others on the right,
   // with its unit after the values. Series of the same unit share their axis, and so do the
   // series with no unit. A chart of one unit keeps its single axis, unchanged.
+  // Returns the axis of each series (by series index), or null for a chart with a single axis.
   addUnitAxes(options) {
     const { y_axis_units: units, series } = this.props;
     const unitGroups = Array.isArray(units) && units.length === series.length ? getUnitGroups(units) : [];
     if (unitGroups.length < 2) {
-      return;
+      return null;
+    }
+    // ApexCharts ties an axis to its series by name: two series of different units sharing a name
+    // could not be told apart, so such a chart keeps its single shared axis
+    const groupOfName = {};
+    const nameClash = unitGroups.some((group, groupIndex) =>
+      group.seriesIndexes.some(seriesIndex => {
+        const { name } = series[seriesIndex];
+        if (groupOfName[name] !== undefined && groupOfName[name] !== groupIndex) {
+          return true;
+        }
+        groupOfName[name] = groupIndex;
+        return false;
+      })
+    );
+    if (nameClash) {
+      return null;
     }
     const axis = options.yaxis;
     const formatter = axis.labels.formatter;
     options.yaxis = unitGroups.map((group, index) => ({
       ...axis,
-      // ApexCharts ties an axis to its series by name
       seriesName: [...new Set(group.seriesIndexes.map(seriesIndex => series[seriesIndex].name))],
       opposite: index > 0,
       labels: {
@@ -329,6 +343,27 @@ class ApexChartComponent extends Component {
     // series, which is not the axis of the series any more: it keeps the formatter without the
     // unit, which the name of the series already says
     options.tooltip = { ...options.tooltip, y: { formatter, ...(options.tooltip || {}).y } };
+    const axisOfSeries = [];
+    unitGroups.forEach((group, index) =>
+      group.seriesIndexes.forEach(seriesIndex => (axisOfSeries[seriesIndex] = index))
+    );
+    return axisOfSeries;
+  }
+  // A value marker (`annotations.points`) is drawn on the scale of the first axis by default. On a
+  // chart with one axis per unit, a marker sitting on a point of a series is drawn on the axis of
+  // that series; any other marker keeps the first axis, as before.
+  bindMarkersToAxes(annotations, axisOfSeries) {
+    if (!axisOfSeries || !annotations || !Array.isArray(annotations.points) || annotations.points.length === 0) {
+      return annotations;
+    }
+    const { series } = this.props;
+    const points = annotations.points.map(point => {
+      const seriesIndex = series.findIndex(oneSeries =>
+        (oneSeries.data || []).some(([x, y]) => x === point.x && y === point.y)
+      );
+      return seriesIndex > -1 ? { ...point, yAxisIndex: axisOfSeries[seriesIndex] } : point;
+    });
+    return { ...annotations, points };
   }
   // Tell the parent the range of the x axis the user zoomed on, null once back on the whole period
   addZoomEvents(options) {

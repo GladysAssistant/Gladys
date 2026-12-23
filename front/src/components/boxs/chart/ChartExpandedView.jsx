@@ -281,8 +281,8 @@ class ChartExpandedView extends Component {
   // on. Not for the bars, which are stacked: their height is a sum the stats do not hold. The
   // same object is returned as long as nothing changed, like the series.
   // A chart of several units has one y axis per unit (see ApexChartComponent), each fitted on its
-  // own series, with as many graduations as the first one, whose graduations the grid follows: an
-  // axis left to ApexCharts (null) when the first one is.
+  // own series, with as many graduations as the first one when it is fitted, since the grid follows
+  // the first axis. An axis that can't be fitted (flat series) is left to ApexCharts (null).
   getYRange = (stats, hiddenSeriesIndexes, zoomRange) => {
     if (!zoomRange || this.props.box.chart_type === 'bar') {
       return null;
@@ -306,7 +306,10 @@ class ChartExpandedView extends Component {
       if (index === 0) {
         return firstYRange;
       }
-      return valueRange && firstYRange ? getNiceRange(valueRange.min, valueRange.max, firstYRange.tickAmount) : null;
+      // as many graduations as the first axis when it is fitted, for the grid; its own otherwise
+      return valueRange
+        ? getNiceRange(valueRange.min, valueRange.max, firstYRange ? firstYRange.tickAmount : undefined)
+        : null;
     });
     const yRange = yRanges.length > 1 ? yRanges : firstYRange;
     this.yRangeCache = { stats, hiddenSeriesIndexes, yRange };
