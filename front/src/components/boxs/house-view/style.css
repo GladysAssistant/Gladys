@@ -99,6 +99,23 @@
   height: auto;
 }
 
+.galleryImage {
+  position: relative;
+  container-type: inline-size;
+}
+
+/* With the night mode on, the night drawing covers each gallery preview below
+   a line through its center at 30 degrees, the angle of the isometric
+   drawings: 28.87cqw is tan(30deg) times half the width. */
+.galleryNight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* fallback without container units: close to 30 degrees on the gallery tiles */
+  clip-path: polygon(0 90%, 100% 10%, 100% 100%, 0 100%);
+  clip-path: polygon(0 calc(50% + 28.87cqw), 100% calc(50% - 28.87cqw), 100% 100%, 0 100%);
+}
+
 .editImage {
   cursor: crosshair;
 }
@@ -172,4 +189,11 @@
 
 :global(.glass-theme) .pin .pinIcon {
   color: var(--gl-accent);
+}
+
+.nightPreview {
+  display: block;
+  max-width: 160px;
+  max-height: 90px;
+  border-radius: 6px;
 }

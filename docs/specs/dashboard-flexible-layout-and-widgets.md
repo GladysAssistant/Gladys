@@ -191,6 +191,8 @@ The signature widget: an illustration (typically the user's house) with live dev
 - `DASHBOARD_BOX_TYPE.HOUSE_VIEW = 'house-view'`, stretching as a _tile_ (A.4).
 - Config:
   - `image`: illustration reference, validated as `gallery:<key>` (bundled) or `asset:<id>` (uploaded);
+  - `night_mode` (optional): on for a new box, set with the first house when its first image is picked; a box saved without it stays off until turned on. It swaps in the night image while the sun is below the horizon at the box's `house` (the shared `house` key, read through `GET /api/v1/house/:house_selector/sun`). Without a house, or when the sun cannot be read (no coordinates), the day image stays. With it off, the box never asks for the sun;
+  - `image_night` (optional): an uploaded night image, `asset:<id>` only (a gallery image brings its own night drawing). Without it, a gallery image uses its bundled night drawing. The pins are shared by both images, so the night image keeps the day image's framing;
   - `pins`: array of `{ x_pct, y_pct, device_feature, label?, icon? }` (max 50, `DASHBOARD_BOX_MAX_ITEMS.HOUSE_VIEW_PINS`, capped in the editor too, see B) — coordinates in percent of the image so it scales freely. In the editor, clicking the image places a pin and an existing pin is moved by dragging it or with the arrow keys. Values render as floating badges in the chips visual family, updated live over websocket, with the icon derived from the feature category.
 - **Image sources**, in order of effort:
   1. **Bundled gallery**: isometric house illustrations shipped with the frontend (`house-solar`, `house-family`, `house-modern`, `apartment`), in one consistent style. The no-Plus, zero-effort path and the showcase of the expected rendering.
@@ -200,7 +202,7 @@ The signature widget: an illustration (typically the user's house) with live dev
   - `POST /api/v1/dashboard_asset/:dashboard_selector` uploads `{ content_type, data }` (base64). Server-side bounds in `dashboard.createAsset`: raster types only (`image/png`, `image/jpeg`, `image/webp`), valid base64, ≤ 4 MB of base64. The route carries a dedicated 6 MB JSON body bound mounted **behind authentication** (`largeJsonBody` route flag) — the global 100 kB bound is untouched.
   - `GET /api/v1/dashboard_asset/:id` returns `content-type;base64,data`, the exact shape of the photo proxy, consumed as a data URI — same access rules as the dashboard (owner or public).
   - Assets are deleted with their dashboard — explicitly by `dashboard.destroy` (production never sets `PRAGMA foreign_keys`, so the declared FK cascade alone would not fire on SQLite). An asset orphaned by replacing a box image lives until then.
-- Optional **night variant** (a second image swapped by sun state): deferred, one additive field when it comes.
+- **Night variant**: driven by the sun only, never by the app's dark mode (which inverts illustrations back, see G). Each gallery illustration ships a night drawing (`<key>-night.svg`, same viewBox, lights on); with the night mode on, the editor previews the gallery half day, half night.
 
 ## E2. New box type: `thermostat`
 

@@ -6,8 +6,12 @@ import get from 'get-value';
 import { WEBSOCKET_MESSAGE_TYPES } from '../../../../../server/utils/constants';
 import { DeviceFeatureCategoriesIcon } from '../../../utils/consts';
 import DeviceFeatureValueText from '../../device/DeviceFeatureValueText';
-import { getGalleryRatio, getGalleryUrl } from './gallery';
+import { getGalleryNightUrl, getGalleryRatio, getGalleryUrl } from './gallery';
 import style from './style.css';
+
+// The night image follows the sun at the box's house: its elevation is read
+// again every 10 minutes, so the swap lags sunset or sunrise by that much at most.
+const SUN_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 
 export const resolveHouseViewImage = async (httpClient, imageRef) => {
   if (!imageRef) {
@@ -24,6 +28,18 @@ export const resolveHouseViewImage = async (httpClient, imageRef) => {
   return null;
 };
 
+// The uploaded night image, else the night drawing of a gallery day image.
+// Never throws: a night image that fails to load (deleted asset) leaves the
+// box on its day image instead of hiding it.
+export const resolveHouseViewNightImage = async (httpClient, box) => {
+  try {
+    return box.image_night ? await resolveHouseViewImage(httpClient, box.image_night) : getGalleryNightUrl(box.image);
+  } catch (e) {
+    console.error(e);
+    return null;
+  }
+};
+
 export const getPinIcon = (pin, feature) => {
   if (pin.icon) {
     return pin.icon;
@@ -38,6 +54,8 @@ export const getPinIcon = (pin, feature) => {
 };
 
 class HouseViewBox extends Component {
+  sunRequestId = 0;
+
   refreshData = async () => {
     try {
       const imageRef = this.props.box.image;
@@ -54,6 +72,41 @@ class HouseViewBox extends Component {
       this.setState({ error: true });
     }
     await this.getPinFeatures();
+  };
+
+  // The night image loads on its own, and only with the night mode on: a slow
+  // night asset never holds back the day image or the pins.
+  refreshNightImage = async () => {
+    const { box } = this.props;
+    const nightImageUrl = box.night_mode ? await resolveHouseViewNightImage(this.props.httpClient, box) : null;
+    this.setState({ nightImageUrl });
+  };
+
+  // Night when the sun is below the horizon at the house. With the night mode
+  // off, without a night image or a house, or when the sun cannot be read, the
+  // day image stays.
+  refreshSunState = async () => {
+    // A sun answer for an earlier house or night mode must not land after the
+    // box changed (same request id guard as the sun box).
+    this.sunRequestId += 1;
+    const { sunRequestId } = this;
+    const { box } = this.props;
+    const hasNightImage = box.image_night || getGalleryNightUrl(box.image);
+    if (!box.night_mode || !hasNightImage || !box.house) {
+      this.setState({ night: false });
+      return;
+    }
+    try {
+      const sunState = await this.props.httpClient.get(`/api/v1/house/${box.house}/sun`);
+      if (sunRequestId === this.sunRequestId) {
+        this.setState({ night: sunState.elevation < 0 });
+      }
+    } catch (e) {
+      console.error(e);
+      if (sunRequestId === this.sunRequestId) {
+        this.setState({ night: false });
+      }
+    }
   };
 
   handleImageLoad = event => {
@@ -103,6 +156,9 @@ class HouseViewBox extends Component {
 
   componentDidMount() {
     this.refreshData();
+    this.refreshNightImage();
+    this.refreshSunState();
+    this.sunInterval = setInterval(this.refreshSunState, SUN_REFRESH_INTERVAL_MS);
     this.props.session.dispatcher.addListener(
       WEBSOCKET_MESSAGE_TYPES.DEVICE.NEW_STATE,
       this.updateDeviceStateWebsocket
@@ -110,20 +166,41 @@ class HouseViewBox extends Component {
   }
 
   componentDidUpdate(previousProps) {
-    if (previousProps.box.image !== this.props.box.image || previousProps.box.pins !== this.props.box.pins) {
+    const { box } = this.props;
+    if (previousProps.box.image !== box.image || previousProps.box.pins !== box.pins) {
       this.refreshData();
+    }
+    if (
+      previousProps.box.image !== box.image ||
+      previousProps.box.image_night !== box.image_night ||
+      previousProps.box.night_mode !== box.night_mode
+    ) {
+      this.refreshNightImage();
+    }
+    if (
+      previousProps.box.house !== box.house ||
+      previousProps.box.image !== box.image ||
+      previousProps.box.image_night !== box.image_night ||
+      previousProps.box.night_mode !== box.night_mode
+    ) {
+      this.refreshSunState();
     }
   }
 
   componentWillUnmount() {
+    clearInterval(this.sunInterval);
+    this.sunRequestId += 1;
     this.props.session.dispatcher.removeListener(
       WEBSOCKET_MESSAGE_TYPES.DEVICE.NEW_STATE,
       this.updateDeviceStateWebsocket
     );
   }
 
-  render(props, { imageUrl, imageRatio, featuresBySelector, error }) {
+  render(props, { imageUrl, nightImageUrl, night, imageRatio, featuresBySelector, error }) {
     const boxTitle = props.box.name;
+    // night_mode is checked again here: a sun answer still in flight when the
+    // night mode is turned off must not bring the night image back
+    const shownImageUrl = night && props.box.night_mode && nightImageUrl ? nightImageUrl : imageUrl;
     const pins = props.box.pins || [];
     return (
       <div class="card">
@@ -143,9 +220,9 @@ class HouseViewBox extends Component {
               <Text id="dashboard.boxes.house-view.noImage" />
             </div>
           )}
-          {!error && imageUrl && (
+          {!error && shownImageUrl && (
             <div class={style.imageWrapper} style={imageRatio ? `--hv-ratio: ${imageRatio}` : undefined}>
-              <img class={style.image} src={imageUrl} alt={boxTitle || ''} onLoad={this.handleImageLoad} />
+              <img class={style.image} src={shownImageUrl} alt={boxTitle || ''} onLoad={this.handleImageLoad} />
               {pins.map(pin => {
                 const feature = featuresBySelector && featuresBySelector[pin.device_feature];
                 return (
