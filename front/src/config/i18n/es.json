@@ -4441,7 +4441,7 @@
         "bridgedDevices": "Dispositivos del puente",
         "reachable": "Accesible",
         "unreachable": "No accesible",
-        "unavailableNotice": "Este nodo ya no responde: sus dispositivos no están disponibles. Comprueba que está alimentado y al alcance de su red.",
+        "unavailableNotice": "Este nodo ya no responde: sus dispositivos no están disponibles. Comprueba que está alimentado y al alcance de su red. La información que aparece a continuación es la última conocida.",
         "cachedNotice": "El nodo no está conectado ahora mismo: los valores mostrados son los últimos conocidos.",
         "loadError": "No se pudo cargar la información de este nodo.",
         "identify": "Identificar",

@@ -4372,7 +4372,7 @@
         "bridgedDevices": "Appareils du pont",
         "reachable": "Joignable",
         "unreachable": "Injoignable",
-        "unavailableNotice": "Ce nœud ne répond plus : ses appareils sont indisponibles. Vérifiez qu'il est alimenté et à portée de son réseau.",
+        "unavailableNotice": "Ce nœud ne répond plus : ses appareils sont indisponibles. Vérifiez qu'il est alimenté et à portée de son réseau. Les informations ci-dessous sont les dernières connues.",
         "cachedNotice": "Le nœud n'est pas connecté pour le moment : les valeurs affichées sont les dernières connues.",
         "loadError": "Les informations de ce nœud n'ont pas pu être chargées.",
         "identify": "Identifier",

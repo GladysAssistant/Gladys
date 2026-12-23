@@ -4441,7 +4441,7 @@
         "bridgedDevices": "Devices of the bridge",
         "reachable": "Reachable",
         "unreachable": "Unreachable",
-        "unavailableNotice": "This node no longer answers: its devices are unavailable. Check that it is powered and within range of its network.",
+        "unavailableNotice": "This node no longer answers: its devices are unavailable. Check that it is powered and within range of its network. The information below is the last known.",
         "cachedNotice": "The node is not connected right now: the values shown are the last known ones.",
         "loadError": "The information of this node could not be loaded.",
         "identify": "Identify",

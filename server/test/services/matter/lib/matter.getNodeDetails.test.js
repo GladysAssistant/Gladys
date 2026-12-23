@@ -281,6 +281,48 @@ describe('Matter.getNodeDetails', () => {
     expect(details.capabilities).to.deep.equal({ identify: false, share: false });
   });
 
+  it('should not give the signal matter.js keeps in cache for an offline Wi-Fi node', async () => {
+    // a bulb cut at the wall switch: matter.js still has the RSSI of the last time it was powered
+    node.isConnected = false;
+    matterHandler.nodeStatuses.set('1234', { status: 'disconnected', since: new Date(), available: false });
+    const details = await matterHandler.getNodeDetails(1234n);
+    expect(details).to.deep.include({ live: false, available: false });
+    // the rest of the network is what is remembered of the node
+    expect(details.network).to.deep.equal({
+      type: 'wifi',
+      power_source: 'mains',
+      rssi: null,
+      signal_quality: null,
+      thread_role: null,
+      thread_channel: null,
+      ip_addresses: ['192.168.1.20'],
+    });
+  });
+
+  it('should not give the signal matter.js keeps in cache for an offline Thread node', async () => {
+    node.isConnected = false;
+    node.deviceInformation = { threadActive: true };
+    rootClusterClients.push([
+      ThreadNetworkDiagnostics.Complete.id,
+      {
+        name: 'ThreadNetworkDiagnostics',
+        attributes: {
+          routingRole: attribute(3),
+          channel: attribute(15),
+          neighborTable: attribute([{ lastRssi: -72, lqi: 3, isChild: false }]),
+        },
+      },
+    ]);
+    const { network } = await matterHandler.getNodeDetails(1234n);
+    expect(network).to.deep.include({
+      type: 'thread',
+      rssi: null,
+      signal_quality: null,
+      thread_role: 'end-device',
+      thread_channel: 15,
+    });
+  });
+
   it('should give no controllers when the fabrics can not be read', async () => {
     rootClusterClients[2][1].attributes.fabrics = { get: fake.rejects(new Error('timeout')) };
     rootClusterClients[1][1].attributes.rssi = attribute(null);

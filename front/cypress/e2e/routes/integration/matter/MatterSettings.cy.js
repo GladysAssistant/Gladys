@@ -192,12 +192,18 @@ describe('Matter settings', () => {
     cy.visit('/dashboard/integration/device/matter/settings');
     cy.contains('[data-cy=matter-node-row]', 'Living room plug').click();
     cy.wait('@getDetails');
+    cy.get('[data-cy=matter-node-network]').should('contain', '-58 dBm');
     cy.waitForWebSocket();
     cy.sendWebSocket({
       type: 'matter.node-status-changed',
       payload: { node_id: '1', status: 'disconnected', available: false, unreachable_device_paths: [] }
     });
     cy.get('[data-cy=matter-node-unavailable]').should('be.visible');
+    // the signal read while it was connected goes away, the rest of the network stays
+    cy.get('[data-cy=matter-node-network]')
+      .should('contain', '192.168.1.20')
+      .and('not.contain', '-58 dBm')
+      .and('not.contain', i18n.integration.matter.node.network.signal);
     // its devices follow
     cy.get('[data-cy=matter-node-gladys-device]').each(row =>
       cy.wrap(row).should('contain', i18n.integration.matter.device.unavailable)

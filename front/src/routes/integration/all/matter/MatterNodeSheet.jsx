@@ -213,8 +213,9 @@ class MatterNodeSheet extends Component {
     this.props.onDecommission(this.props.node, deleteGladysDevices);
   };
 
-  renderNetwork(network) {
-    const signal = network.signal_quality && (
+  renderNetwork(network, status) {
+    // the node may go offline while the sheet is open: the signal read before is no longer true
+    const signal = status.available !== false && network.signal_quality && (
       <span>
         <MobilePill tone={SIGNAL_TONES[network.signal_quality]}>
           <Text id={`integration.matter.node.signal.${network.signal_quality}`} />
@@ -499,7 +500,7 @@ class MatterNodeSheet extends Component {
             </div>
 
             <MobileSectionHeader title={<Text id="integration.matter.node.sections.network" />} />
-            <div class={style.sheetBlock}>{this.renderNetwork(details.network)}</div>
+            <div class={style.sheetBlock}>{this.renderNetwork(details.network, status)}</div>
 
             <MobileSectionHeader title={<Text id="integration.matter.node.sections.controllers" />} />
             <div class={style.sheetBlock}>{this.renderControllers(details.controllers)}</div>
