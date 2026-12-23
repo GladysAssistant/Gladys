@@ -74,6 +74,10 @@ class EditHouseViewBox extends Component {
         content_type: contentType,
         data
       });
+      // the editor closed during the upload: its coordinates may now hold another box
+      if (this.unmounted) {
+        return;
+      }
       const config = { [field]: `asset:${id}` };
       this.props.updateBoxConfig(
         this.props.x,

@@ -123,15 +123,21 @@ describe('Dashboard house-view night image', () => {
   });
 
   it('keeps the day image when the uploaded night image fails to load', () => {
-    cy.intercept('GET', '**/api/v1/house/*/sun', sunReply(-8)).as('sun');
     cy.intercept('GET', '**/api/v1/dashboard_asset/*', { statusCode: 404, body: {} }).as('asset');
+    cy.intercept('GET', '**/api/v1/house/*/sun', sunReply(25)).as('sun');
     openDashboard(true, { image_night: 'asset:7a6b1e2c-3d4f-4a5b-8c9d-0e1f2a3b4c5d' });
     cy.wait(['@asset', '@sun']);
-    // the day drawing, shown instead of the box error: no lit window colour, no night file
     boxImage()
-      .should('be.visible')
       .invoke('attr', 'src')
-      .should('not.match', /house-solar-night|%23ffd27a/);
+      .then(daySrc => {
+        // at night, the failed night image leaves the day image in place of the box error
+        cy.intercept('GET', '**/api/v1/house/*/sun', sunReply(-8)).as('sun');
+        cy.reload();
+        cy.wait(['@asset', '@sun']);
+        boxImage()
+          .should('be.visible')
+          .and('have.attr', 'src', daySrc);
+      });
   });
 
   it('clears the house when the empty option is picked, and still saves', () => {
