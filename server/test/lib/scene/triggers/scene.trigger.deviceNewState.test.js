@@ -1195,6 +1195,94 @@ describe('scene.triggers.deviceNewState', () => {
       }
     });
 
+    it('should run each scene once when two "for_duration" timers of the same feature finish', async () => {
+      const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const minute = 60 * 1000;
+      const addDoorOpenedScene = (selector, duration) =>
+        sceneManager.addScene({
+          selector,
+          active: true,
+          actions: [[{ type: ACTIONS.LIGHT.TURN_ON, devices: ['light-1'] }]],
+          triggers: [
+            {
+              type: EVENTS.DEVICE.NEW_STATE,
+              device_feature: 'garage-door-opening',
+              value: 0,
+              operator: '=',
+              for_duration: duration,
+            },
+          ],
+        });
+      try {
+        const execute = sinon.spy(sceneManager, 'execute');
+        await addDoorOpenedScene('door-opened-1-minute', 1 * minute);
+        await addDoorOpenedScene('door-opened-5-minutes', 5 * minute);
+        sceneManager.checkTrigger({
+          type: EVENTS.DEVICE.NEW_STATE,
+          device_feature: 'garage-door-opening',
+          previous_value: 1,
+          last_value: 0,
+        });
+        // the door sends nothing more: each scene runs once, and no timer is started again
+        clock.tick(60 * minute);
+        expect(execute.args.map(([selector]) => selector)).to.deep.equal([
+          'door-opened-1-minute',
+          'door-opened-5-minutes',
+        ]);
+        expect(sceneManager.checkTriggersDurationTimer.size).to.equal(0);
+      } finally {
+        clock.restore();
+      }
+    });
+
+    it('should not run the triggers without duration again when a "for_duration" timer finishes', async () => {
+      const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const duration = 10 * 60 * 1000;
+      const addTemperatureScene = (selector, triggers) =>
+        sceneManager.addScene({
+          selector,
+          active: true,
+          actions: [[{ type: ACTIONS.LIGHT.TURN_ON, devices: ['light-1'] }]],
+          triggers: triggers.map((trigger) => ({
+            type: EVENTS.DEVICE.NEW_STATE,
+            device_feature: 'temperature',
+            ...trigger,
+          })),
+        });
+      const sendTemperature = (previousValue, lastValue) => {
+        sceneManager.stateManager.setState('deviceFeature', 'temperature', { last_value: lastValue });
+        sceneManager.checkTrigger({
+          type: EVENTS.DEVICE.NEW_STATE,
+          device_feature: 'temperature',
+          previous_value: previousValue,
+          last_value: lastValue,
+        });
+      };
+      try {
+        const execute = sinon.spy(sceneManager, 'execute');
+        const isHot = { operator: '>', value: 25 };
+        await addTemperatureScene('hot', [isHot]);
+        await addTemperatureScene('any-change', [{ operator: 'changed' }]);
+        await addTemperatureScene('hot-now-and-later', [isHot, { ...isHot, for_duration: duration }]);
+        sendTemperature(20, 26);
+        sendTemperature(26, 27);
+        expect(execute.args.map(([selector]) => selector)).to.deep.equal([
+          'hot',
+          'any-change',
+          'hot-now-and-later',
+          'hot',
+          'any-change',
+          'hot-now-and-later',
+        ]);
+        execute.resetHistory();
+        // only the trigger which was waiting runs its scene, once
+        clock.tick(duration);
+        expect(execute.args.map(([selector]) => selector)).to.deep.equal(['hot-now-and-later']);
+      } finally {
+        clock.restore();
+      }
+    });
+
     it('should leave the device empty when the state does not hold it', async () => {
       sceneManager.stateManager.deleteState('deviceById', 'garage-door-id');
       const execute = sinon.spy(sceneManager, 'execute');

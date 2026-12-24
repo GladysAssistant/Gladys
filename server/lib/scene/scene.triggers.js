@@ -91,6 +91,19 @@ const matchDeviceNewState = (self, sceneSelector, event, trigger) => {
     return false;
   }
 
+  const triggerDurationKey = `device.new-state.${sceneSelector}.${event.device_feature}:${trigger.operator}:${trigger.value}`;
+
+  // The end of a "for_duration" timer is not a new state of the device: it only concerns the
+  // trigger which scheduled the timer. The other triggers on the same feature were already
+  // checked when the device sent this state: checking them again would run their scene a
+  // second time, or start again a timer which already finished.
+  if (
+    event.for_duration_finished &&
+    (trigger.for_duration === undefined || event.trigger_duration_key !== triggerDurationKey)
+  ) {
+    return false;
+  }
+
   // "any change" trigger: no value is configured, the trigger fires as soon as the feature
   // reports a value different from the previous one (a device re-sending the same value
   // is not a state change). A change is instantaneous, so `threshold_only` (which only
@@ -104,8 +117,6 @@ const matchDeviceNewState = (self, sceneSelector, event, trigger) => {
   // We verify if both old value and new value validate the rule
   const newValueValidateRule = compare(trigger.operator, event.last_value, trigger.value);
   const previousValueValidateRule = compare(trigger.operator, event.previous_value, trigger.value);
-
-  const triggerDurationKey = `device.new-state.${sceneSelector}.${event.device_feature}:${trigger.operator}:${trigger.value}`;
 
   // If the previous value was validating the rule, and the new value is not
   // We clear any timeout for this trigger
@@ -129,7 +140,7 @@ const matchDeviceNewState = (self, sceneSelector, event, trigger) => {
 
   // If the "for_duration_finished" is here, it means we are
   // checking the state after the timeout
-  if (event.for_duration_finished && triggerDurationKey === event.trigger_duration_key) {
+  if (event.for_duration_finished) {
     logger.info(`Scene trigger device.new-state: Timer for sensor ${event.device_feature} has finished.`);
     clearTimeout(self.checkTriggersDurationTimer.get(triggerDurationKey));
     self.checkTriggersDurationTimer.delete(triggerDurationKey);
