@@ -144,6 +144,9 @@ class Chartbox extends Component {
       });
 
       let series = [];
+      // The unit of each series, as shown in its name: a chart of several units gives each one
+      // its own y axis
+      let seriesUnits;
 
       if (this.props.box.chart_type === 'timeline') {
         const serie0 = {
@@ -188,6 +191,7 @@ class Chartbox extends Component {
         series.push(serie1);
         series.push(serie0);
       } else {
+        seriesUnits = [];
         series = data.map((oneFeature, index) => {
           const oneUnit = unitsByFeature[index];
           // Convert unit display format if necessary (using 0 as a dummy value since we only need the unit)
@@ -200,6 +204,7 @@ class Chartbox extends Component {
             ? deviceFeatureNames[index]
             : getDeviceName(device, deviceFeature);
           const name = oneUnitTranslated ? `${deviceFeatureName} (${oneUnitTranslated})` : deviceFeatureName;
+          seriesUnits[index] = oneUnitTranslated;
           return {
             name,
             data: values.map(dataPoint => {
@@ -216,6 +221,7 @@ class Chartbox extends Component {
       }
       const newState = {
         series,
+        seriesUnits,
         seriesPeriod,
         loading: false,
         initialized: true,
@@ -352,6 +358,7 @@ class Chartbox extends Component {
       initialized,
       loading,
       series,
+      seriesUnits,
       dropdown,
       variation,
       variationDownIsPositive,
@@ -429,6 +436,7 @@ class Chartbox extends Component {
                   <ApexChartComponent
                     key={deviceFeaturesKey}
                     series={series}
+                    y_axis_units={seriesUnits}
                     interval={interval}
                     user={props.user}
                     size="big"
@@ -492,6 +500,7 @@ class Chartbox extends Component {
                   <ApexChartComponent
                     key={deviceFeaturesKey}
                     series={series}
+                    y_axis_units={seriesUnits}
                     interval={interval}
                     user={props.user}
                     size="big"
@@ -516,6 +525,7 @@ class Chartbox extends Component {
             user={props.user}
             dictionary={props.intl.dictionary}
             series={series}
+            seriesUnits={seriesUnits}
             seriesKey={deviceFeaturesKey}
             interval={interval}
             offset={offset}

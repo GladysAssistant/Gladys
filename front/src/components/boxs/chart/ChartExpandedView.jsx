@@ -14,6 +14,7 @@ import {
   getSeriesStats,
   getStatsDecimals,
   getNiceRange,
+  getUnitGroups,
   getSeriesTimeRange,
   fitZoomRange,
   getPinchRange
@@ -249,14 +250,20 @@ class ChartExpandedView extends Component {
     if (
       cache &&
       cache.series === series &&
+      cache.units === this.props.seriesUnits &&
       cache.hiddenSeriesIndexes === hiddenSeriesIndexes &&
       cache.colors.join() === colors.join()
     ) {
       return cache.visible;
     }
     const isVisible = (item, index) => !hiddenSeriesIndexes.includes(index);
-    const visible = { series: series.filter(isVisible), colors: colors.filter(isVisible) };
-    this.visibleCache = { series, colors, hiddenSeriesIndexes, visible };
+    const units = this.props.seriesUnits;
+    const visible = {
+      series: series.filter(isVisible),
+      colors: colors.filter(isVisible),
+      units: Array.isArray(units) ? units.filter(isVisible) : undefined
+    };
+    this.visibleCache = { series, colors, units, hiddenSeriesIndexes, visible };
     return visible;
   };
 
@@ -273,6 +280,9 @@ class ChartExpandedView extends Component {
   // The y axis follows a zoom: fitted on the values of the series shown, over the range zoomed
   // on. Not for the bars, which are stacked: their height is a sum the stats do not hold. The
   // same object is returned as long as nothing changed, like the series.
+  // A chart of several units has one y axis per unit (see ApexChartComponent), each fitted on its
+  // own series, with as many graduations as the first one when it is fitted, since the grid follows
+  // the first axis. An axis that can't be fitted (flat series) is left to ApexCharts (null).
   getYRange = (stats, hiddenSeriesIndexes, zoomRange) => {
     if (!zoomRange || this.props.box.chart_type === 'bar') {
       return null;
@@ -281,10 +291,27 @@ class ChartExpandedView extends Component {
     if (cache && cache.stats === stats && cache.hiddenSeriesIndexes === hiddenSeriesIndexes) {
       return cache.yRange;
     }
-    const visibleStats = stats.filter((oneStats, index) => oneStats && !hiddenSeriesIndexes.includes(index));
-    const min = Math.min(...visibleStats.map(oneStats => oneStats.min));
-    const max = Math.max(...visibleStats.map(oneStats => oneStats.max));
-    const yRange = visibleStats.length > 0 && max > min ? getNiceRange(min, max) : null;
+    const visibleIndexes = stats.map((oneStats, index) => index).filter(index => !hiddenSeriesIndexes.includes(index));
+    const units = this.props.seriesUnits || [];
+    const unitGroups = getUnitGroups(visibleIndexes.map(index => units[index]));
+    const valueRanges = unitGroups.map(group => {
+      const groupStats = group.seriesIndexes.map(position => stats[visibleIndexes[position]]).filter(Boolean);
+      const min = Math.min(...groupStats.map(oneStats => oneStats.min));
+      const max = Math.max(...groupStats.map(oneStats => oneStats.max));
+      return groupStats.length > 0 && max > min ? { min, max } : null;
+    });
+    const [firstRange] = valueRanges;
+    const firstYRange = firstRange ? getNiceRange(firstRange.min, firstRange.max) : null;
+    const yRanges = valueRanges.map((valueRange, index) => {
+      if (index === 0) {
+        return firstYRange;
+      }
+      // as many graduations as the first axis when it is fitted, for the grid; its own otherwise
+      return valueRange
+        ? getNiceRange(valueRange.min, valueRange.max, firstYRange ? firstYRange.tickAmount : undefined)
+        : null;
+    });
+    const yRange = yRanges.length > 1 ? yRanges : firstYRange;
     this.yRangeCache = { stats, hiddenSeriesIndexes, yRange };
     return yRange;
   };
@@ -493,6 +520,7 @@ class ChartExpandedView extends Component {
                   key={seriesKey}
                   series={visible ? visible.series : series}
                   colors={visible ? visible.colors : box.colors}
+                  y_axis_units={visible ? visible.units : undefined}
                   interval={interval}
                   user={user}
                   size="big"
