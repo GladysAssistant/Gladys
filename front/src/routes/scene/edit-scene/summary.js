@@ -6,9 +6,10 @@ import {
   DEVICE_FEATURE_CATEGORIES,
   DEVICE_FEATURE_TYPES
 } from '../../../../../server/utils/constants';
-import { isWildcardValue } from './sceneIntegrations';
+import { SCENE_DECLARATION_KINDS, isWildcardValue, resolveSceneDeclaration } from './sceneIntegrations';
 import getDeviceFeatureValueOptions from '../../../utils/deviceFeatureValueOptions';
 import { getDeviceFeatureName } from '../../../utils/device';
+import { getLocalizedText } from '../../../utils/getLocalizedText';
 import { WEEK_DAYS, getShortDayNames } from '../../../utils/weekDays';
 
 const truncate = (text, maxLength = 60) => {
@@ -27,21 +28,10 @@ const joinParts = parts => {
   return filtered.length > 0 ? filtered.join(' · ') : null;
 };
 
-// The filled parameters of an integration-declared step ("camera: front,
-// label: person, car"), the wildcards left out
-const listDeclaredFields = fields => {
-  if (!fields || typeof fields !== 'object') {
-    return null;
-  }
-  const parts = Object.keys(fields)
-    .filter(key => !isWildcardValue(fields[key]))
-    .map(key => `${key}: ${Array.isArray(fields[key]) ? fields[key].join(', ') : fields[key]}`);
-  return parts.length > 0 ? truncate(parts.join(' · ')) : null;
-};
-
 // What a selector stands for — the first name of a user, the name of a house, a scene, a
 // calendar or an area — once the editor has loaded it (names.users, names.houses…: selector ->
-// name), the raw selector until then (or if it was deleted)
+// name), the raw selector until then (or if it was deleted). A device is named here by its
+// external_id (names.devices), what an integration-declared step stores.
 const nameOf = (names, kind, selector) => {
   if (selector === undefined || selector === null || selector === '') {
     return null;
@@ -95,6 +85,49 @@ const nameVariablesInText = (text, names) => {
     const label = getVariableLabel(reference, names);
     return label === reference ? match : `[${label}]`;
   });
+};
+
+// One value of a declared field as the form of the step shows it: the name of the device or of the
+// house (field.source is the kind of names: 'devices' or 'houses'), the label of an option, yes or
+// no, the text of an action with the labels of its variables. The raw value when nothing names it.
+const formatDeclaredValue = (value, field, kind, dictionary, names, language) => {
+  if (field.source) {
+    return nameOf(names, field.source, value);
+  }
+  if (field.type === 'boolean' && typeof value === 'boolean') {
+    return get(dictionary, value ? 'global.yes' : 'global.no') || String(value);
+  }
+  const option = (field.options || []).find(candidate => candidate.value === value);
+  if (option) {
+    return getLocalizedText(option.label, language) || value;
+  }
+  // the filter of a trigger is compared as it was typed, only an action renders variables
+  return kind === SCENE_DECLARATION_KINDS.action ? nameVariablesInText(String(value), names) : String(value);
+};
+
+// The filled parameters of an integration-declared step ("Camera: Front door · Objects: Person,
+// Car"), the wildcards left out. Until the declarations are loaded (or if the integration is gone),
+// the raw keys and identifiers are shown.
+const listDeclaredFields = (step, kind, sceneIntegrations, dictionary, names, language) => {
+  if (!step.fields || typeof step.fields !== 'object') {
+    return null;
+  }
+  const { declaration } = resolveSceneDeclaration(sceneIntegrations, kind, step);
+  const declaredFields = (declaration && declaration.fields) || [];
+  const template = get(dictionary, 'editScene.externalIntegration.fieldSummary') || '{{label}}: {{value}}';
+  const parts = Object.keys(step.fields)
+    .filter(key => !isWildcardValue(step.fields[key]))
+    .map(key => {
+      const field = declaredFields.find(candidate => candidate.key === key) || {};
+      const label = getLocalizedText(field.label, language) || key;
+      const value = []
+        .concat(step.fields[key])
+        .map(item => formatDeclaredValue(item, field, kind, dictionary, names, language))
+        .join(', ');
+      // functions: a "$&" typed by the user is not a replacement pattern
+      return template.replace('{{label}}', () => label).replace('{{value}}', () => value);
+    });
+  return parts.length > 0 ? truncate(parts.join(' · ')) : null;
 };
 
 const OPERATOR_SYMBOLS = { '!=': '≠', '>=': '≥', '<=': '≤' };
@@ -228,11 +261,22 @@ const formatTimeLimits = (after, before, dictionary) => {
 // the card then only displays the action type label. deviceFeatures maps a
 // feature selector to its { device, feature }, and thermostatSchedules a
 // schedule selector to its name, both null while loading. names holds what the
-// other selectors stand for (users, houses, scenes, calendars, areas) and the
-// variables of the scene (variables, triggersVariables): a summary never shows
-// an identifier when its name is known (docs/specs/scene-editor-mobile.md, C.1).
-// language is the one of the user, for the short names of the days.
-const getActionSummary = (action, dictionary, deviceFeatures, thermostatSchedules, names, language) => {
+// other selectors stand for (users, houses, scenes, calendars, areas, and devices
+// by external_id) and the variables of the scene (variables, triggersVariables): a
+// summary never shows an identifier when its name is known
+// (docs/specs/scene-editor-mobile.md, C.1).
+// language is the one of the user, for the short names of the days and the labels
+// of the manifests. sceneIntegrations holds what the external integrations declare,
+// null while loading.
+const getActionSummary = (
+  action,
+  dictionary,
+  deviceFeatures,
+  thermostatSchedules,
+  names,
+  language,
+  sceneIntegrations
+) => {
   if (!action || !action.type) {
     return null;
   }
@@ -266,7 +310,7 @@ const getActionSummary = (action, dictionary, deviceFeatures, thermostatSchedule
     case ACTIONS.ZIGBEE2MQTT.SEND:
       return truncate(action.topic);
     case ACTIONS.EXTERNAL_INTEGRATION.SCENE_ACTION:
-      return listDeclaredFields(action.fields);
+      return listDeclaredFields(action, SCENE_DECLARATION_KINDS.action, sceneIntegrations, dictionary, names, language);
     case ACTIONS.HTTP.REQUEST:
       return joinParts([action.method ? String(action.method).toUpperCase() : null, truncate(action.url)]);
     case ACTIONS.SCENE.START:
@@ -420,8 +464,9 @@ const getActionSummary = (action, dictionary, deviceFeatures, thermostatSchedule
 };
 
 // Builds a short human-readable summary of a configured trigger, displayed when
-// its card is collapsed. deviceFeatures, names and language: as for getActionSummary.
-const getTriggerSummary = (trigger, dictionary, deviceFeatures, names, language) => {
+// its card is collapsed. deviceFeatures, names, language and sceneIntegrations: as for
+// getActionSummary.
+const getTriggerSummary = (trigger, dictionary, deviceFeatures, names, language, sceneIntegrations) => {
   if (!trigger || !trigger.type) {
     return null;
   }
@@ -500,7 +545,14 @@ const getTriggerSummary = (trigger, dictionary, deviceFeatures, names, language)
     case EVENTS.ENERGY_CONTRACT.PRICE_CHANGED:
       return truncate(trigger.electric_meter || trigger.energy_contract);
     case EVENTS.EXTERNAL_INTEGRATION.SCENE_EVENT:
-      return listDeclaredFields(trigger.fields);
+      return listDeclaredFields(
+        trigger,
+        SCENE_DECLARATION_KINDS.trigger,
+        sceneIntegrations,
+        dictionary,
+        names,
+        language
+      );
     default:
       return null;
   }

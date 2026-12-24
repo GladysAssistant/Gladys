@@ -5700,6 +5700,7 @@
       "variablesAvailable": "Informations transmises aux actions de la scène :",
       "outputsAvailable": "Résultats utilisables dans les étapes suivantes :",
       "variablesHint": "Tapez « {{ » pour insérer une information de la scène, par exemple celles transmises par le déclencheur.",
+      "fieldSummary": "{{label}} : {{value}}",
       "requiredFieldError": "Le champ « {{field}} » de « {{title}} » est obligatoire : il ne peut pas rester vide."
     },
     "searchConditionsPlaceholder": "Rechercher une condition…",
