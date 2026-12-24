@@ -105,6 +105,7 @@ describe('Device.migrate', function Describe() {
     await db.EnergyContract.destroy({ where: { selector: 'migration-energy-contract' } });
     await db.Scene.destroy({ where: { selector: ['migration-scene', 'migration-scene-untouched'] } });
     await db.Dashboard.destroy({ where: { selector: 'migration-dashboard' } });
+    await db.Variable.destroy({ where: { name: 'MATTER_BRIDGE_EXPOSED_DEVICES' } });
     await db.Device.destroy({
       where: { selector: ['migration-source', 'migration-destination', 'migration-child', 'migration-thermostat'] },
     });
@@ -768,6 +769,55 @@ describe('Device.migrate', function Describe() {
       'migration-destination-temp',
     );
     sinonAssert.calledWith(notify, sinon.match({ selector: 'migration-thermostat' }), 'device.update');
+    notify.restore();
+  });
+
+  it('should keep the destination in the devices the Matter bridge exposes, in place of the source', async () => {
+    // A room of its own: the destination is told of the list, not of a new room.
+    await db.Device.update({ room_id: SEEDED_ROOM_ID }, { where: { id: destinationDevice.id } });
+    const exposed = await db.Variable.create({
+      name: 'MATTER_BRIDGE_EXPOSED_DEVICES',
+      value: JSON.stringify(['kitchen-light', 'migration-source', 'migration-destination', 'salon-plug']),
+      service_id: SEEDED_SERVICE_ID,
+    });
+    const notify = sinon.spy(deviceManager, 'notify');
+
+    await deviceManager.migrate('migration-source', {
+      destination_device_selector: 'migration-destination',
+      features_mapping: { 'migration-source-temp': 'migration-destination-temp' },
+    });
+
+    await exposed.reload();
+    // In place of the source, once.
+    expect(JSON.parse(exposed.value)).to.deep.equal(['kitchen-light', 'migration-destination', 'salon-plug']);
+    sinonAssert.calledWith(notify, sinon.match({ selector: 'migration-destination' }), 'device.update');
+    notify.restore();
+  });
+
+  it('should leave alone the lists of exposed devices without the source, and the broken ones', async () => {
+    await db.Device.update({ room_id: SEEDED_ROOM_ID }, { where: { id: destinationDevice.id } });
+    // Without the source, not a list, not JSON, JSON null.
+    const values = ['["kitchen-light"]', '{"migration-source":true}', '["migration-source"', 'null'];
+    const variables = await Promise.all(
+      values.map((value, index) =>
+        db.Variable.create({
+          name: 'MATTER_BRIDGE_EXPOSED_DEVICES',
+          value,
+          service_id: index % 2 === 0 ? SEEDED_SERVICE_ID : destinationService.id,
+          user_id: index < 2 ? null : SEEDED_USER_ID,
+        }),
+      ),
+    );
+    const notify = sinon.spy(deviceManager, 'notify');
+
+    await deviceManager.migrate('migration-source', {
+      destination_device_selector: 'migration-destination',
+      features_mapping: { 'migration-source-temp': 'migration-destination-temp' },
+    });
+
+    await Promise.all(variables.map((variable) => variable.reload()));
+    expect(variables.map(({ value }) => value)).to.deep.equal(values);
+    sinonAssert.neverCalledWith(notify, sinon.match({ selector: 'migration-destination' }), 'device.update');
     notify.restore();
   });
 
