@@ -14,7 +14,7 @@ import { getApexChartLineOptions } from './ApexChartLineOptions';
 import { getApexChartStepLineOptions } from './ApexChartStepLineOptions';
 import { getApexChartTimelineOptions } from './ApexChartTimelineOptions';
 import { createTooltipPositioning } from './apexChartTooltipPositioning';
-import { getUnitGroups } from './chartUtils';
+import { getNiceRange, getUnitGroups } from './chartUtils';
 import mergeArray from '../../../utils/mergeArray';
 
 dayjs.extend(localizedFormat);
@@ -276,9 +276,20 @@ class ApexChartComponent extends Component {
         max: yRange ? yRange.max : undefined,
         tickAmount: yRange ? yRange.tickAmount : undefined
       });
-      options.yaxis = Array.isArray(options.yaxis)
-        ? options.yaxis.map((axis, index) => fitAxis(axis, yRanges[index]))
-        : fitAxis(options.yaxis, yRanges[0]);
+      if (Array.isArray(options.yaxis)) {
+        options.yaxis = options.yaxis.map((axis, index) => fitAxis(axis, yRanges[index]));
+      } else {
+        // ranges fitted per unit on a chart that kept its single axis (a name clash): the axis
+        // spans all of them, so no curve leaves the zoom, or is left to ApexCharts when one unit
+        // has no fitted range
+        let yRange = yRanges[0];
+        if (yRanges.length > 1) {
+          yRange = yRanges.every(Boolean)
+            ? getNiceRange(Math.min(...yRanges.map(range => range.min)), Math.max(...yRanges.map(range => range.max)))
+            : null;
+        }
+        options.yaxis = fitAxis(options.yaxis, yRange);
+      }
     }
     this.addZoomEvents(options);
     this.addHiddenSeriesEvents(options);
@@ -311,14 +322,15 @@ class ApexChartComponent extends Component {
     }
     // ApexCharts ties an axis to its series by name: two series of different units sharing a name
     // could not be told apart, so such a chart keeps its single shared axis
-    const groupOfName = {};
+    // a Map: a series named `constructor` must not find a group on the prototype
+    const groupOfName = new Map();
     const nameClash = unitGroups.some((group, groupIndex) =>
       group.seriesIndexes.some(seriesIndex => {
         const { name } = series[seriesIndex];
-        if (groupOfName[name] !== undefined && groupOfName[name] !== groupIndex) {
+        if (groupOfName.has(name) && groupOfName.get(name) !== groupIndex) {
           return true;
         }
-        groupOfName[name] = groupIndex;
+        groupOfName.set(name, groupIndex);
         return false;
       })
     );
