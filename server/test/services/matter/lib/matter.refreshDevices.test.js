@@ -77,10 +77,11 @@ describe('Matter.refreshDevices', () => {
 
   it('should refresh devices', async () => {
     await matterHandler.refreshDevices();
-    expect(matterHandler.devices).to.have.lengthOf(2);
+    // the endpoint and its child endpoint make one device: they are one product
+    expect(matterHandler.devices).to.have.lengthOf(1);
     expect(matterHandler.nodesMap.size).to.equal(1);
     await matterHandler.refreshDevices();
-    expect(matterHandler.devices).to.have.lengthOf(2);
+    expect(matterHandler.devices).to.have.lengthOf(1);
     expect(matterHandler.nodesMap.size).to.equal(1);
   });
 

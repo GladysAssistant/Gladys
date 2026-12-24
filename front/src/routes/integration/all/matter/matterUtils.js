@@ -1,5 +1,7 @@
 import get from 'get-value';
 
+import { MATTER_REGROUP_ERRORS } from '../../../../../../server/services/matter/utils/constants';
+
 // The endpoint path of a Matter device or feature: `matter:<nodeId>:<devicePath>[:<clusterId>...]`
 export const getNodeIdOfExternalId = externalId => externalId.split(':')[1];
 
@@ -8,6 +10,55 @@ export const getDevicePath = externalId =>
     .split(':')
     .slice(2)
     .join(':');
+
+// The same external_id on another node: a re-paired device has a new node id, its paths do not change
+export const withNodeId = (externalId, nodeId) => {
+  const [prefix, , ...rest] = externalId.split(':');
+  return [prefix, nodeId, ...rest].join(':');
+};
+
+/**
+ * @description The devices of Gladys a paired device regroups. A Gladys device is a product (the
+ * node, or a bridged device), while the devices added before were one per endpoint
+ * (server/services/matter/docs/names-and-nodes.md, A.4): they are the devices, other than the one
+ * the paired device updates or replaces, which hold one of its features — on the node of the
+ * replaced device for a re-paired device.
+ * @param {object} pairedDevice - The paired device.
+ * @param {Array} gladysDevices - The Matter devices of Gladys.
+ * @param {object} [replacedDevice] - The device of Gladys a re-paired device replaces.
+ * @returns {Array} The devices whose features move to the device of the product.
+ * @example
+ * getDevicesToRegroup({ external_id: 'matter:1:1', features }, gladysDevices);
+ */
+export const getDevicesToRegroup = (pairedDevice, gladysDevices, replacedDevice) => {
+  const pairedFeatures = pairedDevice.features || [];
+  const featureExternalIds = new Set(pairedFeatures.map(feature => feature.external_id));
+  if (replacedDevice) {
+    const replacedNodeId = getNodeIdOfExternalId(replacedDevice.external_id);
+    pairedFeatures.forEach(feature => featureExternalIds.add(withNodeId(feature.external_id, replacedNodeId)));
+  }
+  return gladysDevices.filter(
+    gladysDevice =>
+      gladysDevice.external_id !== pairedDevice.external_id &&
+      (!replacedDevice || gladysDevice.external_id !== replacedDevice.external_id) &&
+      (gladysDevice.features || []).some(feature => featureExternalIds.has(feature.external_id))
+  );
+};
+
+// Why the server refused a regroup: nothing was changed
+const REGROUP_ERROR_MESSAGES = {
+  [MATTER_REGROUP_ERRORS.DEVICES_CHANGED]: 'integration.matter.error.regroupDevicesChanged',
+  [MATTER_REGROUP_ERRORS.DEVICE_BUSY]: 'integration.matter.error.regroupDeviceBusy',
+  [MATTER_REGROUP_ERRORS.DUPLICATE_FEATURES]: 'integration.matter.error.regroupDuplicateFeatures',
+  [MATTER_REGROUP_ERRORS.CONTRACTS_OVERLAP]: 'integration.matter.error.regroupContractsOverlap'
+};
+
+// The i18n key of a refusal, undefined for any other error
+export const getRegroupErrorMessage = error => {
+  // a conflict has its message in `error`, the other errors in `message`
+  const data = get(error, 'response.data') || {};
+  return REGROUP_ERROR_MESSAGES[data.error] || REGROUP_ERROR_MESSAGES[data.message];
+};
 
 const isDevicePathUnder = (devicePath, bridgedPath) =>
   devicePath === bridgedPath || devicePath.startsWith(`${bridgedPath}:`);

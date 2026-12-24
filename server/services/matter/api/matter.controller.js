@@ -30,6 +30,21 @@ function isQueryFlagSet(req, name) {
 }
 
 /**
+ * @description Reads the identity of a Gladys device in a body: the device the user saw, which is not
+ * the one of its id anymore once it is re-paired.
+ * @param {object} device - The device of the body.
+ * @returns {object} The id and the external_id of the device.
+ * @example
+ * const { id, external_id } = parseDeviceIdentity(req.body.device);
+ */
+function parseDeviceIdentity(device) {
+  if (!device || typeof device.id !== 'string' || typeof device.external_id !== 'string') {
+    throw new BadParameters('a device must have an id and an external_id');
+  }
+  return { id: device.id, external_id: device.external_id };
+}
+
+/**
  * @description Runs an action on a node, so that its error reaches the user: typed errors keep their
  * status through the error middleware, any other error is sent with its message (the error middleware
  * would send an Error object, which serializes to {}; the status is in the body, Gladys Plus ignores
@@ -75,6 +90,25 @@ module.exports = function MatterController(matterHandler) {
     // with the energy-tracking features of the devices carrying an index (energy-hierarchy.md, F)
     const devices = await matterHandler.getPairedDevices();
     res.json(devices);
+  }
+
+  /**
+   * @api {post} /api/v1/service/matter/regroup Regroup the Gladys devices of a product
+   * @apiName regroupDevices
+   * @apiGroup Matter
+   * @apiBody {object} device - The device to keep, as { id, external_id }.
+   * @apiBody {object[]} devices_to_regroup - The devices whose features move to it, as { id, external_id }.
+   */
+  async function regroupDevices(req, res) {
+    const devicesToRegroup = req.body.devices_to_regroup;
+    if (!Array.isArray(devicesToRegroup) || devicesToRegroup.length === 0) {
+      throw new BadParameters('devices_to_regroup must be a non-empty array of devices');
+    }
+    const device = await matterHandler.regroupDevices(
+      parseDeviceIdentity(req.body.device),
+      devicesToRegroup.map(parseDeviceIdentity),
+    );
+    res.json(device);
   }
 
   /**
@@ -175,6 +209,10 @@ module.exports = function MatterController(matterHandler) {
     'get /api/v1/service/matter/paired-device': {
       authenticated: true,
       controller: asyncMiddleware(getPairedDevices),
+    },
+    'post /api/v1/service/matter/regroup': {
+      authenticated: true,
+      controller: asyncMiddleware(regroupDevices),
     },
     'get /api/v1/service/matter/node': {
       authenticated: true,
