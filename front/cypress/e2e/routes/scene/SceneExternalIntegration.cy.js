@@ -218,7 +218,37 @@ describe('Scene - external integration triggers and actions', () => {
     cy.visit(sceneUrl);
     cy.wait(['@getSceneIntegrations', '@getAllDevices']);
 
-    cy.contains(`Camera: ${CAMERA_EXTERNAL_ID}`).should('be.visible');
+    // the summary of the trigger, then the one of the action
+    cy.contains(`Objects: A person, A car · Camera: ${CAMERA_EXTERNAL_ID}`).should('be.visible');
+    cy.contains(`Flash: Yes · Camera: ${CAMERA_EXTERNAL_ID}`).should('be.visible');
+  });
+
+  it('Should show the text filter of a trigger as it was typed in the summary', () => {
+    const sceneUrl = Cypress.env('integrationSceneUrl');
+    expect(sceneUrl).to.exist;
+    cy.intercept('GET', '**/api/v1/external_integration/scene', SCENE_INTEGRATIONS).as('getSceneIntegrations');
+    cy.intercept('GET', `**/api/v1/service/${SELECTOR}/device`, DEVICES);
+    // the matcher compares the filter literally: naming the variable would show another filter
+    const trigger = {
+      type: 'external-integration.scene-event',
+      integration: SELECTOR,
+      trigger_key: 'object_detected',
+      fields: { zone: '{{triggerEvent.data.label}}' }
+    };
+    const selector = sceneUrl.split('/').pop();
+    cy.intercept('GET', `**/api/v1/scene/${selector}`, {
+      name: 'Integration scene',
+      icon: 'activity',
+      active: true,
+      selector,
+      triggers: [trigger],
+      actions: [[]],
+      tags: []
+    }).as('getScene');
+    cy.visit(sceneUrl);
+    cy.wait(['@getScene', '@getSceneIntegrations']);
+
+    cy.contains('Zone: {{triggerEvent.data.label}}').should('be.visible');
   });
 
   it('Should refuse the save while the declarations cannot be loaded', () => {
@@ -230,6 +260,9 @@ describe('Scene - external integration triggers and actions', () => {
     expect(sceneUrl).to.exist;
     cy.visit(sceneUrl);
     cy.wait('@getSceneIntegrations');
+
+    // without a declaration, the summary shows the stored keys and values
+    cy.contains(`flash: true · camera: ${CAMERA_EXTERNAL_ID}`).should('be.visible');
 
     // the cards wait for the catalog instead of posing as orphans
     cy.contains('editScene.triggers.external-integration.scene-event').click();

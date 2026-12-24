@@ -89,16 +89,20 @@ const nameVariablesInText = (text, names) => {
 
 // One value of a declared field as the form of the step shows it: the name of the device or of the
 // house (field.source is the kind of names: 'devices' or 'houses'), the label of an option, yes or
-// no, a text with the labels of its variables. The raw value when nothing names it.
-const formatDeclaredValue = (value, field, dictionary, names, language) => {
+// no, the text of an action with the labels of its variables. The raw value when nothing names it.
+const formatDeclaredValue = (value, field, kind, dictionary, names, language) => {
   if (field.source) {
     return nameOf(names, field.source, value);
   }
-  if (typeof value === 'boolean') {
+  if (field.type === 'boolean' && typeof value === 'boolean') {
     return get(dictionary, value ? 'global.yes' : 'global.no') || String(value);
   }
   const option = (field.options || []).find(candidate => candidate.value === value);
-  return option ? getLocalizedText(option.label, language) || value : nameVariablesInText(String(value), names);
+  if (option) {
+    return getLocalizedText(option.label, language) || value;
+  }
+  // the filter of a trigger is compared as it was typed, only an action renders variables
+  return kind === SCENE_DECLARATION_KINDS.action ? nameVariablesInText(String(value), names) : String(value);
 };
 
 // The filled parameters of an integration-declared step ("Camera: Front door · Objects: Person,
@@ -118,7 +122,7 @@ const listDeclaredFields = (step, kind, sceneIntegrations, dictionary, names, la
       const label = getLocalizedText(field.label, language) || key;
       const value = []
         .concat(step.fields[key])
-        .map(item => formatDeclaredValue(item, field, dictionary, names, language))
+        .map(item => formatDeclaredValue(item, field, kind, dictionary, names, language))
         .join(', ');
       // functions: a "$&" typed by the user is not a replacement pattern
       return template.replace('{{label}}', () => label).replace('{{value}}', () => value);
