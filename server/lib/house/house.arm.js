@@ -28,6 +28,14 @@ async function arm(selector, disableWaitTime = false) {
     throw new ConflictError('House is already armed');
   }
 
+  // While a house is arming, its alarm mode is still "disarmed" in DB, so the
+  // check above does not see the pending arming. A second arm would overwrite
+  // the timeout entry and leak the first timer, which disarm could no longer
+  // cancel: the alarm would still arm after the user cancelled it.
+  if (this.armingHouseTimeout.has(selector)) {
+    throw new ConflictError('House is already arming');
+  }
+
   // Emit websocket event to tell UI an alarm is arming
   this.event.emit(EVENTS.WEBSOCKET.SEND_ALL, {
     type: WEBSOCKET_MESSAGE_TYPES.ALARM.ARMING,
