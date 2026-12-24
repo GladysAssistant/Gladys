@@ -64,7 +64,7 @@ function formatRawValue(feature) {
       };
     case 'light:binary':
     case 'switch:binary':
-    case 'air-conditioning':
+    case 'air-conditioning:binary':
       return {
         value: feature.last_value === 0 ? 'off' : 'on',
         unit: null,
