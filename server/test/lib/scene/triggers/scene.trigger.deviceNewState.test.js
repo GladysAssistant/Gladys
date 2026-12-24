@@ -1235,6 +1235,56 @@ describe('scene.triggers.deviceNewState', () => {
       }
     });
 
+    it('should cancel a "for_duration" timer when the timer of another scene finds its condition no longer valid', async () => {
+      const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const minute = 60 * 1000;
+      const addTemperatureScene = (selector, value, duration) =>
+        sceneManager.addScene({
+          selector,
+          active: true,
+          actions: [[{ type: ACTIONS.LIGHT.TURN_ON, devices: ['light-1'] }]],
+          triggers: [
+            {
+              type: EVENTS.DEVICE.NEW_STATE,
+              device_feature: 'temperature',
+              operator: '>',
+              value,
+              for_duration: duration,
+            },
+          ],
+        });
+      const setTemperature = (value) =>
+        sceneManager.stateManager.setState('deviceFeature', 'temperature', { last_value: value });
+      const sendTemperature = (previousValue, lastValue) => {
+        setTemperature(lastValue);
+        sceneManager.checkTrigger({
+          type: EVENTS.DEVICE.NEW_STATE,
+          device_feature: 'temperature',
+          previous_value: previousValue,
+          last_value: lastValue,
+        });
+      };
+      try {
+        const execute = sinon.spy(sceneManager, 'execute');
+        await addTemperatureScene('above-10', 10, 1 * minute);
+        await addTemperatureScene('above-20', 20, 5 * minute);
+        sendTemperature(5, 30);
+        // a state sent with its date changes the value without checking the triggers
+        setTemperature(15);
+        clock.tick(2 * minute);
+        expect(execute.args.map(([selector]) => selector)).to.deep.equal(['above-10']);
+        execute.resetHistory();
+        // above 20 again: the 5 minutes start again from here
+        sendTemperature(15, 30);
+        clock.tick(4 * minute);
+        expect(execute.args.map(([selector]) => selector)).to.not.include('above-20');
+        clock.tick(1 * minute);
+        expect(execute.args.map(([selector]) => selector)).to.include('above-20');
+      } finally {
+        clock.restore();
+      }
+    });
+
     it('should not run the triggers without duration again when a "for_duration" timer finishes', async () => {
       const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       const duration = 10 * 60 * 1000;

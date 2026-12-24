@@ -97,12 +97,9 @@ const matchDeviceNewState = (self, sceneSelector, event, trigger) => {
   // trigger which scheduled the timer. The other triggers on the same feature were already
   // checked when the device sent this state: checking them again would run their scene a
   // second time, or start again a timer which already finished.
-  if (
+  const isTimerOfAnotherTrigger =
     event.for_duration_finished &&
-    (trigger.for_duration === undefined || event.trigger_duration_key !== triggerDurationKey)
-  ) {
-    return false;
-  }
+    (trigger.for_duration === undefined || event.trigger_duration_key !== triggerDurationKey);
 
   // "any change" trigger: no value is configured, the trigger fires as soon as the feature
   // reports a value different from the previous one (a device re-sending the same value
@@ -111,7 +108,7 @@ const matchDeviceNewState = (self, sceneSelector, event, trigger) => {
   // condition to hold) have nothing to hold on to: they are ignored, and no timer is
   // scheduled. The UI hides both options in that mode.
   if (trigger.operator === ANY_CHANGE_OPERATOR) {
-    return compare(trigger.operator, event.last_value, event.previous_value);
+    return !isTimerOfAnotherTrigger && compare(trigger.operator, event.last_value, event.previous_value);
   }
 
   // We verify if both old value and new value validate the rule
@@ -126,6 +123,10 @@ const matchDeviceNewState = (self, sceneSelector, event, trigger) => {
     );
     clearTimeout(self.checkTriggersDurationTimer.get(triggerDurationKey));
     self.checkTriggersDurationTimer.delete(triggerDurationKey);
+  }
+
+  if (isTimerOfAnotherTrigger) {
+    return false;
   }
 
   if (trigger.for_duration === undefined) {
