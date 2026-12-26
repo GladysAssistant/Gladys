@@ -3,9 +3,15 @@ const dayjs = require('dayjs');
 const db = require('../../../models');
 
 const { NotFoundError, BadParameters } = require('../../../utils/coreErrors');
-const { DEVICE_FEATURE_CATEGORIES, DEVICE_FEATURE_TYPES, DEVICE_FEATURE_UNITS } = require('../../../utils/constants');
+const {
+  DEVICE_FEATURE_CATEGORIES,
+  DEVICE_FEATURE_TYPES,
+  DEVICE_FEATURE_UNITS,
+  ENERGY_CONTRACT_DIRECTIONS,
+} = require('../../../utils/constants');
 const { DEFAULT_ENERGY_PERIOD_START_DAY, parseEnergyPeriodStartDay } = require('../../../utils/energyPeriod');
 const { computeFixedCharges } = require('../../energy-contract/contract.fixedCharges');
+const { getLocalContext } = require('../../energy-contract/tariff.time');
 
 /**
  * @description Build the query grouping device feature states by a date expression.
@@ -155,6 +161,39 @@ async function getSubscriptionValues(electricMeterDeviceId, fromDate, toDate, gr
 }
 
 /**
+ * @description The currency the costs of a meter are in over a date range: the costs are computed
+ * from the prices of the meter's contracts, whatever the unit stored on the cost feature. When
+ * several contracts cover the range, the most recent one already started wins. The euro keeps its
+ * historical device feature unit (`euro`), any other currency is the ISO 4217 code of the contract.
+ * @param {string} electricMeterDeviceId - The root meter.
+ * @param {Date} fromDate - Start date of the range.
+ * @param {Date} toDate - End date of the range (excluded).
+ * @returns {Promise<string|null>} The currency unit, null when no contract covers the range.
+ * @example
+ * await getContractCurrencyUnit('meter-id', new Date('2023-01-01'), new Date('2023-01-31')); // 'CHF'
+ */
+async function getContractCurrencyUnit(electricMeterDeviceId, fromDate, toDate) {
+  const contracts = await db.EnergyContract.findAll({
+    attributes: ['currency', 'timezone', 'valid_from', 'valid_to'],
+    where: { electric_meter_device_id: electricMeterDeviceId, direction: ENERGY_CONTRACT_DIRECTIONS.CONSUMPTION },
+    order: [['valid_from', 'DESC']],
+  });
+  const startMs = fromDate.getTime();
+  // a range ending in the future (the current month or year) has no cost yet after now: a contract
+  // scheduled later in the range did not price anything
+  const endMs = Math.max(startMs, Math.min(toDate.getTime() - 1, Date.now()));
+  const contract = contracts.find(
+    (c) =>
+      c.valid_from <= getLocalContext(endMs, c.timezone).date &&
+      (c.valid_to === null || c.valid_to >= getLocalContext(startMs, c.timezone).date),
+  );
+  if (!contract) {
+    return null;
+  }
+  return contract.currency === 'EUR' ? DEVICE_FEATURE_UNITS.EURO : contract.currency;
+}
+
+/**
  * @description Get electricity consumption by date.
  * @param {Array<string>} selectors - Device selector.
  * @param {object} options - Options object.
@@ -179,6 +218,21 @@ async function getConsumptionByDates(selectors, options = {}) {
     throw new BadParameters('"period_start_day" must be an integer between 1 and 31');
   }
 
+  const getElectricMeterDeviceId = (feature) => {
+    const rootFeature = this.getRootElectricMeterDevice(feature);
+    return rootFeature ? rootFeature.device_id : feature.device_id;
+  };
+
+  // The currency of the meter's contract, else the unit of the cost feature
+  const getCurrencyUnit = async (costFeature) => {
+    const contractCurrencyUnit = await getContractCurrencyUnit(
+      getElectricMeterDeviceId(costFeature),
+      new Date(options.from),
+      new Date(options.to),
+    );
+    return contractCurrencyUnit || costFeature.unit;
+  };
+
   const consumptionResults = await Promise.map(
     selectors,
     async (selector) => {
@@ -187,13 +241,11 @@ async function getConsumptionByDates(selectors, options = {}) {
         throw new NotFoundError('DeviceFeature not found');
       }
 
-      // Store the original cost feature's currency unit before potentially swapping
+      // Store the original cost feature before potentially swapping: its costs give the currency
       const originalCostFeature = deviceFeature;
-      const currencyUnit =
+      const isCostFeature =
         originalCostFeature.category === DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR &&
-        originalCostFeature.type === DEVICE_FEATURE_TYPES.ENERGY_SENSOR.THIRTY_MINUTES_CONSUMPTION_COST
-          ? originalCostFeature.unit
-          : null;
+        originalCostFeature.type === DEVICE_FEATURE_TYPES.ENERGY_SENSOR.THIRTY_MINUTES_CONSUMPTION_COST;
 
       // If display_mode is 'kwh' and this is a cost feature, hot-replace with the consumption feature
       // The cost feature has energy_parent_id pointing to the consumption feature
@@ -279,7 +331,7 @@ async function getConsumptionByDates(selectors, options = {}) {
         deviceFeature: {
           name: deviceFeature.name,
           selector,
-          currency_unit: currencyUnit,
+          currency_unit: isCostFeature ? await getCurrencyUnit(originalCostFeature) : null,
         },
         values,
       };
@@ -295,8 +347,7 @@ async function getConsumptionByDates(selectors, options = {}) {
 
     if (firstFeature) {
       // Get the root electric meter device
-      const rootFeature = this.getRootElectricMeterDevice(firstFeature);
-      const electricMeterDeviceId = rootFeature ? rootFeature.device_id : firstFeature.device_id;
+      const electricMeterDeviceId = getElectricMeterDeviceId(firstFeature);
       const { from, to, group_by: groupBy = 'day' } = options;
       let subscriptionValues = await getSubscriptionValues(
         electricMeterDeviceId,
@@ -334,7 +385,7 @@ async function getConsumptionByDates(selectors, options = {}) {
           },
           deviceFeature: {
             name: contractName,
-            currency_unit: firstFeature.unit,
+            currency_unit: await getCurrencyUnit(firstFeature),
             is_subscription: true,
           },
           values: subscriptionValues,

@@ -16,6 +16,7 @@ import {
   getNextEnergyPeriodStart,
   getPreviousEnergyPeriodStart
 } from '../../../../../server/utils/energyPeriod';
+import { DEVICE_FEATURE_UNITS } from '../../../../../server/utils/constants';
 
 import { fr, de, es } from 'date-fns/locale';
 
@@ -47,6 +48,24 @@ const PERIOD_LABELS = {
 };
 
 const SUBSCRIPTION_COLOR = '#b8c2cc';
+
+// The unit of the costs is the ISO 4217 code of the contract of the meter, or a device feature
+// unit ("euro"). A currency code Intl does not know falls back to the plain code.
+const getCurrencySymbol = (currencyUnit, language) => {
+  if (!currencyUnit || currencyUnit === DEVICE_FEATURE_UNITS.EURO) {
+    return '€';
+  }
+  if (currencyUnit === 'dollar') {
+    return '$';
+  }
+  try {
+    return new Intl.NumberFormat(language, { style: 'currency', currency: currencyUnit })
+      .formatToParts(0)
+      .find(part => part.type === 'currency').value;
+  } catch (e) {
+    return currencyUnit;
+  }
+};
 
 // The period field is only ever a button opening the calendar: a readonly
 // input keeps the mobile on-screen keyboard from popping over the picker.
@@ -409,12 +428,15 @@ class EnergyConsumption extends Component {
     this.setState({ displayMode: mode }, this.refreshData);
   };
 
-  getCurrencySymbol = () => {
-    const { currencyUnit } = this.state;
-    if (currencyUnit === 'dollar') {
-      return '$';
+  getCurrencySymbol = () => getCurrencySymbol(this.state.currencyUnit, this.props.user.language);
+
+  // "12.00€", but "12.00 CHF": a symbol written with letters needs a space
+  getUnitSuffix = () => {
+    if (this.state.displayMode !== DISPLAY_MODES.CURRENCY) {
+      return ' kWh';
     }
-    return '€';
+    const symbol = this.getCurrencySymbol();
+    return /[a-z]/i.test(symbol) ? ` ${symbol}` : symbol;
   };
 
   yAxisFormatter = value => {
@@ -423,8 +445,7 @@ class EnergyConsumption extends Component {
     if (value === null || value === undefined || Number.isNaN(value)) {
       return value;
     }
-    const { displayMode } = this.state;
-    const unit = displayMode === DISPLAY_MODES.CURRENCY ? this.getCurrencySymbol() : ' kWh';
+    const unit = this.getUnitSuffix();
     if (value === 0) {
       return `0${unit}`;
     }
@@ -437,8 +458,7 @@ class EnergyConsumption extends Component {
     if (value === null || value === undefined || Number.isNaN(value)) {
       return value;
     }
-    const { displayMode } = this.state;
-    const unit = displayMode === DISPLAY_MODES.CURRENCY ? this.getCurrencySymbol() : ' kWh';
+    const unit = this.getUnitSuffix();
     return `${value.toFixed(2)}${unit}`;
   };
 
@@ -591,7 +611,7 @@ class EnergyConsumption extends Component {
                 class={cx('btn btn-sm', { active: displayMode === DISPLAY_MODES.CURRENCY })}
                 onClick={() => this.changeDisplayMode(DISPLAY_MODES.CURRENCY)}
               >
-                <Text id="dashboard.boxes.energyConsumption.currency" />
+                <Text id="dashboard.boxes.energyConsumption.currency" fields={{ currency: this.getCurrencySymbol() }} />
               </button>
               <button
                 type="button"

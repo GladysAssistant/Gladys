@@ -840,7 +840,7 @@
         "year": "Año",
         "month": "Mes",
         "day": "Día",
-        "currency": "Costo (€)",
+        "currency": "Costo ({{currency}})",
         "kwh": "Consumo (kWh)",
         "consumptionCost": "Costo de consumo",
         "totalConsumptionCost": "Costo total de consumo",

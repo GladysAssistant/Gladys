@@ -1125,6 +1125,85 @@ describe('EnergySensorManager.getConsumptionByDates', function Describe() {
     });
   });
 
+  describe('Currency of the contract', () => {
+    const deviceFeatureId = 'ca91dfdf-55b2-4cf8-a58b-99c0fbf6f5e4';
+    const meterFeatureId = 'ca91dfdf-55b2-4cf8-a58b-99c0fbf6f5e6';
+    const meterId = 'da91dfdf-55b2-4cf8-a58b-99c0fbf6f5f1';
+    const week = {
+      from: new Date('2023-10-08T00:00:00.000Z'),
+      to: new Date('2023-10-15T00:00:00.000Z'),
+      group_by: 'day',
+    };
+
+    // a plug, priced by the contract of the meter it is attached to
+    const query = (options) => {
+      const energySensorManager = new EnergySensorManager({
+        get: (type) =>
+          ({
+            deviceFeature: {
+              id: deviceFeatureId,
+              name: 'Plug cost',
+              device_id: 'plug-device',
+              category: 'energy-sensor',
+              type: 'thirty-minutes-consumption-cost',
+              unit: 'euro',
+              energy_parent_id: meterFeatureId,
+            },
+            deviceFeatureById: { id: meterFeatureId, name: 'Meter index', device_id: meterId, unit: 'kilowatt-hour' },
+            deviceById: { name: 'Plug' },
+          }[type]),
+      });
+      return energySensorManager.getConsumptionByDates(['plug-cost'], { ...week, ...options });
+    };
+    const currencyUnits = (results) => results.map((r) => r.deviceFeature.currency_unit);
+
+    beforeEach(async () => {
+      await insertConsumptionStates(deviceFeatureId, 7);
+      await createMeter(meterId, 'currency-meter');
+    });
+
+    afterEach(async () => {
+      await db.EnergyContract.destroy({ where: {} });
+      await db.Device.destroy({ where: { id: createdMeters.splice(0) } });
+    });
+
+    it('should return the currency of the contract of the root meter, subscription included', async () => {
+      await createContract(meterId, { currency: 'CHF' });
+      const results = await query();
+      expect(results).to.have.lengthOf(2);
+      expect(results[0].deviceFeature.is_subscription).to.equal(true);
+      expect(currencyUnits(results)).to.deep.equal(['CHF', 'CHF']);
+      expect(currencyUnits(await query({ display_mode: 'kwh' }))).to.deep.equal(['CHF']);
+    });
+
+    it('should keep the euro unit for a contract in euros', async () => {
+      await createContract(meterId, { currency: 'EUR' });
+      expect(currencyUnits(await query())).to.deep.equal(['euro', 'euro']);
+    });
+
+    it('should use the unit of the cost feature when no consumption contract covers the range', async () => {
+      await createContract(meterId, { selector: 'expired', currency: 'CHF', valid_to: '2023-10-07' });
+      await createContract(meterId, { selector: 'production', currency: 'GBP', direction: 'production' });
+      const results = await query();
+      expect(results[results.length - 1].deviceFeature.currency_unit).to.equal('euro');
+    });
+
+    it('should use the latest contract of the range, but not one still to come', async () => {
+      await createContract(meterId, { selector: 'old', currency: 'GBP', valid_to: '2023-10-09' });
+      await createContract(meterId, {
+        selector: 'current',
+        currency: 'CHF',
+        valid_from: '2023-10-10',
+        valid_to: '2023-10-19',
+      });
+      await createContract(meterId, { selector: 'scheduled', currency: 'USD', valid_from: '2023-10-20' });
+      const month = { from: new Date('2023-10-01T00:00:00.000Z'), to: new Date('2023-11-01T00:00:00.000Z') };
+      expect(currencyUnits(await query(month))).to.deep.equal(['CHF', 'CHF']);
+      // a past range keeps the currency of the contract of that time
+      expect(currencyUnits(await query({ to: new Date('2023-10-10T00:00:00.000Z') }))).to.deep.equal(['GBP', 'GBP']);
+    });
+  });
+
   describe('Billing period start day', () => {
     const DEVICE_FEATURE_ID = 'ca91dfdf-55b2-4cf8-a58b-99c0fbf6f5e7';
 
