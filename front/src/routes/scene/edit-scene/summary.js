@@ -101,8 +101,10 @@ const formatDeclaredValue = (value, field, kind, dictionary, names, language) =>
   if (option) {
     return getLocalizedText(option.label, language) || value;
   }
-  // the filter of a trigger is compared as it was typed, only an action renders variables
-  return kind === SCENE_DECLARATION_KINDS.action ? nameVariablesInText(String(value), names) : String(value);
+  // the server renders variables in the declared texts of an action only: the filter of a trigger is
+  // compared as it was typed
+  const rendersVariables = kind === SCENE_DECLARATION_KINDS.action && field.type === 'string';
+  return rendersVariables ? nameVariablesInText(String(value), names) : String(value);
 };
 
 // The filled parameters of an integration-declared step ("Camera: Front door · Objects: Person,
@@ -124,8 +126,8 @@ const listDeclaredFields = (step, kind, sceneIntegrations, dictionary, names, la
         .concat(step.fields[key])
         .map(item => formatDeclaredValue(item, field, kind, dictionary, names, language))
         .join(', ');
-      // functions: a "$&" typed by the user is not a replacement pattern
-      return template.replace('{{label}}', () => label).replace('{{value}}', () => value);
+      // one pass and a function: neither a "{{value}}" in a label nor a "$&" typed by the user is replaced
+      return template.replace(/\{\{(label|value)\}\}/g, (match, name) => (name === 'label' ? label : value));
     });
   return parts.length > 0 ? truncate(parts.join(' · ')) : null;
 };

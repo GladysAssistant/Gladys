@@ -223,17 +223,22 @@ describe('Scene - external integration triggers and actions', () => {
     cy.contains(`Flash: Yes · Camera: ${CAMERA_EXTERNAL_ID}`).should('be.visible');
   });
 
-  it('Should show the text filter of a trigger as it was typed in the summary', () => {
+  it('Should name the variables only in the text of a declared action in the summaries', () => {
     const sceneUrl = Cypress.env('integrationSceneUrl');
     expect(sceneUrl).to.exist;
     cy.intercept('GET', '**/api/v1/external_integration/scene', SCENE_INTEGRATIONS).as('getSceneIntegrations');
     cy.intercept('GET', `**/api/v1/service/${SELECTOR}/device`, DEVICES);
-    // the matcher compares the filter literally: naming the variable would show another filter
     const trigger = {
       type: 'external-integration.scene-event',
       integration: SELECTOR,
       trigger_key: 'object_detected',
       fields: { zone: '{{triggerEvent.data.label}}' }
+    };
+    const action = {
+      type: 'external-integration.scene-action',
+      integration: SELECTOR,
+      action_key: 'create_snapshot',
+      fields: { caption: '{{triggerEvent.data.label}} seen' }
     };
     const selector = sceneUrl.split('/').pop();
     cy.intercept('GET', `**/api/v1/scene/${selector}`, {
@@ -242,13 +247,17 @@ describe('Scene - external integration triggers and actions', () => {
       active: true,
       selector,
       triggers: [trigger],
-      actions: [[]],
+      actions: [[action, { ...action, action_key: 'removed_action' }]],
       tags: []
     }).as('getScene');
     cy.visit(sceneUrl);
     cy.wait(['@getScene', '@getSceneIntegrations']);
 
+    // the matcher compares the filter literally: naming the variable would show another filter
     cy.contains('Zone: {{triggerEvent.data.label}}').should('be.visible');
+    cy.contains('Caption: [Object type] seen').should('be.visible');
+    // without a declaration, the stored text
+    cy.contains('caption: {{triggerEvent.data.label}} seen').should('be.visible');
   });
 
   it('Should refuse the save while the declarations cannot be loaded', () => {
