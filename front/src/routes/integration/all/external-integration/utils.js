@@ -165,3 +165,14 @@ export const getDeviceTransportMessage = (device, language) => {
     return null;
   }
 };
+
+// The declared field a 422 of the core names, or null when the refusal is not
+// about one of them (ex: the message of an integration that refused an action).
+// The prefix depends on the check that failed: `values.<key>: …` for the action
+// form of a widget; for an action of the Configuration screen,
+// `fields.<key>: …` when the field is missing and `config.<key>: …` when its
+// value is refused by the validation shared with the config_schema.
+export const findRefusedField = (fields, error) => {
+  const match = typeof error === 'string' ? error.match(/^(?:values|fields|config)\.([a-z0-9_]+):/) : null;
+  return (match && (fields || []).find(field => field.key === match[1])) || null;
+};

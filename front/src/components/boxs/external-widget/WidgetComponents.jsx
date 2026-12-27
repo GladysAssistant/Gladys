@@ -7,14 +7,8 @@ import DeviceFeatureValueText from '../../device/DeviceFeatureValueText';
 import ApexChartComponent from '../chart/ApexChartComponent';
 import Modal from '../../../routes/integration/all/external-integration/components/Modal';
 import { ConfigField } from '../../integration/ConfigSchemaForm';
-import {
-  text,
-  formatNumber,
-  formatDate,
-  getUrlDomain,
-  CHART_INTERVAL_MINUTES,
-  findRefusedField
-} from './widgetContentUtils';
+import { text, formatNumber, formatDate, getUrlDomain, CHART_INTERVAL_MINUTES } from './widgetContentUtils';
+import { findRefusedField } from '../../../routes/integration/all/external-integration/utils';
 import style from './style.css';
 
 // semantic colors of the vocabulary -> the accent class of the theme
