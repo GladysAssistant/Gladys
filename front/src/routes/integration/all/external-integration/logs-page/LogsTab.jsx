@@ -2,6 +2,7 @@ import { Text, Localizer } from 'preact-i18n';
 import cx from 'classnames';
 
 import { RequestStatus } from '../../../../../utils/consts';
+import { showLogsInLocalTime } from '../../../../../utils/logsLocalTime';
 import style from './style.css';
 
 const LogsTab = ({ logs, logsStatus, getLogs, subContainers = [], selectedContainer, selectContainer }) => (
@@ -56,7 +57,7 @@ const LogsTab = ({ logs, logsStatus, getLogs, subContainers = [], selectedContai
               <Text id="integration.externalIntegration.logs.empty" />
             </div>
           )}
-          {logs && <pre class={style.logs}>{logs}</pre>}
+          {logs && <pre class={style.logs}>{showLogsInLocalTime(logs)}</pre>}
         </div>
       </div>
     </div>
