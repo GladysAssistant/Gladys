@@ -4580,8 +4580,16 @@
         "modeFeatureLabel": "Mode de fonctionnement (facultatif)",
         "modeFeatureHelp": "Le mode du thermostat réel (arrêt, chauffage, refroidissement, automatique), s'il en expose un — le mode d'une climatisation convient aussi. Sur un thermostat, Gladys le bascule sur Arrêt lorsque le thermostat est arrêté ou qu'un créneau Arrêt s'applique, et le rétablit dès qu'une consigne reprend la main. Le mode d'une climatisation n'a pas d'Arrêt : elle s'arrête par son Alimentation, qu'il faut alors renseigner.",
         "powerFeatureLabel": "Alimentation (facultatif)",
-        "powerFeatureHelp": "L'interrupteur qui allume et éteint l'appareil réel, comme l'alimentation d'une climatisation ou d'une pompe à chaleur. Gladys l'éteint quand le thermostat est arrêté, qu'une fenêtre s'ouvre ou qu'un créneau Arrêt s'applique, et le rallume dès qu'une consigne reprend la main. Nécessaire pour une climatisation, dont le mode n'a pas d'arrêt.",
+        "powerFeatureHelp": "Met en marche ou arrête l'appareil entier, comme une climatisation ou une pompe à chaleur qui régule seule. Elle reste allumée même quand il fait assez chaud : Gladys l'éteint seulement quand le thermostat est arrêté, qu'une fenêtre s'ouvre ou qu'un créneau Arrêt s'applique, et la rallume dès qu'une consigne reprend la main. Nécessaire pour une climatisation, dont le mode n'a pas d'arrêt. Pour commander un poêle ou une chaudière selon la température, utilisez le relais de chauffage ci-dessous.",
         "powerFeatureNeeded": "Le mode d'une climatisation n'a pas d'arrêt : choisissez ici son alimentation, sinon Gladys ne peut pas l'arrêter quand une fenêtre s'ouvre, qu'un créneau Arrêt s'applique ou que le thermostat est arrêté.",
+        "relayFeatureLabel": {
+          "heating": "Relais de chauffage (facultatif)",
+          "cooling": "Relais de climatisation (facultatif)"
+        },
+        "relayFeatureHelp": {
+          "heating": "Seulement si le chauffage est commandé par un module séparé, comme un relais sur un poêle à granulés ou une chaudière. Gladys l'allume quand il fait plus froid que la consigne du thermostat et l'éteint quand il fait assez chaud, d'après le capteur de température choisi plus bas. Il est aussi éteint quand le thermostat est arrêté, qu'une fenêtre s'ouvre ou qu'aucune température n'est disponible. À câbler sur l'entrée thermostat de l'appareil, jamais sur son alimentation électrique.",
+          "cooling": "Seulement si la climatisation est commandée par un module séparé. Gladys l'allume quand il fait plus chaud que la consigne du thermostat et l'éteint quand il fait assez frais, d'après le capteur de température choisi plus bas. Il est aussi éteint quand le thermostat est arrêté, qu'une fenêtre s'ouvre ou qu'aucune température n'est disponible. À câbler sur l'entrée thermostat de l'appareil, jamais sur son alimentation électrique."
+        },
         "mode": {
           "heating": "Chauffage",
           "cooling": "Climatisation"
@@ -4672,6 +4680,7 @@
         "saveError": "Erreur lors de la sauvegarde.",
         "incompleteVirtualError": "Un thermostat virtuel a besoin d’un capteur de température et d’un actionneur (commutateur ou fil pilote) : c’est en lisant l’un et en actionnant l’autre qu’il régule.",
         "incompleteExternalError": "Un thermostat existant a besoin de la consigne du thermostat à piloter.",
+        "incompleteRelayError": "Le relais a besoin d'un capteur de température : Gladys compare la température de la pièce à la consigne pour le commander.",
         "incompletePilotWireError": "Un radiateur à fil pilote a besoin du fil pilote à commander.",
         "pilotWireUnreadError": "Le fil pilote choisi n'a pas pu être lu, l'ordre de repos ne peut donc pas être vérifié : rechargez la page et choisissez-le à nouveau.",
         "invertedRangeError": "La température minimale doit être inférieure à la température maximale.",

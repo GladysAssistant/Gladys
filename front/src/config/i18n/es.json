@@ -4580,8 +4580,16 @@
         "modeFeatureLabel": "Modo de funcionamiento (opcional)",
         "modeFeatureHelp": "El modo del termostato real (apagado, calefacción, refrigeración, auto), si expone alguno — el modo de un aire acondicionado también sirve. En un termostato, Gladys lo pone en Apagado cuando el termostato se detiene o se aplica un tramo Apagado, y lo restablece en cuanto una consigna vuelve a tomar el relevo. El modo de un aire acondicionado no tiene Apagado: se detiene mediante su Alimentación, que entonces hay que indicar.",
         "powerFeatureLabel": "Alimentación (opcional)",
-        "powerFeatureHelp": "El interruptor que enciende y apaga el dispositivo real, como la alimentación de un aire acondicionado o de una bomba de calor. Gladys lo apaga cuando el termostato se detiene, se abre una ventana o se aplica un tramo Apagado, y lo vuelve a encender en cuanto una consigna toma el relevo. Necesario para un aire acondicionado, cuyo modo no tiene apagado.",
+        "powerFeatureHelp": "Enciende o apaga todo el dispositivo, como un aire acondicionado o una bomba de calor que se regula solo. Permanece encendido aunque ya haga suficiente calor: Gladys solo lo apaga cuando el termostato se detiene, se abre una ventana o se aplica un tramo Apagado, y lo vuelve a encender en cuanto una consigna toma el relevo. Necesario para un aire acondicionado, cuyo modo no tiene apagado. Para accionar una estufa o una caldera según la temperatura, usa el relé de calefacción de abajo.",
         "powerFeatureNeeded": "El modo de un aire acondicionado no tiene apagado: elige aquí su alimentación, o Gladys no podrá apagarlo cuando se abra una ventana, se aplique una franja Apagado o se detenga el termostato.",
+        "relayFeatureLabel": {
+          "heating": "Relé de calefacción (opcional)",
+          "cooling": "Relé de refrigeración (opcional)"
+        },
+        "relayFeatureHelp": {
+          "heating": "Solo si la calefacción se acciona mediante un módulo separado, como un relé en una estufa de pellets o una caldera. Gladys lo enciende cuando hace más frío que la consigna del termostato y lo apaga cuando ya hace suficiente calor, según el sensor de temperatura elegido más abajo. También lo apaga cuando el termostato se detiene, se abre una ventana o no hay ninguna temperatura disponible. Conéctalo a la entrada de termostato del aparato, nunca a su alimentación eléctrica.",
+          "cooling": "Solo si la refrigeración se acciona mediante un módulo separado. Gladys lo enciende cuando hace más calor que la consigna del termostato y lo apaga cuando ya hace suficiente fresco, según el sensor de temperatura elegido más abajo. También lo apaga cuando el termostato se detiene, se abre una ventana o no hay ninguna temperatura disponible. Conéctalo a la entrada de termostato del aparato, nunca a su alimentación eléctrica."
+        },
         "mode": {
           "heating": "Calefacción",
           "cooling": "Refrigeración"
@@ -4672,6 +4680,7 @@
         "saveError": "Error al guardar.",
         "incompleteVirtualError": "Un termostato virtual necesita un sensor de temperatura y un actuador (conmutador o hilo piloto): regula leyendo uno y accionando el otro.",
         "incompleteExternalError": "Un termostato existente necesita la consigna del termostato que controla.",
+        "incompleteRelayError": "El relé necesita un sensor de temperatura: Gladys compara la temperatura de la habitación con la consigna para accionarlo.",
         "incompletePilotWireError": "Un radiador con hilo piloto necesita el hilo piloto que se va a controlar.",
         "pilotWireUnreadError": "No se ha podido leer el hilo piloto elegido, así que no se puede comprobar la orden de reposo: recarga la página y vuelve a elegirlo.",
         "invertedRangeError": "La temperatura mínima debe ser inferior a la temperatura máxima.",

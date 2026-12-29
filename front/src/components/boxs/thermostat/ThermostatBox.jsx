@@ -184,7 +184,8 @@ class ThermostatBox extends Component {
 
   // Which feature tells the widget the equipment is running: the switch Gladys
   // drives on a virtual thermostat, the real device's state feature on an
-  // external one. An external thermostat that exposes neither returns null, and
+  // external one — or else the separate relay that heats for it (spec A.0.4).
+  // An external thermostat that has neither returns null, and
   // the widget estimates the state from the setpoint instead.
   //
   // A pilot-wire heater has no contact to read, and the order it carries says
@@ -195,7 +196,7 @@ class ThermostatBox extends Component {
   getRunningStateFeature = () => {
     const cfg = this.state.remoteConfig;
     if (!cfg) return null;
-    if (this.isExternal()) return cfg.state_feature || null;
+    if (this.isExternal()) return cfg.state_feature || cfg.relay_feature || null;
     if (cfg.pilot_wire_feature) return this.isHeaterRegulated() ? null : cfg.operatingStateFeature || null;
     return cfg.switch_feature || null;
   };

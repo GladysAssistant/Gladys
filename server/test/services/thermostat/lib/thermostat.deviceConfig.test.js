@@ -60,6 +60,29 @@ describe('thermostat.deviceConfig - buildParamsConfig', () => {
     expect(config.power_feature).to.equal('ac-power');
   });
 
+  it('should read the heating relay next to the power', () => {
+    const config = buildParamsConfig({
+      params: [
+        { name: 'THERMOSTAT_POWER_FEATURE', value: 'ac-power' },
+        { name: 'THERMOSTAT_RELAY_FEATURE', value: 'stove-relay' },
+      ],
+    });
+    expect(config.power_feature).to.equal('ac-power');
+    expect(config.relay_feature).to.equal('stove-relay');
+  });
+
+  // Named by both, it was switched on as the power and off as the relay every pass.
+  it('should read a switch set as both the power and the relay as the relay only', () => {
+    const config = buildParamsConfig({
+      params: [
+        { name: 'THERMOSTAT_POWER_FEATURE', value: 'stove-relay' },
+        { name: 'THERMOSTAT_RELAY_FEATURE', value: 'stove-relay' },
+      ],
+    });
+    expect(config.power_feature).to.equal(null);
+    expect(config.relay_feature).to.equal('stove-relay');
+  });
+
   it('should read no sensor and no power when the params are absent', () => {
     const config = buildParamsConfig(deviceWithParams({ THERMOSTAT_MODE: 'heating' }));
 

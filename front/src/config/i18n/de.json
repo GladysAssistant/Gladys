@@ -4580,8 +4580,16 @@
         "modeFeatureLabel": "Betriebsmodus (optional)",
         "modeFeatureHelp": "Der Modus des echten Thermostats (aus, heizen, kühlen, automatisch), sofern vorhanden — der Modus einer Klimaanlage funktioniert ebenfalls. Bei einem Thermostat schaltet Gladys ihn auf Aus, wenn das Thermostat gestoppt wird oder ein Aus-Zeitfenster greift, und stellt ihn wieder her, sobald ein Sollwert übernimmt. Der Modus einer Klimaanlage kennt kein Aus: Sie wird über ihre Stromversorgung gestoppt, die dann angegeben werden muss.",
         "powerFeatureLabel": "Stromversorgung (optional)",
-        "powerFeatureHelp": "Der Schalter, der das echte Gerät ein- und ausschaltet, etwa die Stromversorgung einer Klimaanlage oder Wärmepumpe. Gladys schaltet ihn aus, wenn das Thermostat gestoppt wird, ein Fenster geöffnet wird oder ein Aus-Zeitfenster greift, und wieder ein, sobald ein Sollwert übernimmt. Für eine Klimaanlage nötig, deren Modus kein Aus kennt.",
+        "powerFeatureHelp": "Schaltet das gesamte Gerät ein oder aus, etwa eine Klimaanlage oder Wärmepumpe, die selbst regelt. Es bleibt eingeschaltet, auch wenn es warm genug ist: Gladys schaltet es nur aus, wenn das Thermostat gestoppt wird, ein Fenster geöffnet wird oder ein Aus-Zeitfenster greift, und wieder ein, sobald ein Sollwert übernimmt. Für eine Klimaanlage nötig, deren Modus kein Aus kennt. Um einen Ofen oder Heizkessel nach der Temperatur zu schalten, verwenden Sie das Heizrelais unten.",
         "powerFeatureNeeded": "Der Modus einer Klimaanlage kennt kein Aus: Wählen Sie hier ihre Stromversorgung, sonst kann Gladys sie nicht ausschalten, wenn ein Fenster geöffnet wird, ein Aus-Zeitfenster greift oder das Thermostat gestoppt wird.",
+        "relayFeatureLabel": {
+          "heating": "Heizrelais (optional)",
+          "cooling": "Kühlrelais (optional)"
+        },
+        "relayFeatureHelp": {
+          "heating": "Nur wenn die Heizung über ein separates Modul geschaltet wird, etwa ein Relais an einem Pelletofen oder Heizkessel. Gladys schaltet es ein, wenn es kälter ist als der Sollwert des Thermostats, und aus, sobald es warm genug ist, anhand des unten gewählten Temperatursensors. Es wird auch ausgeschaltet, wenn das Thermostat gestoppt wird, ein Fenster geöffnet wird oder keine Temperatur verfügbar ist. An den Thermostateingang des Geräts anschließen, niemals an seine Stromversorgung.",
+          "cooling": "Nur wenn die Kühlung über ein separates Modul geschaltet wird. Gladys schaltet es ein, wenn es wärmer ist als der Sollwert des Thermostats, und aus, sobald es kühl genug ist, anhand des unten gewählten Temperatursensors. Es wird auch ausgeschaltet, wenn das Thermostat gestoppt wird, ein Fenster geöffnet wird oder keine Temperatur verfügbar ist. An den Thermostateingang des Geräts anschließen, niemals an seine Stromversorgung."
+        },
         "mode": {
           "heating": "Heizen",
           "cooling": "Kühlen"
@@ -4672,6 +4680,7 @@
         "saveError": "Beim Speichern ist ein Fehler aufgetreten.",
         "incompleteVirtualError": "Ein virtueller Thermostat braucht einen Temperatursensor und einen Aktor (Schalter oder Steuerleitung): Er regelt, indem er den einen liest und den anderen schaltet.",
         "incompleteExternalError": "Ein vorhandener Thermostat braucht den Sollwert des Thermostats, den er steuert.",
+        "incompleteRelayError": "Das Relais braucht einen Temperatursensor: Gladys vergleicht die Raumtemperatur mit dem Sollwert, um es zu schalten.",
         "incompletePilotWireError": "Ein Heizkörper mit Steuerleitung braucht die zu steuernde Steuerleitung.",
         "pilotWireUnreadError": "Die gewählte Steuerleitung konnte nicht gelesen werden, daher kann der Ruhebefehl nicht geprüft werden: Seite neu laden und sie erneut auswählen.",
         "invertedRangeError": "Die Mindesttemperatur muss unter der Höchsttemperatur liegen.",

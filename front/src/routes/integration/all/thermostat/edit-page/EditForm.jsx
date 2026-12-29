@@ -32,8 +32,8 @@ const PILOT_WIRE_ORDER_OPTIONS = [
   [PILOT_WIRE_MODE.COMFORT, 'comfort']
 ];
 
-const FeatureSelect = ({ value, features, onChange, emptyLabel, ariaLabel }) => (
-  <select class="form-control" value={value} onChange={onChange} aria-label={ariaLabel}>
+const FeatureSelect = ({ id, value, features, onChange, emptyLabel, ariaLabel }) => (
+  <select id={id} class="form-control" value={value} onChange={onChange} aria-label={ariaLabel}>
     <option value="">{emptyLabel}</option>
     {features &&
       features.map(f => (
@@ -108,6 +108,7 @@ const SaveError = ({ status, reason }) =>
     <div class="alert alert-danger">
       {reason === 'incompleteVirtual' && <Text id="integration.thermostat.edit.incompleteVirtualError" />}
       {reason === 'incompleteExternal' && <Text id="integration.thermostat.edit.incompleteExternalError" />}
+      {reason === 'incompleteRelay' && <Text id="integration.thermostat.edit.incompleteRelayError" />}
       {reason === 'incompletePilotWire' && <Text id="integration.thermostat.edit.incompletePilotWireError" />}
       {reason === 'pilotWireUnread' && <Text id="integration.thermostat.edit.pilotWireUnreadError" />}
       {reason === 'invertedRange' && <Text id="integration.thermostat.edit.invertedRangeError" />}
@@ -128,6 +129,9 @@ const EditForm = ({ ...props }) => {
   const isExternalThermostat = thermostatType === 'external';
   const isPilotWireThermostat = thermostatType === 'pilot-wire';
   const isVirtualThermostat = thermostatType === 'virtual';
+  // A separate relay heats for the real thermostat, and Gladys regulates it on
+  // the room sensor like the switch of a virtual one (spec A.0.4).
+  const hasRelay = isExternalThermostat && !!props.thermostatEditRelayFeature;
   // A pilot-wire heater only heats, on either of its types: cooling is neither
   // offered nor shown.
   const hasPilotWire = isPilotWireThermostat || (isVirtualThermostat && !!props.thermostatEditPilotWireFeature);
@@ -205,7 +209,7 @@ const EditForm = ({ ...props }) => {
   // A real thermostat runs its own heuristic and drives its own heater: Gladys
   // only writes the setpoint its schedule resolves. Hysteresis, TPI and the
   // switch are therefore hidden — offering them would suggest Gladys regulates
-  // a device that regulates itself.
+  // a device that regulates itself — unless Gladys switches its heating relay.
   const switchChoices = pickable(props.switchFeatures, keep(props.thermostatEditSwitchFeature));
   const pilotWireChoices = pickable(props.pilotWireFeatures, keep(props.thermostatEditPilotWireFeature));
   // A pilot-wire heater regulating itself takes no temperature: each preset
@@ -681,7 +685,7 @@ const EditForm = ({ ...props }) => {
                     <FeatureSelect
                       value={props.thermostatEditPowerFeature || ''}
                       features={pickable(props.powerFeatures, keep(props.thermostatEditPowerFeature))}
-                      onChange={e => props.updateThermostatField('thermostatEditPowerFeature', e.target.value)}
+                      onChange={e => props.updateThermostatExternalSwitch('thermostatEditPowerFeature', e.target.value)}
                       emptyLabel={<Text id="global.emptySelectOption" />}
                     />
                   </Localizer>
@@ -692,6 +696,29 @@ const EditForm = ({ ...props }) => {
                   )}
                   <small class="form-text text-muted">
                     <Text id="integration.thermostat.edit.powerFeatureHelp" />
+                  </small>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" htmlFor="thermostat-relay-feature">
+                    <Text id={`integration.thermostat.edit.relayFeatureLabel.${modeSuffix}`} />
+                  </label>
+                  <Localizer>
+                    <FeatureSelect
+                      id="thermostat-relay-feature"
+                      value={props.thermostatEditRelayFeature || ''}
+                      features={pickable(props.powerFeatures, keep(props.thermostatEditRelayFeature))}
+                      onChange={e => props.updateThermostatExternalSwitch('thermostatEditRelayFeature', e.target.value)}
+                      emptyLabel={<Text id="global.emptySelectOption" />}
+                    />
+                  </Localizer>
+                  {hasRelay && (props.thermostatEditTemperatureFeatures || []).length === 0 && (
+                    <div class="alert alert-warning mt-2 mb-0">
+                      <Text id="integration.thermostat.edit.incompleteRelayError" />
+                    </div>
+                  )}
+                  <small class="form-text text-muted">
+                    <Text id={`integration.thermostat.edit.relayFeatureHelp.${modeSuffix}`} />
                   </small>
                 </div>
               </div>
@@ -825,12 +852,13 @@ const EditForm = ({ ...props }) => {
                 all have working defaults, and putting them ahead of the sensor
                 and the actuator buried the two fields that decide whether the
                 thermostat regulates at all. A real thermostat runs its own
-                heuristic, so none of this applies to it — nor to a pilot-wire
+                heuristic, so none of this applies to it, unless Gladys switches
+                a separate relay for it — nor to a pilot-wire
                 heater left to regulate on its own.
 
                 The unit and the bounds stay out of the fold below: they are the
                 thermostat's own, external ones included. */}
-            {isVirtualThermostat && (
+            {(isVirtualThermostat || hasRelay) && (
               <details class={cx('mb-3', style.tuningDetails)}>
                 {/* With a chevron: styled as a form-label alone, the summary
                     looked like a plain heading and nothing said it opened. */}

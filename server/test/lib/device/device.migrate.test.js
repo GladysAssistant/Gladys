@@ -778,7 +778,10 @@ describe('Device.migrate', function Describe() {
         selector: 'migration-pilot-wire-thermostat',
         external_id: 'thermostat:migration-pilot-wire',
         service_id: SEEDED_SERVICE_ID,
-        params: [{ name: 'THERMOSTAT_PILOT_WIRE_FEATURE', value: 'migration-source-binary' }],
+        params: [
+          { name: 'THERMOSTAT_PILOT_WIRE_FEATURE', value: 'migration-source-binary' },
+          { name: 'THERMOSTAT_RELAY_FEATURE', value: 'migration-source-binary' },
+        ],
       },
       { include: [{ model: db.DeviceParam, as: 'params' }] },
     );
@@ -788,10 +791,11 @@ describe('Device.migrate', function Describe() {
       features_mapping: { 'migration-source-binary': 'migration-destination-binary' },
     });
 
-    const param = await db.DeviceParam.findOne({
-      where: { device_id: thermostat.id, name: 'THERMOSTAT_PILOT_WIRE_FEATURE' },
-    });
-    expect(param.value).to.equal('migration-destination-binary');
+    const params = await db.DeviceParam.findAll({ where: { device_id: thermostat.id }, raw: true });
+    expect(params.map((param) => param.value)).to.deep.equal([
+      'migration-destination-binary',
+      'migration-destination-binary',
+    ]);
   });
 
   // A thermostat may watch several windows and average several probes, stored as

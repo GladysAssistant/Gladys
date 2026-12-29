@@ -79,6 +79,11 @@ function buildParamsConfig(device) {
   const savedMin = toNumber(getParam('THERMOSTAT_MIN_TEMP'), defaultRange.min);
   const savedMax = toNumber(getParam('THERMOSTAT_MAX_TEMP'), defaultRange.max);
   const tempRange = savedMin < savedMax ? { min: savedMin, max: savedMax } : defaultRange;
+  // One switch cannot be both the power and the heating relay (A.0.4): every
+  // pass would switch it on as the power, then off as the relay of a warm room.
+  // The relay is the one that says whether to heat, so it wins.
+  const relayFeature = getParam('THERMOSTAT_RELAY_FEATURE') || null;
+  const powerFeature = getParam('THERMOSTAT_POWER_FEATURE') || null;
   return {
     temperature_features: temperatureFeatures,
     humidity_feature: getParam('THERMOSTAT_HUMIDITY_FEATURE') || null,
@@ -107,7 +112,10 @@ function buildParamsConfig(device) {
     target_feature: getParam('THERMOSTAT_TARGET_FEATURE') || null,
     state_feature: getParam('THERMOSTAT_STATE_FEATURE') || null,
     mode_feature: getParam('THERMOSTAT_MODE_FEATURE') || null,
-    power_feature: getParam('THERMOSTAT_POWER_FEATURE') || null,
+    power_feature: powerFeature === relayFeature ? null : powerFeature,
+    // The separate relay that does the heating when the real thermostat has no
+    // contact of its own to it (A.0.4): Gladys switches it on the room sensor.
+    relay_feature: relayFeature,
     // One opening sensor or several (A.1.1): any of them open stops the heating.
     window_features: parseSelectorList(getParam('THERMOSTAT_WINDOW_FEATURE')),
     // Seconds the sensor has to stay open before the heating is suspended. A

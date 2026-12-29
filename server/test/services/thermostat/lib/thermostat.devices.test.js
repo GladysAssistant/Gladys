@@ -600,6 +600,7 @@ describe('thermostat.createDevice - external', () => {
       pilotWireHeater([
         { name: 'THERMOSTAT_TARGET_FEATURE', value: 'netatmo-setpoint' },
         { name: 'THERMOSTAT_POWER_FEATURE', value: 'ac-power' },
+        { name: 'THERMOSTAT_RELAY_FEATURE', value: 'stove-relay' },
         { name: 'THERMOSTAT_SWITCH_FEATURE', value: 'heater-switch' },
         { name: 'THERMOSTAT_MODE', value: 'cooling' },
       ]),
@@ -607,6 +608,7 @@ describe('thermostat.createDevice - external', () => {
 
     expect(created.params.find((param) => param.name === 'THERMOSTAT_TARGET_FEATURE').value).to.equal('');
     expect(created.params.find((param) => param.name === 'THERMOSTAT_POWER_FEATURE').value).to.equal('');
+    expect(created.params.find((param) => param.name === 'THERMOSTAT_RELAY_FEATURE').value).to.equal('');
     expect(created.params.find((param) => param.name === 'THERMOSTAT_SWITCH_FEATURE').value).to.equal('');
     expect(created.params.find((param) => param.name === 'THERMOSTAT_MODE').value).to.equal('heating');
   });

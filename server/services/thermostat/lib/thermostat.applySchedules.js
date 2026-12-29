@@ -527,6 +527,11 @@ async function actuateSwitch(gladys, switchSelector, shouldBeActive, logContext,
  * await stopExternalThermostat(gladys, config, 'preset=off, salon');
  */
 async function stopExternalThermostat(gladys, config, logContext, selfWritten, selfWrittenPowers = null) {
+  // The separate relay first (A.0.4): it is what heats, and the returns below
+  // must not leave it closed.
+  if (config.relay_feature) {
+    await actuateSwitch(gladys, config.relay_feature, false, logContext);
+  }
   // The mode goes first, in both directions: it is what the machine obeys.
   // Writing the frost setpoint to a thermostat still in COOLING asks it to cool
   // the room to 7 °C until the mode write lands — and to keep doing so if that
@@ -697,6 +702,57 @@ function computeSwitchActive(currentTemp, setpoint, mode, config, currentSwitchO
     return false; // cold enough → OFF
   }
   return !!currentSwitchOn; // neutral zone → keep current state
+}
+
+/**
+ * @description Switch the separate relay of an external thermostat (A.0.4).
+ *
+ * A wall thermostat with no wire to the heater — a Zigbee panel, and a relay on
+ * the dry contact of a pellet stove — holds the setpoint and nothing else: the
+ * relay is regulated here, on the room sensor, like the switch of a virtual
+ * thermostat. With no temperature to regulate on, it is opened rather than left
+ * as it was: a stove must not heat on a reading nobody has.
+ * @param {object} gladys - Gladys instance.
+ * @param {object} config - Thermostat config object.
+ * @param {number|null} setpoint - The setpoint in force, or null to follow the one the device carries.
+ * @param {boolean} inDeviceUnit - Whether that setpoint is in the real device's unit (a hold, C.3).
+ * @param {string} logContext - Context for the log lines.
+ * @returns {Promise<void>}
+ * @example
+ * await driveHeatingRelay(gladys, config, 21, false, 'preset="comfort", salon');
+ */
+async function driveHeatingRelay(gladys, config, setpoint, inDeviceUnit, logContext) {
+  if (!config.relay_feature) {
+    return;
+  }
+  let wanted = setpoint;
+  if (setpoint === null || inDeviceUnit) {
+    const target = await getFeatureBySelector(gladys, config.target_feature);
+    if (target) {
+      const value = setpoint === null ? target.feature.last_value : setpoint;
+      wanted = readTemperatureInThermostatUnit({ last_value: value, unit: target.feature.unit }, config.temp_unit);
+    }
+  }
+  const currentTemp = await readAverageTemperature(gladys, config.temperature_features, config.temp_unit);
+  if (currentTemp === null) {
+    logger.warn(`Thermostat schedule: no temperature reading, heating relay kept off (${logContext})`);
+  }
+  const relay = await getFeatureBySelector(gladys, config.relay_feature);
+  const shouldBeActive = computeSwitchActive(
+    currentTemp,
+    wanted,
+    config.default_mode,
+    config,
+    Boolean(relay) && relay.feature.last_value === 1,
+    Date.now(),
+    config.target_feature,
+  );
+  await actuateSwitch(
+    gladys,
+    config.relay_feature,
+    shouldBeActive,
+    `relay, temp=${currentTemp}, setpoint=${wanted}, ${logContext}`,
+  );
 }
 
 /**
@@ -1272,6 +1328,10 @@ async function regulateDevice(
     if (external && runningUnits && runningUnits.has(unitFeature(config))) {
       // Another thermostat runs this unit: it is the one to switch it.
       logger.debug(`Thermostat schedule: ${selector} is stopped, its unit is another thermostat's to run`);
+      // Its relay is its own, unlike the unit.
+      if (config.relay_feature) {
+        await actuateSwitch(gladys, config.relay_feature, false, `mode=off, ${selector}`);
+      }
     } else if (external) {
       await stopExternalThermostat(gladys, config, `mode=off, ${selector}`, selfWritten, selfWrittenPowers);
     } else if (config.pilot_wire_feature) {
@@ -1332,8 +1392,8 @@ async function regulateDevice(
       await saveActivePreset.call({ gladys }, device, currentPreset);
       if (external) {
         // The real thermostat regulates itself: hand it the held setpoint and
-        // let it decide when to fire. There is no room sensor to read and no
-        // hysteresis to run — running one here would fight the device's own.
+        // let it decide when to fire. No hysteresis is run on it — one here
+        // would fight the device's own. Only a separate relay has one (A.0.4).
         // The power and the mode are handed back first: a setpoint written to a
         // thermostat still switched off by a previous `off` preset would change nothing.
         await startExternalThermostat(gladys, config, `manual, ${selector}`, selfWrittenPowers);
@@ -1349,6 +1409,7 @@ async function regulateDevice(
           `manual, ${selector}`,
           selfWritten,
         );
+        await driveHeatingRelay(gladys, config, manualSetpoint, true, `manual, ${selector}`);
         return;
       }
       // The setpoint the thermostat is aiming for, on its own feature. A hold is
@@ -1445,6 +1506,11 @@ async function regulateDevice(
   }
   if (!targetPreset) {
     logger.debug(`Thermostat schedule: no preset resolved for ${selector}, nothing to regulate`);
+    // The real thermostat still carries a setpoint of its own, which its
+    // separate relay follows (A.0.4).
+    if (external) {
+      await driveHeatingRelay(gladys, config, null, true, `no preset, ${selector}`);
+    }
     return;
   }
 
@@ -1525,7 +1591,8 @@ async function regulateDevice(
 
   if (external) {
     // The real thermostat runs its own heuristic off this setpoint, so there is
-    // nothing left to decide here: no hysteresis, no TPI, no switch. `off` puts
+    // nothing left to decide here: no hysteresis, no TPI, no switch — but for a
+    // separate relay that heats in its place (A.0.4). `off` puts
     // the device's mode on OFF when it exposes one, and always writes the
     // frost-protection setpoint — the only way to say "stop" that every
     // thermostat understands, mode feature or not.
@@ -1546,6 +1613,7 @@ async function regulateDevice(
         selfWritten,
       );
     }
+    await driveHeatingRelay(gladys, config, newSetpoint, false, `preset="${targetPreset}", ${selector}`);
     return;
   }
 
@@ -1678,6 +1746,7 @@ module.exports = {
   writeExternalMode,
   stopExternalThermostat,
   startExternalThermostat,
+  driveHeatingRelay,
   runningUnitFeatures,
   unitFeature,
   drivePilotWire,

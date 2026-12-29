@@ -12,7 +12,8 @@ const { THERMOSTAT_TYPES, DEFAULT_THERMOSTAT_TYPE, defaultTempRange } = require(
 const { toNumber } = require('./thermostat.deviceConfig');
 
 // The params that make an external thermostat drive a real device: its
-// setpoint, its running state, its mode and its power. A pilot-wire heater has
+// setpoint, its running state, its mode, its power and the separate relay that
+// heats for it (A.0.4). A pilot-wire heater has
 // none: it takes an order (C.1.1). A real thermostat never carries a pilot wire:
 // given one, it is a `pilot-wire` thermostat.
 const EXTERNAL_SETPOINT_PARAMS = [
@@ -20,6 +21,7 @@ const EXTERNAL_SETPOINT_PARAMS = [
   'THERMOSTAT_STATE_FEATURE',
   'THERMOSTAT_MODE_FEATURE',
   'THERMOSTAT_POWER_FEATURE',
+  'THERMOSTAT_RELAY_FEATURE',
 ];
 
 // Runtime state kept as params rather than features: a hold, a stop the
@@ -56,6 +58,7 @@ const ALLOWED_PARAMS = [
   'THERMOSTAT_STATE_FEATURE',
   'THERMOSTAT_MODE_FEATURE',
   'THERMOSTAT_POWER_FEATURE',
+  'THERMOSTAT_RELAY_FEATURE',
   'THERMOSTAT_WINDOW_FEATURE',
   'THERMOSTAT_WINDOW_DELAY',
   'THERMOSTAT_MODE',

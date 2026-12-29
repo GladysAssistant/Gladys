@@ -4580,8 +4580,16 @@
         "modeFeatureLabel": "Operating mode (optional)",
         "modeFeatureHelp": "The real thermostat's mode (off, heating, cooling, auto), if it exposes one — an air conditioner's mode works too. On a thermostat, Gladys switches it to Off when the thermostat is stopped or an Off slot applies, and hands it back as soon as a setpoint takes over again. An air conditioner's mode has no Off: it is stopped through its Power, which then has to be set.",
         "powerFeatureLabel": "Power (optional)",
-        "powerFeatureHelp": "The switch that turns the real device on and off, such as the power of an air conditioner or a heat pump. Gladys turns it off when the thermostat is stopped, a window opens or an Off slot applies, and back on as soon as a setpoint takes over again. Needed for an air conditioner, whose mode has no Off.",
+        "powerFeatureHelp": "Turns the whole device on or off, such as an air conditioner or a heat pump that regulates itself. It stays on even when the room is warm enough: Gladys only turns it off when the thermostat is stopped, a window opens or an Off slot applies, and back on as soon as a setpoint takes over again. Needed for an air conditioner, whose mode has no Off. To switch a stove or a boiler according to the temperature, use the heating relay below.",
         "powerFeatureNeeded": "An air conditioner's mode has no Off: pick its power here, or Gladys cannot stop it when a window opens, an Off slot applies or the thermostat is stopped.",
+        "relayFeatureLabel": {
+          "heating": "Heating relay (optional)",
+          "cooling": "Cooling relay (optional)"
+        },
+        "relayFeatureHelp": {
+          "heating": "Only if the heating is switched by a separate module, such as a relay on a pellet stove or a boiler. Gladys turns it on when the room is colder than the thermostat's setpoint and off once it is warm enough, using the temperature sensor chosen below. It also turns it off when the thermostat is stopped, a window opens or no temperature is available. Wire it to the appliance's thermostat input, never to its mains supply.",
+          "cooling": "Only if the cooling is switched by a separate module. Gladys turns it on when the room is warmer than the thermostat's setpoint and off once it is cool enough, using the temperature sensor chosen below. It also turns it off when the thermostat is stopped, a window opens or no temperature is available. Wire it to the appliance's thermostat input, never to its mains supply."
+        },
         "mode": {
           "heating": "Heating",
           "cooling": "Cooling"
@@ -4672,6 +4680,7 @@
         "saveError": "Error while saving.",
         "incompleteVirtualError": "A virtual thermostat needs a temperature sensor and an actuator (a switch or a pilot wire): reading one and actuating the other is how it regulates.",
         "incompleteExternalError": "An existing thermostat needs the setpoint of the thermostat it drives.",
+        "incompleteRelayError": "The relay needs a temperature sensor: Gladys compares the room temperature with the setpoint to switch it.",
         "incompletePilotWireError": "A pilot-wire heater needs the pilot wire to drive.",
         "pilotWireUnreadError": "The pilot wire picked could not be read, so the order it rests on cannot be checked: reload the page and pick it again.",
         "invertedRangeError": "The minimum temperature must be below the maximum.",

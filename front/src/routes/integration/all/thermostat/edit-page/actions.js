@@ -265,6 +265,7 @@ function createActions(store) {
           thermostatEditStateFeature: getParam('THERMOSTAT_STATE_FEATURE') || '',
           thermostatEditModeFeature: getParam('THERMOSTAT_MODE_FEATURE') || '',
           thermostatEditPowerFeature: getParam('THERMOSTAT_POWER_FEATURE') || '',
+          thermostatEditRelayFeature: getParam('THERMOSTAT_RELAY_FEATURE') || '',
           thermostatEditWindowFeatures: parseSelectorList(getParam('THERMOSTAT_WINDOW_FEATURE')),
           // A thermostat saved before the delay existed has none: the server
           // waits its default minute, which is what the field shows.
@@ -314,6 +315,15 @@ function createActions(store) {
         Object.assign(next, { thermostatEditMode: 'heating' }, carriedPresets(state, 'cooling', 'heating'));
       }
       store.setState(next);
+    },
+
+    // The relay and the power are two different questions — heat now, or in
+    // service at all — and one switch cannot answer both: picking it for one
+    // takes it out of the other (spec A.0.4).
+    updateThermostatExternalSwitch(state, field, value) {
+      const other =
+        field === 'thermostatEditRelayFeature' ? 'thermostatEditPowerFeature' : 'thermostatEditRelayFeature';
+      store.setState(value && state[other] === value ? { [field]: value, [other]: '' } : { [field]: value });
     },
 
     // The order a preset sends a pilot-wire heater that regulates itself.
@@ -455,6 +465,14 @@ function createActions(store) {
           return;
         }
 
+        // Gladys switches the heating relay on the room sensor: without one, it
+        // would stay off for ever and nothing would say why (spec A.0.4).
+        const relayFeature = isExternalThermostat ? state.thermostatEditRelayFeature || '' : '';
+        if (relayFeature && !temperatureFeature) {
+          store.setState({ thermostatCreateStatus: RequestStatus.Error, thermostatEditError: 'incompleteRelay' });
+          return;
+        }
+
         // The standby order is saved as the form shows it: the one this module
         // is actually sent (spec C.1.1). An eco stored on a module that refuses
         // it would otherwise wake up as eco on the next module, unasked.
@@ -565,6 +583,7 @@ function createActions(store) {
               name: 'THERMOSTAT_POWER_FEATURE',
               value: isExternalThermostat ? state.thermostatEditPowerFeature || '' : ''
             },
+            { name: 'THERMOSTAT_RELAY_FEATURE', value: relayFeature },
             { name: 'THERMOSTAT_WINDOW_FEATURE', value: windowFeature },
             { name: 'THERMOSTAT_WINDOW_DELAY', value: String(windowDelay) },
             { name: 'THERMOSTAT_PRESET_FROST', value: presetFrost },
@@ -636,6 +655,7 @@ function createActions(store) {
           thermostatEditStateFeature: '',
           thermostatEditModeFeature: '',
           thermostatEditPowerFeature: '',
+          thermostatEditRelayFeature: '',
           thermostatEditWindowFeatures: [],
           thermostatEditWindowDelay: '60',
           thermostatEditShowAllRooms: false,
