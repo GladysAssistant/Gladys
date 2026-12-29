@@ -1,3 +1,5 @@
+const z = require('zod/v4');
+
 const { toolNameFromIntent } = require('./mcpToolsToChatApiFormat');
 
 /**
@@ -26,7 +28,9 @@ function createServer() {
     server.registerResource(name, uri, config, cb);
   });
   this.schemas.tools.forEach(({ intent, config, cb }) => {
-    server.registerTool(toolNameFromIntent(intent), config, cb);
+    // The tools declare their input as a Zod raw shape, which the MCP SDK deprecates in favor of a Zod object
+    const toolConfig = config.inputSchema ? { ...config, inputSchema: z.object(config.inputSchema) } : config;
+    server.registerTool(toolNameFromIntent(intent), toolConfig, cb);
   });
 
   return server;

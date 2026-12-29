@@ -32,7 +32,7 @@ describe('handle mcp connection', () => {
     mcpHandler = {
       schemas: null,
       mcp: {
-        StreamableHTTPServerTransport: fake(),
+        NodeStreamableHTTPServerTransport: fake(),
       },
       proxy,
     };
@@ -56,7 +56,7 @@ describe('handle mcp connection', () => {
       schemas: { resources: [], tools: [] },
       createServer: stub().returns(server),
       mcp: {
-        StreamableHTTPServerTransport: stub().returns(transport),
+        NodeStreamableHTTPServerTransport: stub().returns(transport),
       },
       proxy,
     };
@@ -64,8 +64,8 @@ describe('handle mcp connection', () => {
     await mcpHandler.proxy(req, res);
 
     expect(mcpHandler.createServer.callCount).to.eq(1);
-    expect(mcpHandler.mcp.StreamableHTTPServerTransport.callCount).to.eq(1);
-    expect(mcpHandler.mcp.StreamableHTTPServerTransport.firstCall.args[0]).to.deep.equal({
+    expect(mcpHandler.mcp.NodeStreamableHTTPServerTransport.callCount).to.eq(1);
+    expect(mcpHandler.mcp.NodeStreamableHTTPServerTransport.firstCall.args[0]).to.deep.equal({
       enableJsonResponse: true,
       sessionIdGenerator: undefined,
     });
@@ -89,7 +89,7 @@ describe('handle mcp connection', () => {
       schemas: { resources: [], tools: [] },
       createServer: stub().returns(server),
       mcp: {
-        StreamableHTTPServerTransport: stub().returns(transport),
+        NodeStreamableHTTPServerTransport: stub().returns(transport),
       },
       proxy,
     };
@@ -114,7 +114,7 @@ describe('handle mcp connection', () => {
       schemas: { resources: [], tools: [] },
       createServer: stub().returns(server),
       mcp: {
-        StreamableHTTPServerTransport: stub().returns(transport),
+        NodeStreamableHTTPServerTransport: stub().returns(transport),
       },
       proxy,
     };

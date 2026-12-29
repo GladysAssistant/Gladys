@@ -21,7 +21,7 @@ async function proxy(req, res, handler) {
 
   try {
     const server = mcpHandler.createServer();
-    const transport = new mcpHandler.mcp.StreamableHTTPServerTransport({
+    const transport = new mcpHandler.mcp.NodeStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       ...(!handler && { enableJsonResponse: true }),
     });

@@ -33,6 +33,13 @@ describe('IncomingMessageMock', () => {
     expect(request.rawHeaders).to.deep.equal(['content-type', 'application/json', 'x-custom-header', 'test-value']);
   });
 
+  it('should lower-case the header names and keep the raw headers as received', () => {
+    const request = new IncomingMessageMock('POST', { 'Content-Type': 'application/json', Accept: 'text/Plain' }, '');
+
+    expect(request.headers).to.deep.equal({ 'content-type': 'application/json', accept: 'text/Plain' });
+    expect(request.rawHeaders).to.deep.equal(['Content-Type', 'application/json', 'Accept', 'text/Plain']);
+  });
+
   it('should register event listeners with on() method', () => {
     const request = new IncomingMessageMock('GET', {}, '');
 

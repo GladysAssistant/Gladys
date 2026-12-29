@@ -3,17 +3,15 @@ const MCPHandler = require('./lib');
 const MCPController = require('./api/mcp.controller');
 
 module.exports = function MCPService(gladys, serviceId) {
-  // eslint-disable-next-line import/no-unresolved, import/extensions
-  const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
-  // eslint-disable-next-line import/no-unresolved, import/extensions
-  const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
+  const { McpServer } = require('@modelcontextprotocol/server');
+  const { NodeStreamableHTTPServerTransport } = require('@modelcontextprotocol/node');
   // eslint-disable-next-line import/no-unresolved
   const { encode } = require('@toon-format/toon');
   const levenshtein = require('fastest-levenshtein');
 
   const mcp = {
     McpServer,
-    StreamableHTTPServerTransport,
+    NodeStreamableHTTPServerTransport,
   };
 
   const mcpHandler = new MCPHandler(gladys, serviceId, mcp, encode, levenshtein);
