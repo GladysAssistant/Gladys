@@ -9,7 +9,9 @@ const {
   THERMOSTAT_ACTIVE_PRESET,
 } = require('../../../utils/constants');
 const { THERMOSTAT_TYPES, DEFAULT_THERMOSTAT_TYPE, defaultTempRange } = require('../../../utils/thermostatConstants');
+const { parseSelectorList } = require('../../../utils/thermostatSelectorList');
 const { toNumber } = require('./thermostat.deviceConfig');
+const { releaseHeatingRelay } = require('./thermostat.applySchedules');
 
 // The params that make an external thermostat drive a real device: its
 // setpoint, its running state, its mode, its power and the separate relay that
@@ -209,9 +211,10 @@ async function createDevice(device) {
   // silently drop it — and the next regulation pass would overwrite the setpoint
   // the user, a scene or the physical dial had just chosen. Carry it over from
   // the device as it stands, unless the caller sent it explicitly.
+  let existing = null;
   if (device.selector) {
     const devices = await this.gladys.device.get({ service: 'thermostat' });
-    const existing = (devices || []).find((candidate) => candidate.selector === device.selector);
+    existing = (devices || []).find((candidate) => candidate.selector === device.selector) || null;
     const existingParams = (existing && existing.params) || [];
     RUNTIME_PARAMS.forEach((name) => {
       if (params.some((param) => param.name === name)) {
@@ -263,6 +266,15 @@ async function createDevice(device) {
     });
   }
 
+  // Only a real thermostat has a separate relay (A.0.4).
+  if (!external) {
+    params
+      .filter((param) => param.name === 'THERMOSTAT_RELAY_FEATURE')
+      .forEach((param) => {
+        param.value = '';
+      });
+  }
+
   // An inverted range bounds nothing anyone could mean, and one with no width
   // pins the dial to a single value: refused here as in the form, so a client
   // writing the params directly cannot save one either. A
@@ -294,6 +306,15 @@ async function createDevice(device) {
     if (!targetParam || !targetParam.value) {
       throw new Error('Thermostat: an external thermostat needs a THERMOSTAT_TARGET_FEATURE param');
     }
+    // The relay is regulated on the room sensor: without one it would stay off
+    // for ever. Refused here as in the form (A.0.4).
+    const valueOf = (name) => (params.find((param) => param.name === name) || {}).value;
+    if (
+      valueOf('THERMOSTAT_RELAY_FEATURE') &&
+      parseSelectorList(valueOf('THERMOSTAT_TEMPERATURE_FEATURE')).length === 0
+    ) {
+      throw new BadParameters('Thermostat: a THERMOSTAT_RELAY_FEATURE needs a THERMOSTAT_TEMPERATURE_FEATURE param');
+    }
   } else if (features.length === 0) {
     throw new Error('Thermostat: a thermostat device needs a thermostat/target-temperature feature');
   }
@@ -322,6 +343,9 @@ async function createDevice(device) {
   // The window sensor and the feature set may have changed: drop the caches
   // derived from them so the next read rebuilds them.
   this.invalidateDeviceCaches();
+  if (existing) {
+    await releaseHeatingRelay(this.gladys, existing, { params }, this.selfWrittenPowers);
+  }
   return createdDevice;
 }
 

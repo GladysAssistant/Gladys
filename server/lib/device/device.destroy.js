@@ -40,6 +40,12 @@ async function destroy(selector, options = {}) {
         model: db.DeviceFeature,
         as: 'features',
       },
+      // For the service told of the deletion below: what the device was driving
+      // is in its params, and they are gone with it by then.
+      {
+        model: db.DeviceParam,
+        as: 'params',
+      },
     ],
     where: {
       selector,

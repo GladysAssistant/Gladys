@@ -530,7 +530,7 @@ async function stopExternalThermostat(gladys, config, logContext, selfWritten, s
   // The separate relay first (A.0.4): it is what heats, and the returns below
   // must not leave it closed.
   if (config.relay_feature) {
-    await actuateSwitch(gladys, config.relay_feature, false, logContext);
+    await actuateSwitch(gladys, config.relay_feature, false, logContext, selfWrittenPowers);
   }
   // The mode goes first, in both directions: it is what the machine obeys.
   // Writing the frost setpoint to a thermostat still in COOLING asks it to cool
@@ -717,20 +717,29 @@ function computeSwitchActive(currentTemp, setpoint, mode, config, currentSwitchO
  * @param {number|null} setpoint - The setpoint in force, or null to follow the one the device carries.
  * @param {boolean} inDeviceUnit - Whether that setpoint is in the real device's unit (a hold, C.3).
  * @param {string} logContext - Context for the log lines.
+ * @param {Map<string, number>} [selfWrittenPowers] - Marks of the powers this service wrote: the
+ * relay may be the power of another thermostat, which must not read this write as its remote's.
  * @returns {Promise<void>}
  * @example
  * await driveHeatingRelay(gladys, config, 21, false, 'preset="comfort", salon');
  */
-async function driveHeatingRelay(gladys, config, setpoint, inDeviceUnit, logContext) {
+async function driveHeatingRelay(gladys, config, setpoint, inDeviceUnit, logContext, selfWrittenPowers = null) {
   if (!config.relay_feature) {
     return;
   }
   let wanted = setpoint;
   if (setpoint === null || inDeviceUnit) {
-    const target = await getFeatureBySelector(gladys, config.target_feature);
-    if (target) {
-      const value = setpoint === null ? target.feature.last_value : setpoint;
-      wanted = readTemperatureInThermostatUnit({ last_value: value, unit: target.feature.unit }, config.temp_unit);
+    // Without the real device there is no unit to read the setpoint in: 68 °F
+    // taken for 68 °C would heat without end. No setpoint opens the relay.
+    wanted = null;
+    try {
+      const target = await getFeatureBySelector(gladys, config.target_feature);
+      if (target) {
+        const value = setpoint === null ? target.feature.last_value : setpoint;
+        wanted = readTemperatureInThermostatUnit({ last_value: value, unit: target.feature.unit }, config.temp_unit);
+      }
+    } catch (e) {
+      logger.warn(`Thermostat schedule: Failed to read the setpoint feature: ${e.message}`);
     }
   }
   const currentTemp = await readAverageTemperature(gladys, config.temperature_features, config.temp_unit);
@@ -752,7 +761,41 @@ async function driveHeatingRelay(gladys, config, setpoint, inDeviceUnit, logCont
     config.relay_feature,
     shouldBeActive,
     `relay, temp=${currentTemp}, setpoint=${wanted}, ${logContext}`,
+    selfWrittenPowers,
   );
+}
+
+/**
+ * @description Open the heating relay a thermostat no longer drives (A.0.4):
+ * the thermostat was deleted, or saved without it. Nothing regulates it from
+ * then on, and a stove left on would heat without end. A relay another
+ * thermostat drives, or this one still does in another role, is left to it.
+ * @param {object} gladys - Gladys instance.
+ * @param {object} previous - The thermostat as it was.
+ * @param {object|null} next - The thermostat as saved, or null once deleted.
+ * @param {Map<string, number>} [selfWrittenPowers] - Marks of the powers this service wrote.
+ * @returns {Promise<void>}
+ * @example
+ * await releaseHeatingRelay(gladys, device, null);
+ */
+async function releaseHeatingRelay(gladys, previous, next, selfWrittenPowers = null) {
+  const config = getDeviceConfig(previous);
+  if (!isExternal(config) || !config.relay_feature) {
+    return;
+  }
+  try {
+    const devices = (await gladys.device.get({ service: 'thermostat' })) || [];
+    const others = devices.filter((device) => device.id !== previous.id);
+    const driven = [...others, ...(next ? [next] : [])].some((device) => {
+      const other = getDeviceConfig(device);
+      return other && [other.relay_feature, other.switch_feature, other.power_feature].includes(config.relay_feature);
+    });
+    if (!driven) {
+      await actuateSwitch(gladys, config.relay_feature, false, `released by ${previous.selector}`, selfWrittenPowers);
+    }
+  } catch (e) {
+    logger.warn(`Thermostat: could not open the relay ${previous.selector} no longer drives: ${e.message}`);
+  }
 }
 
 /**
@@ -1330,7 +1373,7 @@ async function regulateDevice(
       logger.debug(`Thermostat schedule: ${selector} is stopped, its unit is another thermostat's to run`);
       // Its relay is its own, unlike the unit.
       if (config.relay_feature) {
-        await actuateSwitch(gladys, config.relay_feature, false, `mode=off, ${selector}`);
+        await actuateSwitch(gladys, config.relay_feature, false, `mode=off, ${selector}`, selfWrittenPowers);
       }
     } else if (external) {
       await stopExternalThermostat(gladys, config, `mode=off, ${selector}`, selfWritten, selfWrittenPowers);
@@ -1409,7 +1452,7 @@ async function regulateDevice(
           `manual, ${selector}`,
           selfWritten,
         );
-        await driveHeatingRelay(gladys, config, manualSetpoint, true, `manual, ${selector}`);
+        await driveHeatingRelay(gladys, config, manualSetpoint, true, `manual, ${selector}`, selfWrittenPowers);
         return;
       }
       // The setpoint the thermostat is aiming for, on its own feature. A hold is
@@ -1509,7 +1552,7 @@ async function regulateDevice(
     // The real thermostat still carries a setpoint of its own, which its
     // separate relay follows (A.0.4).
     if (external) {
-      await driveHeatingRelay(gladys, config, null, true, `no preset, ${selector}`);
+      await driveHeatingRelay(gladys, config, null, true, `no preset, ${selector}`, selfWrittenPowers);
     }
     return;
   }
@@ -1586,6 +1629,11 @@ async function regulateDevice(
 
   if (keepsItsSetpoint && !hasSetpoint) {
     logger.debug(`Thermostat schedule: no point in force for ${selector}, it keeps its setpoint`);
+    // The setpoint a real thermostat keeps is its own, and its separate relay
+    // still follows it: left alone, a relay that was on stayed on (A.0.4).
+    if (external) {
+      await driveHeatingRelay(gladys, config, null, true, `no point in force, ${selector}`, selfWrittenPowers);
+    }
     return;
   }
 
@@ -1613,7 +1661,14 @@ async function regulateDevice(
         selfWritten,
       );
     }
-    await driveHeatingRelay(gladys, config, newSetpoint, false, `preset="${targetPreset}", ${selector}`);
+    await driveHeatingRelay(
+      gladys,
+      config,
+      newSetpoint,
+      false,
+      `preset="${targetPreset}", ${selector}`,
+      selfWrittenPowers,
+    );
     return;
   }
 
@@ -1747,6 +1802,7 @@ module.exports = {
   stopExternalThermostat,
   startExternalThermostat,
   driveHeatingRelay,
+  releaseHeatingRelay,
   runningUnitFeatures,
   unitFeature,
   drivePilotWire,

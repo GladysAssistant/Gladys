@@ -69,6 +69,7 @@ A wall thermostat is not always wired to the heater: a Zigbee panel in the hallw
 - **It is not the power** (A.0.3), which says whether the unit is in service and stays on in a warm room. One feature cannot be both: named by the two params, it is the relay.
 - **The setpoint compared** is the one in force — the hold's or the preset's — and, when neither names one, the one the real device carries.
 - **Every stop opens it first**: thermostat stopped, `off` point, window open. So does the absence of any temperature, unlike a virtual thermostat, whose switch is then left alone.
+- **A relay let go is opened**: the thermostat deleted, or saved without it — unless another thermostat drives it.
 - With no `THERMOSTAT_STATE_FEATURE`, the widget reads the relay to show whether the equipment runs.
 
 ### A.1 Configuration lives on the device
@@ -112,7 +113,7 @@ A room has several windows, an open-plan floor is one volume for two rooms, and 
 
 **Windows: any open stops.** The heating is suspended as soon as one listed sensor has read `0` for `THERMOSTAT_WINDOW_DELAY` seconds (C, step 1), each sensor counting from its own opening, and resumes only when all are closed. A sensor that cannot be read is ignored — it is not taken as open.
 
-**Temperature: the average.** The loop regulates on the arithmetic mean of the listed sensors that carry a value, each converted into the thermostat's unit first (C.3). A sensor with no value is left out; when none has a value, the pass makes no switch decision. A sensor whose last report is more than an hour old is left out too while a fresher one reports; when every sensor is that old they are all kept. The widget displays the same mean.
+**Temperature: the average.** The loop regulates on the arithmetic mean of the listed sensors that carry a value, each converted into the thermostat's unit first (C.3). A sensor with no value is left out; when none has a value, the pass makes no switch decision, but opens a heating relay (A.0.4). A sensor whose last report is more than an hour old is left out too while a fresher one reports; when every sensor is that old they are all kept. The widget displays the same mean.
 
 A pilot-wire heater Gladys regulates (C.1.1) reads its room the same way.
 
@@ -121,7 +122,7 @@ A pilot-wire heater Gladys regulates (C.1.1) reads its room the same way.
 - Which schedule a thermostat follows is **not** a param: it is a relation, held by `t_thermostat_schedule_device` (E.1).
 - `createDevice` accepts only the params above plus the thermostat's own features (B.3); anything else in the request body is dropped. Every field the edit form offers is in that list.
 - **The state features are named after the device's `external_id`, never its selector** (`<external_id>:active-preset`…): the selector does not exist yet on the first save, and a feature renamed between two saves is deleted and recreated, losing its value, its history and the scenes written against it.
-- On an external device `createDevice` keeps only the features of B.3 and refuses a payload with no `THERMOSTAT_TARGET_FEATURE`. Switching a device back to `virtual` clears the external params (target, state, mode, power, relay). The switch param is meaningless on an external device, and so are the hysteresis and TPI ones without a relay (A.0.4): the edit form hides them.
+- On an external device `createDevice` keeps only the features of B.3 and refuses a payload with no `THERMOSTAT_TARGET_FEATURE`, or with a relay and no temperature sensor. Switching a device back to `virtual` clears the external params (target, state, mode, power, relay). The switch param is meaningless on an external device, and so are the hysteresis and TPI ones without a relay (A.0.4): the edit form hides them.
 - The `*_FEATURE` params name a feature of another device by its selector. Migrating that device to a replacement integration rewrites them to the destination feature (`device-migration.md` B.3); inside a list only the migrated entry is replaced, in place.
 - The defaults live in `server/utils/thermostatConstants.js`, shared by the regulation loop, the widget and the edit form, so a device saved without a param is regulated exactly as the form displayed it. The preset temperatures default by use: frost 7, away 16, night 17, eco 18 and comfort 21 °C in heating; 30, 28, 25, 26 and 24 °C in cooling.
 
@@ -341,7 +342,7 @@ The detection is the one of C.0.1, keyed by the pilot-wire selector: the two mar
 
 ### C.2 Hysteresis and TPI
 
-**Virtual thermostats only** — see C.0.
+**Virtual thermostats, and the separate relay of an external one** (A.0.4) — see C.0.
 
 - **Hysteresis** (default): heat below `setpoint - hysteresis_start`, stop above `setpoint + hysteresis_stop`, hold the current state in between. Both values are temperature **differences**, so converting a thermostat to Fahrenheit scales them by 9/5 with **no** 32° offset.
 - **TPI**: the switch is on for a fraction of each cycle proportional to the error within the proportional band. Heating only — cooling always falls back to hysteresis. An on-time below one minute is rounded down to off: the regulation step is one minute.

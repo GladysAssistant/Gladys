@@ -613,6 +613,60 @@ describe('thermostat.createDevice - external', () => {
     expect(created.params.find((param) => param.name === 'THERMOSTAT_MODE').value).to.equal('heating');
   });
 
+  describe('heating relay', () => {
+    const relayDevice = (type, sensor = 'panel-temp') => ({
+      name: 'Stove',
+      selector: 'stove',
+      features: [setpointFeature],
+      params: [
+        { name: 'THERMOSTAT_TYPE', value: type },
+        { name: 'THERMOSTAT_TARGET_FEATURE', value: 'panel-setpoint' },
+        { name: 'THERMOSTAT_TEMPERATURE_FEATURE', value: sensor },
+        { name: 'THERMOSTAT_RELAY_FEATURE', value: 'stove-relay' },
+      ],
+    });
+    const relayHandler = () => {
+      const handler = buildHandler();
+      const relay = { selector: 'stove-relay', last_value: 1 };
+      handler.gladys.device.get = fake(async (query) =>
+        query.service ? [{ id: 'stove-id', ...relayDevice('external') }] : [{ features: [relay] }],
+      );
+      handler.gladys.device.setValue = fake.resolves(null);
+      return handler;
+    };
+
+    it('should keep the relay of a real thermostat, and leave it as it is', async () => {
+      const handler = relayHandler();
+      const created = await handler.createDevice(relayDevice('external'));
+      expect(created.params.find((param) => param.name === 'THERMOSTAT_RELAY_FEATURE').value).to.equal('stove-relay');
+      assert.notCalled(handler.gladys.device.setValue);
+    });
+
+    it('should clear and open the relay of a thermostat turned virtual', async () => {
+      const handler = relayHandler();
+      const created = await handler.createDevice(relayDevice('virtual'));
+      expect(created.params.find((param) => param.name === 'THERMOSTAT_RELAY_FEATURE').value).to.equal('');
+      assert.calledOnceWithExactly(
+        handler.gladys.device.setValue,
+        sinon.match.any,
+        sinon.match({ selector: 'stove-relay' }),
+        0,
+      );
+    });
+
+    it('should refuse a relay with no temperature sensor', async () => {
+      const handler = relayHandler();
+      let error = null;
+      try {
+        await handler.createDevice(relayDevice('external', ''));
+      } catch (e) {
+        error = e;
+      }
+      expect(error).to.be.instanceOf(BadParameters);
+      assert.notCalled(handler.gladys.device.create);
+    });
+  });
+
   it('should save a real thermostat given a pilot wire as a pilot-wire thermostat', async () => {
     // How such a heater was saved before it had a type of its own.
     const created = await buildHandler().createDevice(pilotWireHeater([], 'external'));
@@ -738,6 +792,28 @@ describe('thermostat.postDelete', () => {
     await handler.postDelete({ features: [{ selector: 'thermostat-living-room' }] });
 
     assert.calledOnce(handler.broadcastConfigUpdated);
+  });
+
+  it('should open the heating relay the deleted thermostat drove', async () => {
+    const handler = buildHandler();
+    const relay = { selector: 'stove-relay', last_value: 1 };
+    handler.gladys = {
+      device: {
+        get: fake(async (query) => (query.service ? [] : [{ features: [relay] }])),
+        setValue: fake.resolves(null),
+      },
+    };
+
+    await handler.postDelete({
+      id: 'stove-id',
+      selector: 'stove',
+      params: [
+        { name: 'THERMOSTAT_TYPE', value: 'external' },
+        { name: 'THERMOSTAT_RELAY_FEATURE', value: 'stove-relay' },
+      ],
+    });
+
+    assert.calledOnceWithExactly(handler.gladys.device.setValue, { features: [relay] }, relay, 0);
   });
 
   it('should not need the deleted device to carry anything', async () => {

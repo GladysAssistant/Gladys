@@ -427,13 +427,15 @@ const EditForm = ({ ...props }) => {
     // An air conditioner has one mode and one power, on the same device as its
     // setpoint: they are suggested when the fields are still empty (spec A.0.3).
     // Without the power, a heat pump can only be "stopped" by a setpoint it
-    // clamps to its own minimum and keeps heating to.
+    // clamps to its own minimum and keeps heating to. A switch already picked as
+    // the relay is not the power (spec A.0.4).
     if (picked.category === DEVICE_FEATURE_CATEGORIES.AIR_CONDITIONING) {
       const sameUnit = features =>
         (features || []).find(
           feature =>
             feature.deviceSelector === picked.deviceSelector &&
-            feature.category === DEVICE_FEATURE_CATEGORIES.AIR_CONDITIONING
+            feature.category === DEVICE_FEATURE_CATEGORIES.AIR_CONDITIONING &&
+            feature.selector !== props.thermostatEditRelayFeature
         );
       const unitMode = sameUnit(props.modeFeatures);
       const unitPower = sameUnit(props.powerFeatures);

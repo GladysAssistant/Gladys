@@ -772,6 +772,87 @@ describe('thermostat.regulateDevice - external', () => {
       expect(relayWrite(gladys)).to.equal(0);
     });
 
+    // `schedule` with no point in force: what an expired hold leaves behind.
+    it('should follow the setpoint of the device on a programme with no point', async () => {
+      const device = {
+        ...externalDevice(relayParams),
+        features: [
+          {
+            selector: 'thermostat-preset',
+            category: DEVICE_FEATURE_CATEGORIES.THERMOSTAT,
+            type: DEVICE_FEATURE_TYPES.THERMOSTAT.PRESET,
+            last_value: THERMOSTAT_PRESET.SCHEDULE,
+          },
+        ],
+      };
+      const gladys = buildGladys({ features: relayFeatures({ temp: 23, relay: 1 }) });
+      await regulate(load(null), gladys, device);
+      expect(relayWrite(gladys)).to.equal(0);
+    });
+
+    it('should not take a held setpoint for celsius when the device is gone', async () => {
+      const features = relayFeatures({ temp: 22, relay: 1 });
+      delete features['netatmo-setpoint'];
+      const gladys = buildGladys({ features });
+      await regulate(load(null), gladys, heldExternalDevice(68, relayParams));
+      expect(relayWrite(gladys)).to.equal(0);
+    });
+
+    it('should turn the relay off when the setpoint lookup fails', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 18, relay: 1 }) });
+      const { get } = gladys.device;
+      gladys.device.get = fake((query) =>
+        query.device_feature_selectors === 'netatmo-setpoint' ? Promise.reject(new Error('locked')) : get(query),
+      );
+      await regulate(load(null), gladys, externalDevice(relayParams));
+      expect(relayWrite(gladys)).to.equal(0);
+    });
+
+    it('should mark the relay it writes, which may be the power of another thermostat', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 18 }) });
+      const marks = new Map();
+      const mod = load(fullDaySchedule('comfort'));
+      await mod.regulateDevice(gladys, externalDevice(relayParams), todayDow, 720, null, null, null, marks);
+      expect(marks.get('stove-relay')).to.equal(1);
+    });
+
+    describe('released', () => {
+      const release = async (others, next = null, previous = externalDevice(relayParams)) => {
+        const gladys = buildGladys({ features: relayFeatures({ relay: 1 }) });
+        const { get } = gladys.device;
+        gladys.device.get = fake((query) => (query.service ? others() : get(query)));
+        await load(null).releaseHeatingRelay(gladys, previous, next);
+        return relayWrite(gladys);
+      };
+
+      it('should open the relay of a deleted thermostat', async () => {
+        expect(await release(async () => [externalDevice(relayParams)])).to.equal(0);
+        expect(await release(async () => null)).to.equal(0);
+      });
+
+      it('should open the relay of a thermostat saved without it', async () => {
+        expect(await release(async () => [], externalDevice())).to.equal(0);
+      });
+
+      it('should leave a relay the saved thermostat still drives', async () => {
+        expect(await release(async () => [], externalDevice(relayParams))).to.equal(undefined);
+      });
+
+      it('should leave a relay another thermostat drives', async () => {
+        const other = { id: 'other', params: params({ THERMOSTAT_SWITCH_FEATURE: 'stove-relay' }) };
+        expect(await release(async () => [{ id: 'bare', params: [] }, other])).to.equal(undefined);
+      });
+
+      it('should do nothing for a thermostat with no relay', async () => {
+        expect(await release(async () => [], null, externalDevice())).to.equal(undefined);
+        expect(await release(async () => [], null, {})).to.equal(undefined);
+      });
+
+      it('should survive a failing lookup', async () => {
+        expect(await release(() => Promise.reject(new Error('locked')))).to.equal(undefined);
+      });
+    });
+
     it('should survive a relay that no longer exists', async () => {
       const features = relayFeatures({ temp: 18 });
       delete features['stove-relay'];
@@ -1724,6 +1805,22 @@ describe('thermostat.onExternalPowerChanged', () => {
       'THERMOSTAT_REMOTE_STOP_UNTIL',
       'unit',
     );
+  });
+
+  // One switch named as the power and the relay is the relay (A.0.4): its cycles
+  // must not stop the thermostat that regulates it.
+  it('should leave alone a thermostat whose power is its heating relay', async () => {
+    const mod = loadListener();
+    const stove = acThermostat();
+    stove.selector = 'stove-thermostat';
+    stove.params.push({ name: 'THERMOSTAT_RELAY_FEATURE', value: 'ac-power' });
+    const handler = buildHandler({ devices: [stove, { selector: 'bare', params: [] }, acThermostat()] });
+    handler.gladys.device.setParam = fake.resolves(null);
+
+    await mod.onExternalPowerChanged.call(handler, 'ac-power', 0);
+
+    assert.calledOnce(handler.setValue);
+    expect(handler.setValue.firstCall.args[0].selector).to.equal('ac-thermostat');
   });
 
   it('should keep it stopped when the mark cannot be recorded', async () => {
