@@ -212,9 +212,14 @@ async function createDevice(device) {
   // the user, a scene or the physical dial had just chosen. Carry it over from
   // the device as it stands, unless the caller sent it explicitly.
   let existing = null;
-  if (device.selector) {
+  if (device.id || device.external_id || device.selector) {
     const devices = await this.gladys.device.get({ service: 'thermostat' });
-    existing = (devices || []).find((candidate) => candidate.selector === device.selector) || null;
+    // The core matches a device it already has on its id, then on its external
+    // id: a client may save one without its selector.
+    const matching = ['id', 'external_id', 'selector']
+      .filter((key) => device[key])
+      .map((key) => (devices || []).find((candidate) => candidate[key] === device[key]));
+    existing = matching.find((candidate) => candidate !== undefined) || null;
     const existingParams = (existing && existing.params) || [];
     RUNTIME_PARAMS.forEach((name) => {
       if (params.some((param) => param.name === name)) {

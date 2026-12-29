@@ -696,6 +696,36 @@ describe('thermostat.regulateDevice - external', () => {
       expect(relayWrite(gladys)).to.equal(undefined);
     });
 
+    it('should aim at the setpoint the device settled on, not past its range', async () => {
+      const features = () => relayFeatures({ temp: 22, relay: 1, target: { max: 20, last_value: 20 } });
+      const onPreset = buildGladys({ features: features() });
+      await regulate(load(null), onPreset, {
+        ...externalDevice({ ...relayParams, THERMOSTAT_PRESET_COMFORT: '25' }),
+        features: [
+          {
+            selector: 'thermostat-preset',
+            category: DEVICE_FEATURE_CATEGORIES.THERMOSTAT,
+            type: DEVICE_FEATURE_TYPES.THERMOSTAT.PRESET,
+            last_value: THERMOSTAT_PRESET.COMFORT,
+          },
+        ],
+      });
+      expect(relayWrite(onPreset)).to.equal(0);
+
+      const onHold = buildGladys({ features: features() });
+      await regulate(load(null), onHold, heldExternalDevice(25, relayParams));
+      expect(relayWrite(onHold)).to.equal(0);
+    });
+
+    it('should aim at the preset when the setpoint cannot be written', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 18, target: { last_value: 15 } }) });
+      gladys.device.setValue = fake((device, feature) =>
+        feature.selector === 'netatmo-setpoint' ? Promise.reject(new Error('offline')) : Promise.resolve(null),
+      );
+      await regulate(load(fullDaySchedule('comfort')), gladys, externalDevice(relayParams));
+      expect(relayWrite(gladys)).to.equal(1);
+    });
+
     it('should follow a setpoint held on the dial', async () => {
       const gladys = buildGladys({ features: relayFeatures({ temp: 20 }) });
       await regulate(load(fullDaySchedule('eco')), gladys, heldExternalDevice(23, relayParams));

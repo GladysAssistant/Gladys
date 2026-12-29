@@ -70,6 +70,34 @@ describe('thermostat.releaseHeatingRelay', () => {
     expect(handler.releasedRelays.size).to.equal(0);
   });
 
+  it('should switch off a relay whose switching on is not reported yet', async () => {
+    const { handler, gladys } = buildHandler({ relay: { selector: 'stove-relay', last_value: 0 } });
+    await releaseHeatingRelay.call(handler, stove());
+    assert.calledOnce(gladys.device.setValue);
+    expect(gladys.device.setValue.firstCall.args[2]).to.equal(0);
+  });
+
+  it('should keep a newer release when an older one ends', async () => {
+    const { handler, gladys } = buildHandler();
+    let finishWrite;
+    gladys.device.setValue = fake(
+      () =>
+        new Promise((resolve) => {
+          finishWrite = resolve;
+        }),
+    );
+    const older = releaseHeatingRelay.call(handler, stove());
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+    // Taken back, then released again while a pass runs.
+    const newer = [{}];
+    handler.releasedRelays.set('stove-relay', newer);
+    finishWrite();
+    await older;
+    expect(handler.releasedRelays.get('stove-relay')).to.equal(newer);
+  });
+
   it('should do nothing for a thermostat with no relay', async () => {
     const { handler, gladys } = buildHandler();
     await releaseHeatingRelay.call(handler, thermostat({ THERMOSTAT_TYPE: 'external' }));

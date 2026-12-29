@@ -117,7 +117,8 @@ function convertSetpointToFeatureUnit(setpoint, thermostatUnit, featureUnit) {
  * @param {string} logContext - Context for the log line.
  * @param {Map<string, number>} [selfWritten] - Marks of the setpoints this service wrote,
  * so the echo of this write is not mistaken for a change made on the device itself.
- * @returns {Promise<void>}
+ * @returns {Promise<number|null>} The setpoint the device was given, in its own unit and within
+ * its bounds, or null when it could not be written.
  * @example
  * await writeExternalSetpoint(gladys, 'netatmo:x:setpoint', 21, 'C', 'salon');
  */
@@ -126,7 +127,7 @@ async function writeExternalSetpoint(gladys, targetSelector, setpoint, thermosta
     const found = await getFeatureBySelector(gladys, targetSelector);
     if (!found) {
       logger.warn(`Thermostat schedule: external target feature not found for selector="${targetSelector}"`);
-      return;
+      return null;
     }
     let value = setpoint;
     const featureUnit = found.feature.unit;
@@ -165,7 +166,7 @@ async function writeExternalSetpoint(gladys, targetSelector, setpoint, thermosta
         selfWritten.set(targetSelector, value);
       }
       logger.debug(`Thermostat schedule: external setpoint already ${value} (${logContext})`);
-      return;
+      return value;
     }
     // Mark before writing: the device echoes the value back as a NEW_STATE, and
     // the listener must not take our own write for a change made on the device.
@@ -186,8 +187,10 @@ async function writeExternalSetpoint(gladys, targetSelector, setpoint, thermosta
       throw e;
     }
     logger.info(`Thermostat schedule: external setpoint ${value} written (${logContext})`);
+    return value;
   } catch (e) {
     logger.warn(`Thermostat schedule: Failed to write external setpoint: ${e.message}`);
+    return null;
   }
 }
 
@@ -1412,7 +1415,7 @@ async function regulateDevice(
         // thermostat is the real feature's own: the widget dial reads that
         // feature's unit, and a change made on the device arrives in it too.
         // Passing null says so, so it is written through untouched.
-        await writeExternalSetpoint(
+        const heldSetpoint = await writeExternalSetpoint(
           gladys,
           config.target_feature,
           manualSetpoint,
@@ -1420,7 +1423,16 @@ async function regulateDevice(
           `manual, ${selector}`,
           selfWritten,
         );
-        await driveHeatingRelay(gladys, config, manualSetpoint, true, `manual, ${selector}`, selfWrittenPowers);
+        // The relay aims at what the device settled on: 25 on a device that stops
+        // at 20 would heat past the setpoint it displays.
+        await driveHeatingRelay(
+          gladys,
+          config,
+          heldSetpoint === null ? manualSetpoint : heldSetpoint,
+          true,
+          `manual, ${selector}`,
+          selfWrittenPowers,
+        );
         return;
       }
       // The setpoint the thermostat is aiming for, on its own feature. A hold is
@@ -1619,8 +1631,9 @@ async function regulateDevice(
     // Coming back from an `off` slot, the device is still switched off: the
     // power and the mode have to be handed back before the setpoint means anything.
     await startExternalThermostat(gladys, config, `preset="${targetPreset}", ${selector}`, selfWrittenPowers);
+    let settled = null;
     if (newSetpoint !== null) {
-      await writeExternalSetpoint(
+      settled = await writeExternalSetpoint(
         gladys,
         config.target_feature,
         newSetpoint,
@@ -1629,11 +1642,12 @@ async function regulateDevice(
         selfWritten,
       );
     }
+    // What the device settled on, in its own unit, as for a hold above.
     await driveHeatingRelay(
       gladys,
       config,
-      newSetpoint,
-      false,
+      settled === null ? newSetpoint : settled,
+      settled !== null,
       `preset="${targetPreset}", ${selector}`,
       selfWrittenPowers,
     );

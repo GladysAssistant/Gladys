@@ -29,13 +29,32 @@ function drivesSwitch(device, selector) {
 }
 
 /**
+ * @description Forget a released relay, unless it was released again since: the
+ * newer release waits for passes this one knows nothing of.
+ * @param {Map<string, Array>} releasedRelays - The relays still to open.
+ * @param {string} selector - Selector of the relay.
+ * @param {Array} passes - The release being processed.
+ * @returns {undefined}
+ * @example
+ * forgetRelease(this.releasedRelays, 'stove-relay', passes);
+ */
+function forgetRelease(releasedRelays, selector, passes) {
+  if (releasedRelays.get(selector) === passes) {
+    releasedRelays.delete(selector);
+  }
+}
+
+/**
  * @description Open the relays released by their thermostat (A.0.4), and forget
  * each one once it is open. A failed write is tried again after the next
  * regulation pass: no thermostat is left to do it.
  *
  * A pass already running when the relay was released still holds the former
  * settings, and may close it again. The relay is then opened once more when that
- * pass ends, whatever state it reads: its own report may not have come back yet.
+ * pass ends.
+ *
+ * It is written off whatever state it reads: switched on just before, a Zigbee
+ * relay still reads off until its report comes back.
  * @returns {Promise<void>}
  * @example
  * await openReleasedRelays.call(this);
@@ -53,7 +72,7 @@ async function openReleasedRelays() {
           devices.some((device) => drivesSwitch(device, selector)) ||
           !(await getFeatureBySelector(this.gladys, selector))
         ) {
-          this.releasedRelays.delete(selector);
+          forgetRelease(this.releasedRelays, selector, passes);
           return;
         }
         const waiting = passes.some((pass) => this.runningPasses.has(pass));
@@ -63,10 +82,10 @@ async function openReleasedRelays() {
           false,
           'relay released',
           this.selfWrittenPowers,
-          passes.length > 0,
+          true,
         );
         if (opened && !waiting) {
-          this.releasedRelays.delete(selector);
+          forgetRelease(this.releasedRelays, selector, passes);
         }
       }),
     );

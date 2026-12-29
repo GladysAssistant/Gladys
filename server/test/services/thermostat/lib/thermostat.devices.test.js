@@ -66,7 +66,7 @@ const featureTypes = (created) => created.features.map((feature) => feature.type
 
 describe('thermostat.createDevice', () => {
   const buildHandler = () => ({
-    gladys: { device: { create: fake((device) => Promise.resolve(device)) } },
+    gladys: { device: { get: fake.resolves([]), create: fake((device) => Promise.resolve(device)) } },
     serviceId: 'service-id',
     invalidateDeviceCaches: fake.returns(null),
     createDevice,
@@ -533,7 +533,7 @@ describe('thermostat.createDevice', () => {
 // of its own, and is identified by the THERMOSTAT_TARGET_FEATURE param instead.
 describe('thermostat.createDevice - external', () => {
   const buildHandler = () => ({
-    gladys: { device: { create: fake((device) => Promise.resolve(device)) } },
+    gladys: { device: { get: fake.resolves([]), create: fake((device) => Promise.resolve(device)) } },
     serviceId: 'service-id',
     invalidateDeviceCaches: fake.returns(null),
     createDevice,
@@ -628,7 +628,7 @@ describe('thermostat.createDevice - external', () => {
     const relayHandler = () => {
       const handler = buildHandler();
       const relay = { selector: 'stove-relay', last_value: 1 };
-      let saved = { id: 'stove-id', ...relayDevice('external') };
+      let saved = { id: 'stove-id', external_id: 'stove-external_id', ...relayDevice('external') };
       handler.gladys.device.create = fake(async (device) => {
         saved = device;
         return device;
@@ -663,6 +663,18 @@ describe('thermostat.createDevice - external', () => {
         sinon.match({ selector: 'stove-relay' }),
         0,
       );
+    });
+
+    // The core updates a device on its id or its external id alone.
+    ['id', 'external_id'].forEach((key) => {
+      it(`should open the relay of a thermostat saved without it on its ${key} only`, async () => {
+        const handler = relayHandler();
+        const update = relayDevice('virtual');
+        delete update.selector;
+        update[key] = `stove-${key}`;
+        await handler.createDevice(update);
+        assert.calledOnce(handler.gladys.device.setValue);
+      });
     });
 
     it('should refuse a relay with no temperature sensor', async () => {
