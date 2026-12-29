@@ -205,12 +205,22 @@ const EditForm = ({ ...props }) => {
   // A pilot wire is regulated on hysteresis only (spec C.1.1): TPI is neither
   // offered nor shown while one is picked.
   const pickedControlType = props.thermostatEditControlType || 'hysteresis';
-  const controlType = hasPilotWire && pickedControlType === 'tpi' ? 'hysteresis' : pickedControlType;
+  // Nor on a heating relay: starting a pellet stove again every cycle wears its
+  // igniter out (spec A.0.4).
+  const hysteresisOnly = hasPilotWire || hasRelay;
+  const controlType = hysteresisOnly && pickedControlType === 'tpi' ? 'hysteresis' : pickedControlType;
   // A real thermostat runs its own heuristic and drives its own heater: Gladys
   // only writes the setpoint its schedule resolves. Hysteresis, TPI and the
   // switch are therefore hidden — offering them would suggest Gladys regulates
   // a device that regulates itself — unless Gladys switches its heating relay.
   const switchChoices = pickable(props.switchFeatures, keep(props.thermostatEditSwitchFeature));
+  // A saved relay missing from the list — devices that failed to load, a deleted
+  // module — stays shown by its selector: Save keeps it, so it must be seen.
+  const savedRelay = props.thermostatEditRelayFeature;
+  const relayChoices = pickable(props.powerFeatures, keep(savedRelay));
+  if (savedRelay && props.powerFeatures && !relayChoices.some(feature => feature.selector === savedRelay)) {
+    relayChoices.push({ selector: savedRelay, label: savedRelay });
+  }
   const pilotWireChoices = pickable(props.pilotWireFeatures, keep(props.thermostatEditPilotWireFeature));
   // A pilot-wire heater regulating itself takes no temperature: each preset
   // sends an order instead.
@@ -709,7 +719,7 @@ const EditForm = ({ ...props }) => {
                     <FeatureSelect
                       id="thermostat-relay-feature"
                       value={props.thermostatEditRelayFeature || ''}
-                      features={pickable(props.powerFeatures, keep(props.thermostatEditRelayFeature))}
+                      features={relayChoices}
                       onChange={e => props.updateThermostatExternalSwitch('thermostatEditRelayFeature', e.target.value)}
                       emptyLabel={<Text id="global.emptySelectOption" />}
                     />
@@ -883,7 +893,7 @@ const EditForm = ({ ...props }) => {
                       </option>
                       {/* TPI modulates the on-time over a cycle, which only makes sense
                     for heating: a compressor cannot be pulsed that way */}
-                      {mode !== 'cooling' && !hasPilotWire && (
+                      {mode !== 'cooling' && !hysteresisOnly && (
                         <option value="tpi">
                           <Text id="integration.thermostat.edit.controlType.tpi" />
                         </option>

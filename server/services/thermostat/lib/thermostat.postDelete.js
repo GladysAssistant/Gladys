@@ -1,4 +1,4 @@
-const { releaseHeatingRelay } = require('./thermostat.applySchedules');
+const { releaseHeatingRelay } = require('./thermostat.heatingRelay');
 
 /**
  * @description Called after a thermostat device is deleted. Its features, its
@@ -17,7 +17,7 @@ const { releaseHeatingRelay } = require('./thermostat.applySchedules');
 async function postDelete(device) {
   this.invalidateDeviceCaches();
   this.broadcastConfigUpdated();
-  await releaseHeatingRelay(this.gladys, device, null, this.selfWrittenPowers);
+  await releaseHeatingRelay.call(this, device);
 }
 
 module.exports = { postDelete };

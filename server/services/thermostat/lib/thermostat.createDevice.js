@@ -11,7 +11,7 @@ const {
 const { THERMOSTAT_TYPES, DEFAULT_THERMOSTAT_TYPE, defaultTempRange } = require('../../../utils/thermostatConstants');
 const { parseSelectorList } = require('../../../utils/thermostatSelectorList');
 const { toNumber } = require('./thermostat.deviceConfig');
-const { releaseHeatingRelay } = require('./thermostat.applySchedules');
+const { releaseHeatingRelay } = require('./thermostat.heatingRelay');
 
 // The params that make an external thermostat drive a real device: its
 // setpoint, its running state, its mode, its power and the separate relay that
@@ -266,10 +266,11 @@ async function createDevice(device) {
     });
   }
 
-  // Only a real thermostat has a separate relay (A.0.4).
+  // The params of a real device mean nothing on another type (A.1): cleared here
+  // as in the form, for a client writing the params directly.
   if (!external) {
     params
-      .filter((param) => param.name === 'THERMOSTAT_RELAY_FEATURE')
+      .filter((param) => EXTERNAL_SETPOINT_PARAMS.includes(param.name))
       .forEach((param) => {
         param.value = '';
       });
@@ -315,6 +316,14 @@ async function createDevice(device) {
     ) {
       throw new BadParameters('Thermostat: a THERMOSTAT_RELAY_FEATURE needs a THERMOSTAT_TEMPERATURE_FEATURE param');
     }
+    // Nor is it ever pulsed within a cycle, as the loop would not (A.0.4).
+    if (valueOf('THERMOSTAT_RELAY_FEATURE')) {
+      params
+        .filter((param) => param.name === 'THERMOSTAT_CONTROL_TYPE')
+        .forEach((param) => {
+          param.value = 'hysteresis';
+        });
+    }
   } else if (features.length === 0) {
     throw new Error('Thermostat: a thermostat device needs a thermostat/target-temperature feature');
   }
@@ -344,7 +353,7 @@ async function createDevice(device) {
   // derived from them so the next read rebuilds them.
   this.invalidateDeviceCaches();
   if (existing) {
-    await releaseHeatingRelay(this.gladys, existing, { params }, this.selfWrittenPowers);
+    await releaseHeatingRelay.call(this, existing);
   }
   return createdDevice;
 }

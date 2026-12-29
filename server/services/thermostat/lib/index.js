@@ -5,7 +5,7 @@ const { createSchedule } = require('./thermostat.createSchedule');
 const { updateSchedule } = require('./thermostat.updateSchedule');
 const { deleteSchedule } = require('./thermostat.deleteSchedule');
 const { attachScheduleToDevice, detachScheduleFromDevice } = require('./thermostat.scheduleDevice');
-const { applySchedules } = require('./thermostat.applySchedules');
+const { runRegulationPass } = require('./thermostat.heatingRelay');
 const {
   onDeviceNewState,
   onExternalSetpointChanged,
@@ -62,6 +62,11 @@ const ThermostatHandler = function ThermostatHandler(gladys, serviceId) {
   // reports of the powers this service wrote are its own.
   this.selfWrittenPowers = new Map();
   this.observedPowers = new Map();
+  // The heating relays no thermostat drives any more and that are still to be
+  // opened (A.0.4), each with the regulation passes running when it was released:
+  // those hold the former settings, and may close it again until they end.
+  this.releasedRelays = new Map();
+  this.runningPasses = new Set();
   // The programme preset last announced to the dashboards, by thermostat
   // selector: the minute loop pushes one only when the point in force changes.
   this.announcedPresets = new Map();
@@ -94,7 +99,7 @@ ThermostatHandler.prototype.updateSchedule = updateSchedule;
 ThermostatHandler.prototype.deleteSchedule = deleteSchedule;
 ThermostatHandler.prototype.attachScheduleToDevice = attachScheduleToDevice;
 ThermostatHandler.prototype.detachScheduleFromDevice = detachScheduleFromDevice;
-ThermostatHandler.prototype.applySchedules = applySchedules;
+ThermostatHandler.prototype.applySchedules = runRegulationPass;
 ThermostatHandler.prototype.onDeviceNewState = onDeviceNewState;
 ThermostatHandler.prototype.onExternalSetpointChanged = onExternalSetpointChanged;
 ThermostatHandler.prototype.onExternalPowerChanged = onExternalPowerChanged;

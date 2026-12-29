@@ -464,11 +464,12 @@ function getSetpointForPreset(preset, config) {
  * @param {boolean} shouldBeActive - Desired state.
  * @param {string} logContext - Context string for logs.
  * @param {Map<string, number>} [selfWritten] - Marks of the powers this service wrote.
+ * @param {boolean} [force] - Write even when the switch already reads the desired state.
  * @returns {Promise<boolean>} True when the switch is in the desired state afterwards.
  * @example
  * await actuateSwitch(gladys, 'heater-switch', true, 'preset=comfort');
  */
-async function actuateSwitch(gladys, switchSelector, shouldBeActive, logContext, selfWritten = null) {
+async function actuateSwitch(gladys, switchSelector, shouldBeActive, logContext, selfWritten = null, force = false) {
   try {
     const found = await getFeatureBySelector(gladys, switchSelector);
     if (!found) {
@@ -483,7 +484,7 @@ async function actuateSwitch(gladys, switchSelector, shouldBeActive, logContext,
       selfWritten.set(switchSelector, shouldBeActive ? 1 : 0);
     }
     const currentSwitchOn = found.feature.last_value === 1;
-    if (currentSwitchOn !== shouldBeActive) {
+    if (force || currentSwitchOn !== shouldBeActive) {
       await gladys.device.setValue(found.device, found.feature, shouldBeActive ? 1 : 0);
       logger.info(`Thermostat schedule: switch ${shouldBeActive ? 'ON' : 'OFF'} (${logContext})`);
     } else {
@@ -763,39 +764,6 @@ async function driveHeatingRelay(gladys, config, setpoint, inDeviceUnit, logCont
     `relay, temp=${currentTemp}, setpoint=${wanted}, ${logContext}`,
     selfWrittenPowers,
   );
-}
-
-/**
- * @description Open the heating relay a thermostat no longer drives (A.0.4):
- * the thermostat was deleted, or saved without it. Nothing regulates it from
- * then on, and a stove left on would heat without end. A relay another
- * thermostat drives, or this one still does in another role, is left to it.
- * @param {object} gladys - Gladys instance.
- * @param {object} previous - The thermostat as it was.
- * @param {object|null} next - The thermostat as saved, or null once deleted.
- * @param {Map<string, number>} [selfWrittenPowers] - Marks of the powers this service wrote.
- * @returns {Promise<void>}
- * @example
- * await releaseHeatingRelay(gladys, device, null);
- */
-async function releaseHeatingRelay(gladys, previous, next, selfWrittenPowers = null) {
-  const config = getDeviceConfig(previous);
-  if (!isExternal(config) || !config.relay_feature) {
-    return;
-  }
-  try {
-    const devices = (await gladys.device.get({ service: 'thermostat' })) || [];
-    const others = devices.filter((device) => device.id !== previous.id);
-    const driven = [...others, ...(next ? [next] : [])].some((device) => {
-      const other = getDeviceConfig(device);
-      return other && [other.relay_feature, other.switch_feature, other.power_feature].includes(config.relay_feature);
-    });
-    if (!driven) {
-      await actuateSwitch(gladys, config.relay_feature, false, `released by ${previous.selector}`, selfWrittenPowers);
-    }
-  } catch (e) {
-    logger.warn(`Thermostat: could not open the relay ${previous.selector} no longer drives: ${e.message}`);
-  }
 }
 
 /**
@@ -1802,7 +1770,7 @@ module.exports = {
   stopExternalThermostat,
   startExternalThermostat,
   driveHeatingRelay,
-  releaseHeatingRelay,
+  actuateSwitch,
   runningUnitFeatures,
   unitFeature,
   drivePilotWire,

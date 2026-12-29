@@ -816,43 +816,6 @@ describe('thermostat.regulateDevice - external', () => {
       expect(marks.get('stove-relay')).to.equal(1);
     });
 
-    describe('released', () => {
-      const release = async (others, next = null, previous = externalDevice(relayParams)) => {
-        const gladys = buildGladys({ features: relayFeatures({ relay: 1 }) });
-        const { get } = gladys.device;
-        gladys.device.get = fake((query) => (query.service ? others() : get(query)));
-        await load(null).releaseHeatingRelay(gladys, previous, next);
-        return relayWrite(gladys);
-      };
-
-      it('should open the relay of a deleted thermostat', async () => {
-        expect(await release(async () => [externalDevice(relayParams)])).to.equal(0);
-        expect(await release(async () => null)).to.equal(0);
-      });
-
-      it('should open the relay of a thermostat saved without it', async () => {
-        expect(await release(async () => [], externalDevice())).to.equal(0);
-      });
-
-      it('should leave a relay the saved thermostat still drives', async () => {
-        expect(await release(async () => [], externalDevice(relayParams))).to.equal(undefined);
-      });
-
-      it('should leave a relay another thermostat drives', async () => {
-        const other = { id: 'other', params: params({ THERMOSTAT_SWITCH_FEATURE: 'stove-relay' }) };
-        expect(await release(async () => [{ id: 'bare', params: [] }, other])).to.equal(undefined);
-      });
-
-      it('should do nothing for a thermostat with no relay', async () => {
-        expect(await release(async () => [], null, externalDevice())).to.equal(undefined);
-        expect(await release(async () => [], null, {})).to.equal(undefined);
-      });
-
-      it('should survive a failing lookup', async () => {
-        expect(await release(() => Promise.reject(new Error('locked')))).to.equal(undefined);
-      });
-    });
-
     it('should survive a relay that no longer exists', async () => {
       const features = relayFeatures({ temp: 18 });
       delete features['stove-relay'];

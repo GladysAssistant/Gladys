@@ -60,6 +60,31 @@ describe('thermostat.deviceConfig - buildParamsConfig', () => {
     expect(config.power_feature).to.equal('ac-power');
   });
 
+  // Starting a pellet stove every cycle would wear its igniter out.
+  it('should never pulse a heating relay with TPI', () => {
+    const controlType = (type) =>
+      buildParamsConfig({
+        params: [
+          { name: 'THERMOSTAT_TYPE', value: type },
+          { name: 'THERMOSTAT_RELAY_FEATURE', value: 'stove-relay' },
+          { name: 'THERMOSTAT_CONTROL_TYPE', value: 'tpi' },
+        ],
+      }).control_type;
+    expect(controlType('external')).to.equal('hysteresis');
+    expect(controlType('virtual')).to.equal('tpi');
+  });
+
+  it('should never read a negative hysteresis', () => {
+    const config = buildParamsConfig({
+      params: [
+        { name: 'THERMOSTAT_HYSTERESIS_START', value: '-1' },
+        { name: 'THERMOSTAT_HYSTERESIS_STOP', value: '-0.5' },
+      ],
+    });
+    expect(config.hysteresis_start).to.equal(0);
+    expect(config.hysteresis_stop).to.equal(0);
+  });
+
   it('should read the heating relay next to the power', () => {
     const config = buildParamsConfig({
       params: [

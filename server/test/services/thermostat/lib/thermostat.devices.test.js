@@ -628,23 +628,34 @@ describe('thermostat.createDevice - external', () => {
     const relayHandler = () => {
       const handler = buildHandler();
       const relay = { selector: 'stove-relay', last_value: 1 };
-      handler.gladys.device.get = fake(async (query) =>
-        query.service ? [{ id: 'stove-id', ...relayDevice('external') }] : [{ features: [relay] }],
-      );
+      let saved = { id: 'stove-id', ...relayDevice('external') };
+      handler.gladys.device.create = fake(async (device) => {
+        saved = device;
+        return device;
+      });
+      handler.gladys.device.get = fake(async (query) => (query.service ? [saved] : [{ features: [relay] }]));
+      Object.assign(handler, { releasedRelays: new Map(), runningPasses: new Set(), selfWrittenPowers: new Map() });
       handler.gladys.device.setValue = fake.resolves(null);
       return handler;
     };
 
     it('should keep the relay of a real thermostat, and leave it as it is', async () => {
       const handler = relayHandler();
-      const created = await handler.createDevice(relayDevice('external'));
+      const real = relayDevice('external');
+      real.params.push({ name: 'THERMOSTAT_CONTROL_TYPE', value: 'tpi' });
+      const created = await handler.createDevice(real);
+      expect(created.params.find((param) => param.name === 'THERMOSTAT_CONTROL_TYPE').value).to.equal('hysteresis');
       expect(created.params.find((param) => param.name === 'THERMOSTAT_RELAY_FEATURE').value).to.equal('stove-relay');
       assert.notCalled(handler.gladys.device.setValue);
     });
 
     it('should clear and open the relay of a thermostat turned virtual', async () => {
       const handler = relayHandler();
-      const created = await handler.createDevice(relayDevice('virtual'));
+      const virtual = relayDevice('virtual');
+      // A direct save may leave the same switch as the power.
+      virtual.params.push({ name: 'THERMOSTAT_POWER_FEATURE', value: 'stove-relay' });
+      const created = await handler.createDevice(virtual);
+      expect(created.params.find((param) => param.name === 'THERMOSTAT_POWER_FEATURE').value).to.equal('');
       expect(created.params.find((param) => param.name === 'THERMOSTAT_RELAY_FEATURE').value).to.equal('');
       assert.calledOnceWithExactly(
         handler.gladys.device.setValue,
@@ -797,6 +808,7 @@ describe('thermostat.postDelete', () => {
   it('should open the heating relay the deleted thermostat drove', async () => {
     const handler = buildHandler();
     const relay = { selector: 'stove-relay', last_value: 1 };
+    Object.assign(handler, { releasedRelays: new Map(), runningPasses: new Set(), selfWrittenPowers: new Map() });
     handler.gladys = {
       device: {
         get: fake(async (query) => (query.service ? [] : [{ features: [relay] }])),

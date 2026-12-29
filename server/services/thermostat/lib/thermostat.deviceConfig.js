@@ -84,6 +84,9 @@ function buildParamsConfig(device) {
   // The relay is the one that says whether to heat, so it wins.
   const relayFeature = getParam('THERMOSTAT_RELAY_FEATURE') || null;
   const powerFeature = getParam('THERMOSTAT_POWER_FEATURE') || null;
+  // Never TPI on that relay: it lights a pellet stove or a boiler, and starting
+  // it again every cycle wears its igniter out.
+  const relayOnly = thermostatType === THERMOSTAT_TYPES.EXTERNAL && relayFeature !== null;
   return {
     temperature_features: temperatureFeatures,
     humidity_feature: getParam('THERMOSTAT_HUMIDITY_FEATURE') || null,
@@ -126,7 +129,7 @@ function buildParamsConfig(device) {
       Math.max(0, toNumber(getParam('THERMOSTAT_WINDOW_DELAY'), DEFAULT_WINDOW_DELAY_SECONDS)),
     ),
     default_mode: getParam('THERMOSTAT_MODE') || DEFAULT_MODE,
-    control_type: getParam('THERMOSTAT_CONTROL_TYPE') || DEFAULT_CONTROL_TYPE,
+    control_type: relayOnly ? 'hysteresis' : getParam('THERMOSTAT_CONTROL_TYPE') || DEFAULT_CONTROL_TYPE,
     temp_min: tempRange.min,
     temp_max: tempRange.max,
     temp_unit: tempUnit,
@@ -141,8 +144,10 @@ function buildParamsConfig(device) {
     preset_eco: toNumber(getParam('THERMOSTAT_PRESET_ECO'), presetDefaults.eco),
     preset_night: toNumber(getParam('THERMOSTAT_PRESET_NIGHT'), presetDefaults.night),
     preset_comfort: toNumber(getParam('THERMOSTAT_PRESET_COMFORT'), presetDefaults.comfort),
-    hysteresis_start: toNumber(getParam('THERMOSTAT_HYSTERESIS_START'), DEFAULT_HYSTERESIS_START),
-    hysteresis_stop: toNumber(getParam('THERMOSTAT_HYSTERESIS_STOP'), DEFAULT_HYSTERESIS_STOP),
+    // Never negative, whoever wrote the param: a start of -1 would keep heating
+    // a room already above its setpoint.
+    hysteresis_start: Math.max(0, toNumber(getParam('THERMOSTAT_HYSTERESIS_START'), DEFAULT_HYSTERESIS_START)),
+    hysteresis_stop: Math.max(0, toNumber(getParam('THERMOSTAT_HYSTERESIS_STOP'), DEFAULT_HYSTERESIS_STOP)),
     tpi_cycle_time: toNumber(getParam('THERMOSTAT_TPI_CYCLE_TIME'), DEFAULT_TPI_CYCLE_TIME),
     tpi_proportional_band: toNumber(getParam('THERMOSTAT_TPI_PROPORTIONAL_BAND'), DEFAULT_TPI_PROPORTIONAL_BAND),
   };
