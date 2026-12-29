@@ -138,6 +138,38 @@ describe('Map zones on a phone', () => {
     cy.location('pathname').should('eq', '/dashboard/maps');
   });
 
+  it('should leave the zone page while the window is resized', () => {
+    cy.visit('/dashboard/maps/area/new');
+    // the basemap layer settles each resize on the next frame
+    cy.get('[data-cy=zone-map] .leaflet-gl-layer canvas').should('exist');
+
+    // the window is resized right after the map left the page, before Leaflet removes it
+    cy.window().then(win => {
+      const map = win.document.querySelector('[data-cy=zone-map]');
+      const observer = new win.MutationObserver(() => {
+        if (!map.isConnected) {
+          observer.disconnect();
+          win.dispatchEvent(new win.Event('resize'));
+          win.mapLeftDuringResize = true;
+        }
+      });
+      observer.observe(win.document.body, { childList: true, subtree: true });
+    });
+    cy.get('[data-cy=mobile-nav-back]').click();
+    cy.location('pathname').should('eq', '/dashboard/maps');
+    cy.window().should('have.property', 'mapLeftDuringResize', true);
+
+    // an error thrown by the frames that follow fails the test
+    cy.window().then(
+      win =>
+        new Cypress.Promise(resolve => {
+          const waitFrames = count =>
+            count === 0 ? resolve() : win.requestAnimationFrame(() => waitFrames(count - 1));
+          waitFrames(5);
+        })
+    );
+  });
+
   it('should edit a zone — name, color, radius from the slider, place — and save it when leaving', () => {
     cy.visit(editUrl);
     cy.get('[data-cy=zone-map] path.leaflet-interactive').should('exist');
