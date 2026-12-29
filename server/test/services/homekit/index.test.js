@@ -1,3 +1,6 @@
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { expect } = require('chai');
 const sinon = require('sinon').createSandbox();
 
@@ -10,8 +13,11 @@ const { DEVICE_FEATURE_CATEGORIES, DEVICE_FEATURE_TYPES } = require('../../../ut
 describe('HomeKitService', () => {
   let gladys;
   let homekitService;
+  let basePathOnContainer;
 
   before(() => {
+    // HAP refuses a relative storage path, and writes its pairing files in this folder
+    basePathOnContainer = fs.mkdtempSync(path.join(os.tmpdir(), 'gladys-homekit-'));
     gladys = {
       device: {
         get: stub().resolves([
@@ -39,9 +45,13 @@ describe('HomeKitService', () => {
     homekitService = HomeKitService(gladys);
   });
 
+  after(() => {
+    fs.rmSync(basePathOnContainer, { recursive: true, force: true });
+  });
+
   it('should start service in docker', async () => {
     const setValue = stub().resolves({});
-    gladys.system.getGladysBasePath = stub().resolves({ basePathOnContainer: 'test/folder' });
+    gladys.system.getGladysBasePath = stub().resolves({ basePathOnContainer });
     gladys.variable.setValue = setValue;
 
     await homekitService.start();
@@ -54,6 +64,8 @@ describe('HomeKitService', () => {
     expect(setValue.args[1][1]).to.match(/^([0-9A-F]{2}[:-]){5}([0-9A-F]{2})$/);
     expect(setValue.args[2][1]).to.match(/^\d{3}-\d{2}-\d{3}$/);
     expect(setValue.args[3][1]).to.match(/^X-HM:\/\/[0-9A-Z]+$/);
+    const storedFiles = fs.readdirSync(path.join(basePathOnContainer, 'homekit'));
+    expect(storedFiles.some((file) => file.startsWith('AccessoryInfo.'))).to.equal(true);
   });
 
   it('should start service', async () => {

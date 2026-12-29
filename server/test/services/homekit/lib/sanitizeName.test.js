@@ -3,7 +3,7 @@ const { expect } = require('chai');
 const { sanitizeName } = require('../../../../services/homekit/lib/sanitizeName');
 
 // The rule hap-nodejs applies, kept here so a test failure says which side moved.
-const HOMEKIT_NAME = /^[\p{L}\p{N}][\p{L}\p{N}’ '.,-]*[\p{L}\p{N}’]$/u;
+const HOMEKIT_NAME = /^[\p{L}\p{N}](?:[\p{L}\p{N}\p{Zs}’'&!._:;()/,-]*[\p{L}\p{N}])?$/u;
 
 describe('Sanitize name', () => {
   const cases = [
@@ -19,6 +19,10 @@ describe('Sanitize name', () => {
     ['Salon.', 'Salon'],
     ['Salon,', 'Salon'],
     ['Salon-', 'Salon'],
+    ["Salon'", 'Salon'],
+    ['Salon’', 'Salon'],
+    // a single letter or number is a name of its own
+    ['A', 'A'],
     // accented letters are letters: a French name goes through untouched
     ['Détecteur Cave', 'Détecteur Cave'],
     ["Chambre d'amis", "Chambre d'amis"],
