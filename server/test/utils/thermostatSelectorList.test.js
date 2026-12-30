@@ -6,6 +6,7 @@ const {
   parseOtherDevices,
   serializeOtherDevices,
   parseDevicesOff,
+  mergeSameTarget,
 } = require('../../utils/thermostatSelectorList');
 
 describe('thermostatSelectorList: the other devices', () => {
@@ -88,5 +89,18 @@ describe('thermostatSelectorList: serializeSelectorList', () => {
     expect(serializeSelectorList(['salon-window', 'kitchen-door', 'salon-window'])).to.equal(
       '["salon-window","kitchen-door"]',
     );
+  });
+});
+
+describe('mergeSameTarget', () => {
+  it('should keep the controls of the device already there, whichever comes first', () => {
+    const own = { target: 'new', mode: null, power: 'own-power', state: null, migrated: false };
+    const moved = { target: 'new', mode: 'moved-mode', power: 'moved-power', state: 'moved-state', migrated: true };
+    const other = { target: 'other', mode: null, power: null, state: null, migrated: false };
+    const merged = { target: 'new', mode: 'moved-mode', power: 'own-power', state: 'moved-state', migrated: false };
+    expect(mergeSameTarget([own, other, moved])).to.deep.equal([merged, other]);
+    expect(mergeSameTarget([moved, other, own])).to.deep.equal([merged, other]);
+    const bare = { target: 'new', mode: null, power: null, state: null, migrated: false };
+    expect(mergeSameTarget([bare, moved])).to.deep.equal([{ ...moved, migrated: false }]);
   });
 });

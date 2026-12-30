@@ -114,6 +114,33 @@ async function oneAtATime(task) {
 }
 
 /**
+ * @description Follow the changes made on the devices of one thermostat one
+ * after the other, whichever device each comes from. The last module on is
+ * switched off, which stops the thermostat, while another is switched on: read
+ * halfway through that stop, the thermostat looked stopped from Gladys, and the
+ * module switched on was lost. Not the queue of the devices set aside, which
+ * these changes wait for themselves.
+ * @param {object} device - The thermostat device.
+ * @param {Function} drives - Given its config, whether the change is still for it.
+ * @param {Function} task - What to do, given the thermostat and its config as the
+ * previous change left them.
+ * @returns {Promise<void>}
+ * @example
+ * await inThermostatTurn.call(this, device, (config) => config.other_devices.length > 0, async (fresh) => {});
+ */
+async function inThermostatTurn(device, drives, task) {
+  await inTurn.call(this, `thermostat ${device.id}`, async () => {
+    const devices = await this.gladys.device.get({ service: 'thermostat' });
+    const fresh = devices.find((candidate) => candidate.id === device.id);
+    const config = fresh ? buildParamsConfig(fresh) : null;
+    // Deleted, or given other devices, while it waited.
+    if (config && drives(config)) {
+      await task(fresh, config);
+    }
+  });
+}
+
+/**
  * @description Rewrite the devices set aside on a thermostat, from its params
  * as the database holds them.
  * @param {object} device - The thermostat device.
@@ -210,6 +237,7 @@ module.exports = {
   pilotWireModules,
   devicesAside,
   inTurn,
+  inThermostatTurn,
   oneAtATime,
   setDevicesAside,
   takeDevicesBack,

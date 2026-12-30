@@ -1718,9 +1718,11 @@ describe('thermostat.onExternalPowerChanged', () => {
   describe('a unit two thermostats drive, switched on from its remote', () => {
     const twoOnOneUnit = (heatingParams = []) => {
       const cooling = acThermostat({ mode: THERMOSTAT_MODE.OFF, running: 'cooling' });
+      cooling.id = 'cooling';
       cooling.selector = 'cooling-thermostat';
       cooling.params.push({ name: 'THERMOSTAT_REMOTE_STOP_UNTIL', value: 'unit' });
       const heating = acThermostat({ mode: THERMOSTAT_MODE.OFF, running: 'heating' });
+      heating.id = 'heating';
       heating.selector = 'heating-thermostat';
       heating.params.push(...heatingParams);
       return buildHandler({ devices: [cooling, heating], previous: 0 });

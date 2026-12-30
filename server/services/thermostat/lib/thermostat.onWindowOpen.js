@@ -31,7 +31,14 @@ const {
   REMOTE_STOP_NO_END,
   MODULE_STOP_PARAM,
 } = require('./thermostat.state');
-const { externalUnits, devicesAside, inTurn, setDevicesAside, takeDevicesBack } = require('./thermostat.units');
+const {
+  externalUnits,
+  devicesAside,
+  inTurn,
+  inThermostatTurn,
+  setDevicesAside,
+  takeDevicesBack,
+} = require('./thermostat.units');
 const { getScheduleOfDevice } = require('./thermostat.scheduleDevice');
 const { programmeKeepsOff } = require('./thermostat.offPoint');
 const { pointInForce } = require('./thermostat.getSchedules');
@@ -49,6 +56,7 @@ function invalidateDeviceCaches() {
   this.windowSelectorsCache = null;
   this.targetSelectorsCache = null;
   this.powerSelectorsCache = null;
+  this.selectorsLookup = null;
 }
 
 /**
@@ -73,18 +81,14 @@ async function postUpdate() {
 }
 
 /**
- * @description The set of window-sensor selectors configured on the thermostats.
- * EVENTS.DEVICE.NEW_STATE fires for every feature in the house, so without this
- * cache every binary sensor reaching 0 would trigger a device query.
- * @returns {Promise<Set<string>>} Configured window selectors.
+ * @description Read the features the thermostats watch and drive.
+ * @param {object} gladys - Gladys instance.
+ * @returns {Promise<object>} The selectors of the windows, the setpoints and the powers.
  * @example
- * const selectors = await thermostatHandler.getWindowSelectors();
+ * const { selectors, targets, powers } = await readSelectors(gladys);
  */
-async function getWindowSelectors() {
-  if (this.windowSelectorsCache && this.targetSelectorsCache && this.powerSelectorsCache) {
-    return this.windowSelectorsCache;
-  }
-  const devices = await this.gladys.device.get({ service: 'thermostat' });
+async function readSelectors(gladys) {
+  const devices = await gladys.device.get({ service: 'thermostat' });
   const selectors = new Set();
   // The setpoints and the powers of the external thermostats are collected in
   // the same pass: every set answers a NEW_STATE, which fires for every feature
@@ -112,10 +116,38 @@ async function getWindowSelectors() {
       });
     }
   });
-  this.windowSelectorsCache = selectors;
-  this.targetSelectorsCache = targets;
-  this.powerSelectorsCache = powers;
-  return selectors;
+  return { selectors, targets, powers };
+}
+
+/**
+ * @description The set of window-sensor selectors configured on the thermostats.
+ * EVENTS.DEVICE.NEW_STATE fires for every feature in the house, so without this
+ * cache every binary sensor reaching 0 would trigger a device query. The reports
+ * that arrive during that query share it.
+ * @returns {Promise<Set<string>>} Configured window selectors.
+ * @example
+ * const selectors = await thermostatHandler.getWindowSelectors();
+ */
+async function getWindowSelectors() {
+  if (this.windowSelectorsCache && this.targetSelectorsCache && this.powerSelectorsCache) {
+    return this.windowSelectorsCache;
+  }
+  if (!this.selectorsLookup) {
+    this.selectorsLookup = readSelectors(this.gladys);
+  }
+  const lookup = this.selectorsLookup;
+  try {
+    const { selectors, targets, powers } = await lookup;
+    this.windowSelectorsCache = selectors;
+    this.targetSelectorsCache = targets;
+    this.powerSelectorsCache = powers;
+    return selectors;
+  } finally {
+    // One invalidated meanwhile was already forgotten, and maybe replaced.
+    if (this.selectorsLookup === lookup) {
+      this.selectorsLookup = null;
+    }
+  }
 }
 
 /**
@@ -435,13 +467,12 @@ async function followExternalSetpoint(changedSelector, newValue) {
     // The selector is in the cache, so a device carries it: `getTargetSelectors`
     // built that cache from the params of these very devices.
     const devices = await this.gladys.device.get({ service: 'thermostat' });
+    const drives = (candidateConfig) =>
+      candidateConfig.pilot_wire_features.includes(changedSelector) ||
+      externalUnits(candidateConfig).some((unit) => unit.target_feature === changedSelector);
     const device = devices.find((candidate) => {
       const candidateConfig = buildParamsConfig(candidate);
-      return (
-        candidateConfig &&
-        (candidateConfig.pilot_wire_features.includes(changedSelector) ||
-          externalUnits(candidateConfig).some((unit) => unit.target_feature === changedSelector))
-      );
+      return candidateConfig && drives(candidateConfig);
     });
     if (!device) {
       return;
@@ -497,40 +528,42 @@ async function followExternalSetpoint(changedSelector, newValue) {
     if (previouslyObserved === undefined || previouslyObserved === newValue) {
       return;
     }
-    if (pilotWire) {
-      await onPilotWireOrderChanged.call(this, device, config, newValue, changedSelector);
-      return;
-    }
-    // Already held at this value, which is the same reasoning one step further:
-    // the first report of a setting made on the device arms the hold, and every
-    // periodic report after it carries that same value. Re-arming on those would
-    // push the expiry forward on every report — every 15 s on Zigbee2MQTT, every
-    // two minutes on a polled Netatmo — so a hold meant to last 30 minutes would
-    // never end and a thermostat with a programme would never get it back. The
-    // hold is stored in the feature's own unit (C.3), which is the unit this
-    // value arrives in, so the two compare directly.
-    const setpoint = await inMainDeviceUnit(this.gladys, config, changedSelector, newValue);
-    if (setpoint === null) {
-      logger.warn(`Thermostat: setpoint ${newValue} of ${changedSelector} not held, the main device cannot be read`);
-      return;
-    }
-    const hold = getManualHold(device);
-    if (hold && hold.setpoint === setpoint) {
-      return;
-    }
-    logger.info(`Thermostat: setpoint ${newValue} changed on the device itself for ${changedSelector}, holding it`);
-    // The hold is armed directly rather than through `setValue`: the device
-    // already carries this value — it is what it just reported — so writing it
-    // back would be a cloud call or a Zigbee message per report, and
-    // `writeSetpoint` hands the running mode back first, kicking a thermostat
-    // that was in AUTO, OFF or its own vendor programme into heating or cooling.
-    // The value is stored in the feature's own unit, which is what a hold on an
-    // external thermostat is stored in (C.3).
-    await setManualHold.call(this, device, setpoint, await holdExpiry.call(this, device));
-    // The other devices of the thermostat follow at once (A.0.5).
-    if (config.other_devices.length > 0) {
-      this.triggerApplySchedules();
-    }
+    await inThermostatTurn.call(this, device, drives, async (fresh, freshConfig) => {
+      if (pilotWire) {
+        await onPilotWireOrderChanged.call(this, fresh, freshConfig, newValue, changedSelector);
+        return;
+      }
+      // Already held at this value, which is the same reasoning one step further:
+      // the first report of a setting made on the device arms the hold, and every
+      // periodic report after it carries that same value. Re-arming on those would
+      // push the expiry forward on every report — every 15 s on Zigbee2MQTT, every
+      // two minutes on a polled Netatmo — so a hold meant to last 30 minutes would
+      // never end and a thermostat with a programme would never get it back. The
+      // hold is stored in the feature's own unit (C.3), which is the unit this
+      // value arrives in, so the two compare directly.
+      const setpoint = await inMainDeviceUnit(this.gladys, freshConfig, changedSelector, newValue);
+      if (setpoint === null) {
+        logger.warn(`Thermostat: setpoint ${newValue} of ${changedSelector} not held, the main device cannot be read`);
+        return;
+      }
+      const hold = getManualHold(fresh);
+      if (hold && hold.setpoint === setpoint) {
+        return;
+      }
+      logger.info(`Thermostat: setpoint ${newValue} changed on the device itself for ${changedSelector}, holding it`);
+      // The hold is armed directly rather than through `setValue`: the device
+      // already carries this value — it is what it just reported — so writing it
+      // back would be a cloud call or a Zigbee message per report, and
+      // `writeSetpoint` hands the running mode back first, kicking a thermostat
+      // that was in AUTO, OFF or its own vendor programme into heating or cooling.
+      // The value is stored in the feature's own unit, which is what a hold on an
+      // external thermostat is stored in (C.3).
+      await setManualHold.call(this, fresh, setpoint, await holdExpiry.call(this, fresh));
+      // The other devices of the thermostat follow at once (A.0.5).
+      if (freshConfig.other_devices.length > 0) {
+        this.triggerApplySchedules();
+      }
+    });
   } catch (e) {
     logger.warn(`Thermostat: could not hold an external setpoint change: ${e.message}`);
   }
@@ -758,9 +791,9 @@ async function followExternalPower(changedSelector, newValue) {
     const devices = await this.gladys.device.get({ service: 'thermostat' });
     // The units of a thermostat this power switches: one, unless several of its
     // devices share a contactor.
-    const unitsOf = (device) =>
-      externalUnits(buildParamsConfig(device) || {}).filter((unit) => unit.power_feature === changedSelector);
-    const driven = devices.filter((device) => unitsOf(device).length > 0);
+    const unitsOf = (config) => externalUnits(config).filter((unit) => unit.power_feature === changedSelector);
+    const drives = (config) => unitsOf(config).length > 0;
+    const driven = devices.filter((device) => drives(buildParamsConfig(device) || {}));
     // A unit switched on starts the thermostats it stopped itself, never one
     // stopped from Gladys: a heating thermostat stopped for the season would
     // otherwise start on every remote press, and fight the cooling one for the
@@ -769,47 +802,53 @@ async function followExternalPower(changedSelector, newValue) {
     // the unit straight back off.
     const startsAny = driven.length === 1;
     await Promise.all(
-      driven.map(async (device) => {
-        const modeFeature = getFeature(device, DEVICE_FEATURE_TYPES.THERMOSTAT.MODE);
-        if (!modeFeature) {
-          return;
-        }
-        // Written through `setValue`, like a press on the widget: the stop and
-        // the start then follow the one path the widget and the scenes take
-        // (D.0) — the hold dropped on a stop, the programme's own stop lifted.
-        const units = unitsOf(device);
-        const [{ target_feature: setpointSelector }] = units;
-        if (value === 0 && !isStopped(device)) {
-          if (!(await setUnitsAside.call(this, device, units))) {
-            await stopFromUnit.call(this, device, modeFeature);
-          }
-        } else if (value !== 0 && isStopped(device)) {
-          if (!startsAny && !isRemoteStop(device)) {
-            logger.info(`Thermostat: ${changedSelector} powered on from the device, ${device.selector} stays stopped`);
+      driven.map((candidate) =>
+        inThermostatTurn.call(this, candidate, drives, async (device, config) => {
+          const modeFeature = getFeature(device, DEVICE_FEATURE_TYPES.THERMOSTAT.MODE);
+          if (!modeFeature) {
             return;
           }
-          logger.info(`Thermostat: ${changedSelector} powered on from the device itself, starting ${device.selector}`);
-          // Before the start: it triggers the regulation pass, which must find
-          // the hold rather than write the preset's setpoint over the unit's.
-          // The hold is best effort, like the missing-mark cases above: a lookup
-          // that fails must not cost the start, or the next pass would find the
-          // thermostat still stopped and cut the power the user just turned on.
-          try {
-            await holdUnitSetpoint.call(this, device, setpointSelector);
-          } catch (e) {
-            logger.warn(`Thermostat: could not hold the setpoint ${device.selector} carries: ${e.message}`);
+          // Written through `setValue`, like a press on the widget: the stop and
+          // the start then follow the one path the widget and the scenes take
+          // (D.0) — the hold dropped on a stop, the programme's own stop lifted.
+          const units = unitsOf(config);
+          const [{ target_feature: setpointSelector }] = units;
+          if (value === 0 && !isStopped(device)) {
+            if (!(await setUnitsAside.call(this, device, units))) {
+              await stopFromUnit.call(this, device, modeFeature);
+            }
+          } else if (value !== 0 && isStopped(device)) {
+            if (!startsAny && !isRemoteStop(device)) {
+              logger.info(
+                `Thermostat: ${changedSelector} powered on from the device, ${device.selector} stays stopped`,
+              );
+              return;
+            }
+            logger.info(
+              `Thermostat: ${changedSelector} powered on from the device itself, starting ${device.selector}`,
+            );
+            // Before the start: it triggers the regulation pass, which must find
+            // the hold rather than write the preset's setpoint over the unit's.
+            // The hold is best effort, like the missing-mark cases above: a lookup
+            // that fails must not cost the start, or the next pass would find the
+            // thermostat still stopped and cut the power the user just turned on.
+            try {
+              await holdUnitSetpoint.call(this, device, setpointSelector);
+            } catch (e) {
+              logger.warn(`Thermostat: could not hold the setpoint ${device.selector} carries: ${e.message}`);
+            }
+            await this.setValue(device, modeFeature, getRunningMode(buildParamsConfig(device)));
+          } else if (value !== 0) {
+            const targets = units.map((unit) => unit.target_feature);
+            if (await takeDevicesBack.call(this, device, targets)) {
+              logger.info(`Thermostat: ${targets.join(', ')} powered on again, ${device.selector} drives it again`);
+              this.triggerApplySchedules();
+              return;
+            }
+            await holdRemoteStartOnOffPoint.call(this, device, setpointSelector);
           }
-          await this.setValue(device, modeFeature, getRunningMode(buildParamsConfig(device)));
-        } else if (value !== 0) {
-          const targets = units.map((unit) => unit.target_feature);
-          if (await takeDevicesBack.call(this, device, targets)) {
-            logger.info(`Thermostat: ${targets.join(', ')} powered on again, ${device.selector} drives it again`);
-            this.triggerApplySchedules();
-            return;
-          }
-          await holdRemoteStartOnOffPoint.call(this, device, setpointSelector);
-        }
-      }),
+        }),
+      ),
     );
   } catch (e) {
     logger.warn(`Thermostat: could not follow a power change made on the device: ${e.message}`);
@@ -819,30 +858,33 @@ async function followExternalPower(changedSelector, newValue) {
 /**
  * @description Follow a report once the previous ones of the same feature are
  * dealt with. Cheap rejection first: NEW_STATE fires for every feature in the
- * house, and almost none of them is driven by a thermostat.
+ * house, and almost none of them is driven by a thermostat. While the selectors
+ * are not known — a thermostat was just saved — the report takes its turn before
+ * they are looked up: two lookups may end in the other order.
  * @param {string} kind - What is reported, 'setpoint' or 'power'.
- * @param {Function} getSelectors - The selectors of that kind the thermostats drive.
+ * @param {Set<string>|null} known - The selectors of that kind the thermostats drive, when cached.
+ * @param {Function} getSelectors - The lookup of those selectors.
  * @param {Function} follow - What to do with the report.
  * @param {string} changedSelector - Selector of the feature that changed.
  * @param {number} newValue - The value it changed to.
  * @returns {Promise<void>}
  * @example
- * await followInTurn.call(this, 'power', getPowerSelectors, followExternalPower, 'ac-power', 0);
+ * await followInTurn.call(this, 'power', null, getPowerSelectors, followExternalPower, 'ac-power', 0);
  */
-async function followInTurn(kind, getSelectors, follow, changedSelector, newValue) {
-  if (newValue === null || newValue === undefined) {
+async function followInTurn(kind, known, getSelectors, follow, changedSelector, newValue) {
+  if (newValue === null || newValue === undefined || (known && !known.has(changedSelector))) {
     return;
   }
-  try {
-    const selectors = await getSelectors.call(this);
-    if (!selectors.has(changedSelector)) {
-      return;
+  await inTurn.call(this, `${kind} ${changedSelector}`, async () => {
+    try {
+      const selectors = await getSelectors.call(this);
+      if (selectors.has(changedSelector)) {
+        await follow.call(this, changedSelector, newValue);
+      }
+    } catch (e) {
+      logger.warn(`Thermostat: could not follow a ${kind} change made on the device: ${e.message}`);
     }
-  } catch (e) {
-    logger.warn(`Thermostat: could not follow a ${kind} change made on the device: ${e.message}`);
-    return;
-  }
-  await inTurn.call(this, `${kind} ${changedSelector}`, () => follow.call(this, changedSelector, newValue));
+  });
 }
 
 /**
@@ -857,7 +899,15 @@ async function followInTurn(kind, getSelectors, follow, changedSelector, newValu
  * await onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 19);
  */
 async function onExternalSetpointChanged(changedSelector, newValue) {
-  await followInTurn.call(this, 'setpoint', getTargetSelectors, followExternalSetpoint, changedSelector, newValue);
+  await followInTurn.call(
+    this,
+    'setpoint',
+    this.targetSelectorsCache,
+    getTargetSelectors,
+    followExternalSetpoint,
+    changedSelector,
+    newValue,
+  );
 }
 
 /**
@@ -870,7 +920,15 @@ async function onExternalSetpointChanged(changedSelector, newValue) {
  * await onExternalPowerChanged.call(handler, 'melcloud-power', 0);
  */
 async function onExternalPowerChanged(changedSelector, newValue) {
-  await followInTurn.call(this, 'power', getPowerSelectors, followExternalPower, changedSelector, newValue);
+  await followInTurn.call(
+    this,
+    'power',
+    this.powerSelectorsCache,
+    getPowerSelectors,
+    followExternalPower,
+    changedSelector,
+    newValue,
+  );
 }
 
 /**
@@ -949,9 +1007,13 @@ async function onDeviceNewState(event) {
   // undo it: without this the regulation loop rewrites the stored preset within
   // a minute, silently reverting the change and fighting the device for ever.
   // It is held exactly like a turn of the widget dial (section D).
-  await onExternalSetpointChanged.call(this, changedSelector, newValue);
   // The same goes for the power of an air conditioner switched from its remote.
-  await onExternalPowerChanged.call(this, changedSelector, newValue);
+  // Both take their turn at once: a report waiting between the two could be
+  // overtaken by the next one.
+  await Promise.all([
+    onExternalSetpointChanged.call(this, changedSelector, newValue),
+    onExternalPowerChanged.call(this, changedSelector, newValue),
+  ]);
 
   if (newValue === null || newValue === undefined) {
     return;

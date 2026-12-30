@@ -9,6 +9,7 @@ const {
   parseSelectorList,
   serializeSelectorList,
   parseOtherDevices,
+  mergeSameTarget,
   serializeOtherDevices,
 } = require('../../utils/thermostatSelectorList');
 const { isTooMuchStatesError } = require('./device.destroy');
@@ -46,6 +47,13 @@ const FEATURE_LIST_PARAM_NAMES = [
 // And the one that names the features of several real devices, as a JSON array of
 // objects (docs/specs/thermostat.md A.0.5).
 const OTHER_DEVICES_PARAM_NAME = 'THERMOSTAT_OTHER_DEVICES';
+// The params that name the features of the main one, by the key they have in that list.
+const MAIN_DEVICE_PARAM_NAMES = {
+  target: 'THERMOSTAT_TARGET_FEATURE',
+  mode: 'THERMOSTAT_MODE_FEATURE',
+  power: 'THERMOSTAT_POWER_FEATURE',
+  state: 'THERMOSTAT_STATE_FEATURE',
+};
 const FEATURE_ARRAY_FIELDS = ['device_features'];
 // `electric_meter`: the meter of the energy-price box and of the energy price trigger / condition
 const DEVICE_STRING_FIELDS = ['device', 'camera', 'electric_meter'];
@@ -586,15 +594,37 @@ async function executeMigration(selector, options, jobId) {
     const others = parseOtherDevices(param.value);
     // An absent feature reads null, which a feature named « Null » would match.
     const isMapped = (name) => typeof name === 'string' && featureReplacements[name] !== undefined;
-    if (!others.some((other) => Object.values(other).some(isMapped))) {
+    // The params of the main device were re-pointed above.
+    const mainMigrated = paramsToRewrite.some(
+      ({ device_id: deviceId, name }) => deviceId === param.device_id && name === MAIN_DEVICE_PARAM_NAMES.target,
+    );
+    if (!mainMigrated && !others.some((other) => Object.values(other).some(isMapped))) {
       return;
     }
-    const rewritten = others.map((other) =>
-      Object.fromEntries(
+    const rewritten = others.map((other) => ({
+      ...Object.fromEntries(
         Object.entries(other).map(([key, name]) => [key, isMapped(name) ? featureReplacements[name] : name]),
       ),
-    );
-    await param.update({ value: serializeOtherDevices(rewritten) });
+      migrated: isMapped(other.target),
+    }));
+    const mainParams = await db.DeviceParam.findAll({
+      where: { device_id: param.device_id, name: Object.values(MAIN_DEVICE_PARAM_NAMES) },
+      raw: true,
+    });
+    const main = { migrated: mainMigrated };
+    Object.entries(MAIN_DEVICE_PARAM_NAMES).forEach(([key, name]) => {
+      const mainParam = mainParams.find((candidate) => candidate.name === name);
+      main[key] = mainParam ? mainParam.value : null;
+    });
+    // A device migrated onto another one of the same thermostat is listed twice:
+    // dropping either would lose the power that switches it off.
+    const [mergedMain, ...mergedOthers] = mergeSameTarget([main, ...rewritten]);
+    await Promise.each(Object.keys(MAIN_DEVICE_PARAM_NAMES), async (key) => {
+      if (mergedMain[key] !== main[key]) {
+        await this.setParam({ id: param.device_id }, MAIN_DEVICE_PARAM_NAMES[key], mergedMain[key]);
+      }
+    });
+    await param.update({ value: serializeOtherDevices(mergedOthers) });
     devicesWithParamsUpdated.add(param.device_id);
     deviceIdsToRefresh.add(param.device_id);
   });

@@ -342,6 +342,7 @@ describe('thermostat.onDeviceNewState - opening delay', () => {
     const mod = loadModule();
     const handler = buildHandler(60);
     handler.windowSelectorsCache = new Set(['window-sensor']);
+    handler.powerSelectorsCache = new Set();
     const { get } = handler.gladys.device;
     let reopened = false;
     handler.gladys.device.get = fake(async (query) => {
@@ -355,6 +356,8 @@ describe('thermostat.onDeviceNewState - opening delay', () => {
     });
 
     await opens(mod, handler);
+    // The closing runs a pass of its own.
+    handler.triggerApplySchedules.resetHistory();
     await clock.tickAsync(55 * 1000);
     assert.notCalled(handler.triggerApplySchedules);
     await clock.tickAsync(5 * 1000);

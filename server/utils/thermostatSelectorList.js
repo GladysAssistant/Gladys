@@ -101,6 +101,35 @@ function parseOtherDevices(value, mainTarget = undefined) {
 }
 
 /**
+ * @description Merge the real devices of a thermostat a migration brought on the
+ * same setpoint. The device that was already there keeps its own mode, power and
+ * state; the migrated one only gives those it had none for.
+ * @param {Array<object>} devices - The devices, the main one first, each with
+ * `migrated`, true when its setpoint was just re-pointed.
+ * @returns {Array<object>} One device per setpoint, in the same order.
+ * @example
+ * mergeSameTarget([{ target: 'new', migrated: true }, { target: 'new', power: 'new-power', migrated: false }]);
+ */
+function mergeSameTarget(devices) {
+  const merged = new Map();
+  devices.forEach((device) => {
+    const known = merged.get(device.target);
+    if (!known) {
+      merged.set(device.target, device);
+      return;
+    }
+    const [own, other] = known.migrated ? [device, known] : [known, device];
+    merged.set(device.target, {
+      ...own,
+      mode: own.mode || other.mode,
+      power: own.power || other.power,
+      state: own.state || other.state,
+    });
+  });
+  return [...merged.values()];
+}
+
+/**
  * @description Write the other real devices of a thermostat back as a param value.
  * @param {Array<object>} devices - The devices to store.
  * @returns {string} The param value: '' for none, a JSON array otherwise, without the empty keys.
@@ -140,5 +169,6 @@ module.exports = {
   parseSelectorList,
   serializeSelectorList,
   parseOtherDevices,
+  mergeSameTarget,
   serializeOtherDevices,
 };

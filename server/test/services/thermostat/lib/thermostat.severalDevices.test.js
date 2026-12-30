@@ -269,6 +269,66 @@ describe('thermostat driving several devices', () => {
       expect(ownValue(THERMOSTAT.PRESET)).to.equal(THERMOSTAT_PRESET.ECO);
     });
 
+    it('should follow off then eco in that order when the thermostat was just saved', async () => {
+      await wires();
+      handler.invalidateDeviceCaches();
+      const { get } = handler.gladys.device;
+      let release;
+      const slow = new Promise((resolve) => {
+        release = resolve;
+      });
+      // The lookup of the first report ends after the one of the second.
+      handler.gladys.device.get = fake(async (query) => {
+        if (handler.gladys.device.get.callCount === 1) {
+          await slow;
+        }
+        return get(query);
+      });
+      const off = report('wire-2', OFF);
+      // Saved once more: the second report cannot share the first one's lookup.
+      handler.invalidateDeviceCaches();
+      const eco = report('wire-2', ECO);
+      await new Promise((resolve) => {
+        setImmediate(resolve);
+      });
+      release();
+      await Promise.all([off, eco]);
+      expect(getParam(DEVICES_OFF)).to.equal('');
+      expect(ownValue(THERMOSTAT.PRESET)).to.equal(THERMOSTAT_PRESET.ECO);
+    });
+
+    it('should start again when one is switched on while the last one is switched off', async () => {
+      await wires();
+      await report('wire-1', OFF);
+      await report('wire-2', OFF);
+      const { setParam: save } = handler.gladys.device;
+      let release;
+      const slow = new Promise((resolve) => {
+        release = resolve;
+      });
+      // Stopped, but not marked as stopped from its module yet.
+      handler.gladys.device.setParam = fake(async (device, name, value) => {
+        if (name === 'THERMOSTAT_MODULE_STOP') {
+          await slow;
+        }
+        return save(device, name, value);
+      });
+      const off = report('wire-3', OFF);
+      while (ownValue(THERMOSTAT.MODE) !== THERMOSTAT_MODE.OFF) {
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise((resolve) => {
+          setImmediate(resolve);
+        });
+      }
+      const on = report('wire-1', COMFORT);
+      await new Promise((resolve) => {
+        setImmediate(resolve);
+      });
+      release();
+      await Promise.all([off, on]);
+      expect(ownValue(THERMOSTAT.MODE)).to.equal(THERMOSTAT_MODE.HEATING);
+    });
+
     it('should not lose a module switched off while the thermostat is saved', async () => {
       await wires();
       let release;
@@ -364,10 +424,33 @@ describe('thermostat driving several devices', () => {
       let reads = 0;
       handler.gladys.device.get = fake(async (query) => {
         reads += query.service ? 1 : 0;
-        return query.service && reads > 1 ? [] : get(query);
+        return query.service && reads > 2 ? [] : get(query);
       });
       await report('wire-2', OFF);
       expect(getParam(DEVICES_OFF)).to.equal(undefined);
+      expect(ownValue(THERMOSTAT.MODE)).to.equal(THERMOSTAT_MODE.OFF);
+    });
+
+    it('should leave a thermostat deleted, or given other modules, before its turn alone', async () => {
+      const others = (device) => ({
+        ...device,
+        params: [{ name: 'THERMOSTAT_PILOT_WIRE_FEATURE', value: 'other-wire' }],
+      });
+      const check = async (next) => {
+        await wires();
+        const { get } = handler.gladys.device;
+        let reads = 0;
+        handler.gladys.device.get = fake(async (query) => {
+          reads += query.service ? 1 : 0;
+          const found = await get(query);
+          return query.service && reads > 1 ? next(found) : found;
+        });
+        await report('wire-2', OFF);
+        expect(getParam(DEVICES_OFF)).to.equal(undefined);
+        expect(ownValue(THERMOSTAT.MODE)).to.equal(THERMOSTAT_MODE.HEATING);
+      };
+      await check(() => []);
+      await check((devices) => devices.map(others));
     });
   });
 
