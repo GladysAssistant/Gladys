@@ -214,7 +214,12 @@ class ThermostatBox extends Component {
 
   setRunningReading = (selector, value) => {
     this.runningReadings[selector] = isRunningFromStateFeature(this.stateFeatures[selector], value);
-    this.setState({ isSwitchOn: Object.values(this.runningReadings).some(Boolean) });
+    // Only the devices driven now: a late answer to a previous load may have
+    // recorded another. With no known reading, the state stays unknown and the
+    // card estimates it from the setpoint.
+    const readings = this.getRunningStateFeatures().map(feature => this.runningReadings[feature]);
+    const known = readings.filter(reading => reading !== null && reading !== undefined);
+    this.setState({ isSwitchOn: known.length > 0 ? known.some(Boolean) : null });
   };
 
   hasPilotWire = () => (this.getConfig().pilot_wire_features || []).length > 0;
@@ -780,7 +785,8 @@ class ThermostatBox extends Component {
                   : new Date(feat.last_value_changed).getTime();
               this.setWindowReading(feat.selector, feat.last_value, Number.isFinite(changed) ? changed : Date.now());
             }
-            if (runningFeatures.includes(feat.selector) && feat.last_value !== null && feat.last_value !== undefined) {
+            if (runningFeatures.includes(feat.selector)) {
+              // Kept even with no value yet: the next report is read against it.
               this.stateFeatures[feat.selector] = feat;
               this.setRunningReading(feat.selector, feat.last_value);
             }

@@ -855,6 +855,28 @@ describe('Device.migrate', function Describe() {
     expect(await read(second, 'THERMOSTAT_OTHER_DEVICES')).to.equal('[{"target":"radiator-2"}]');
   });
 
+  it('should not take an absent feature for one whose selector is "null"', async () => {
+    const thermostat = await db.Device.create(
+      {
+        name: 'Migration thermostat',
+        selector: 'migration-thermostat',
+        external_id: 'thermostat:migration',
+        service_id: SEEDED_SERVICE_ID,
+        params: [{ name: 'THERMOSTAT_OTHER_DEVICES', value: '[{"target":"radiator-2"}]' }],
+      },
+      { include: [{ model: db.DeviceParam, as: 'params' }] },
+    );
+    await db.DeviceFeature.update({ selector: 'null' }, { where: { selector: 'migration-source-binary' } });
+
+    await deviceManager.migrate('migration-source', {
+      destination_device_selector: 'migration-destination',
+      features_mapping: { null: 'migration-destination-binary' },
+    });
+
+    const param = await db.DeviceParam.findOne({ where: { device_id: thermostat.id }, raw: true });
+    expect(param.value).to.equal('[{"target":"radiator-2"}]');
+  });
+
   it('should re-point a sensor list padded with whitespace', async () => {
     // Written through the API, the array may not start the value: it is still a
     // list the thermostat reads, and the migrated entry must not be lost.

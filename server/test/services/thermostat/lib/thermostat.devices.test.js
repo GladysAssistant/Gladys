@@ -800,6 +800,15 @@ describe('thermostat.createDevice: several devices', () => {
     errors.forEach((error) => expect(error).to.be.instanceOf(BadParameters));
   });
 
+  it('should only keep switched off the devices still driven', async () => {
+    const off = { THERMOSTAT_DEVICES_OFF: '{"setpoint-2":12,"setpoint-3":null}' };
+    const read = await save({ ...external('[{"target":"setpoint-2"}]'), ...off });
+    expect(read('THERMOSTAT_DEVICES_OFF')).to.equal('{"setpoint-2":12}');
+    expect(
+      (await save({ THERMOSTAT_SWITCH_FEATURE: 'switch-1', ...off }, [setpoint]))('THERMOSTAT_DEVICES_OFF'),
+    ).to.equal('');
+  });
+
   it('should clear them on another type, and store its actuators in one format', async () => {
     const read = await save(
       { THERMOSTAT_SWITCH_FEATURE: '["switch-1"]', THERMOSTAT_OTHER_DEVICES: '[{"target":"setpoint-2"}]' },

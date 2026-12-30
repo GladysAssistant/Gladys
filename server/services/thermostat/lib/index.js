@@ -78,9 +78,6 @@ const ThermostatHandler = function ThermostatHandler(gladys, serviceId) {
   // heating is suspended when the delay ends rather than at the next minute tick.
   // Each one keeps the sensor it waits on, so that closing it drops the check.
   this.windowTimers = new Map();
-  // The last change of the devices switched off by hand (A.0.5), which the next
-  // one waits for: two modules reporting together must not overwrite each other.
-  this.devicesOffQueue = null;
   // Moved on by every start() and stop() of the service. A state change already
   // in flight when the service stops must not record an opening or arm a check
   // once it resumes — nor when the service has started again meanwhile, which a

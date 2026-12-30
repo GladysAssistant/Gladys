@@ -14,8 +14,11 @@ const {
   serializeSelectorList,
   parseOtherDevices,
   serializeOtherDevices,
+  parseDevicesOff,
 } = require('../../../utils/thermostatSelectorList');
 const { toNumber } = require('./thermostat.deviceConfig');
+const { DEVICES_OFF_PARAM } = require('./thermostat.state');
+const { oneAtATime } = require('./thermostat.units');
 
 // The params that make an external thermostat drive a real device: its
 // setpoint, its running state, its mode and its power. A pilot-wire heater has
@@ -215,6 +218,30 @@ function checkOtherDevices(value, params) {
 }
 
 /**
+ * @description The devices switched off by hand to keep on a save (A.0.5): only
+ * those still driven. One taken out of the form then put back would otherwise be
+ * found switched off, long after anyone pressed anything.
+ * @param {string} value - The stored THERMOSTAT_DEVICES_OFF.
+ * @param {Array<object>} params - The params being saved, normalised.
+ * @returns {string} The param to store.
+ * @example
+ * keepDevicesOff('{"heater-2-order":null}', params); // '' without that heater
+ */
+function keepDevicesOff(value, params) {
+  const paramValue = (name) => {
+    const param = params.find((candidate) => candidate.name === name);
+    return param && param.value;
+  };
+  const driven = [
+    ...parseSelectorList(paramValue('THERMOSTAT_PILOT_WIRE_FEATURE')),
+    paramValue('THERMOSTAT_TARGET_FEATURE'),
+    ...parseOtherDevices(paramValue('THERMOSTAT_OTHER_DEVICES')).map((other) => other.target),
+  ];
+  const kept = [...parseDevicesOff(value)].filter(([selector]) => driven.includes(selector));
+  return kept.length > 0 ? JSON.stringify(Object.fromEntries(kept)) : '';
+}
+
+/**
  * @description Create a thermostat device linked to this service.
  * The payload is narrowed to what this integration owns: at most a single
  * thermostat/target-temperature feature and the known THERMOSTAT_* params.
@@ -229,9 +256,9 @@ function checkOtherDevices(value, params) {
  * @param {object} device - Device to create.
  * @returns {Promise<object>} Created device.
  * @example
- * await gladys.services.thermostat.device.createDevice({ name: 'Thermostat Salon', ... });
+ * await saveDevice.call(this, { name: 'Thermostat Salon', ... });
  */
-async function createDevice(device) {
+async function saveDevice(device) {
   logger.info(`Thermostat: Creating device "${device.name}"`);
 
   // Copies: the rules below rewrite some values, and the caller's payload is
@@ -341,6 +368,10 @@ async function createDevice(device) {
   if (otherDevicesParam) {
     otherDevicesParam.value = external ? checkOtherDevices(otherDevicesParam.value, params) : '';
   }
+  const devicesOffParam = params.find((param) => param.name === DEVICES_OFF_PARAM);
+  if (devicesOffParam) {
+    devicesOffParam.value = keepDevicesOff(devicesOffParam.value, params);
+  }
   if (!external && features.length === 0) {
     throw new Error('Thermostat: a thermostat device needs a thermostat/target-temperature feature');
   }
@@ -370,6 +401,19 @@ async function createDevice(device) {
   // derived from them so the next read rebuilds them.
   this.invalidateDeviceCaches();
   return createdDevice;
+}
+
+/**
+ * @description Create or save a thermostat, in turn with the changes of the
+ * devices switched off by hand: the save carries them over, and one switched off
+ * between its read and its write was driven again by the next pass (A.0.5).
+ * @param {object} device - Device to create.
+ * @returns {Promise<object>} Created device.
+ * @example
+ * await gladys.services.thermostat.device.createDevice({ name: 'Thermostat Salon', ... });
+ */
+async function createDevice(device) {
+  return oneAtATime.call(this, () => saveDevice.call(this, device));
 }
 
 module.exports = { createDevice, buildStateFeatures, ALLOWED_PARAMS, RUNTIME_PARAMS };

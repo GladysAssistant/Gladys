@@ -646,11 +646,11 @@ async function startExternalThermostat(gladys, config, logContext, selfWrittenPo
 
 /**
  * @description The unit a hold of an external thermostat is stored in: the one
- * of the main device's setpoint feature (C.3). A feature that cannot be read
- * leaves the thermostat's own, and one that declares no unit leaves none.
+ * of the main device's setpoint feature (C.3).
  * @param {object} gladys - Gladys instance.
  * @param {object} config - Thermostat config object.
- * @returns {Promise<string|null>} 'C', 'F', or null when the feature declares none.
+ * @returns {Promise<string|null|undefined>} 'C', 'F', null when the feature
+ * declares none, or undefined when it cannot be read.
  * @example
  * await readTargetUnit(gladys, config); // 'C'
  */
@@ -663,7 +663,7 @@ async function readTargetUnit(gladys, config) {
   } catch (e) {
     logger.warn(`Thermostat schedule: Failed to read the setpoint feature: ${e.message}`);
   }
-  return config.temp_unit;
+  return undefined;
 }
 
 /**
@@ -1494,13 +1494,18 @@ async function regulateDevice(
         // thermostat is the real feature's own: the widget dial reads that
         // feature's unit, and a change made on the device arrives in it too.
         // Passing null says so, so it is written through untouched. The other
-        // devices of the thermostat may be in another unit: it is converted.
+        // devices of the thermostat may be in another unit: it is converted. With
+        // the main one unreadable, nothing says what the number means: 70 °F read
+        // as °C would send them to their maximum, so they keep their setpoint.
         const otherUnit = config.other_devices.length > 0 ? await readTargetUnit(gladys, config) : null;
         await driveExternalUnits(
           gladys,
           device,
           config,
-          (unit) => ({ setpoint: manualSetpoint, unit: unit === config ? null : otherUnit }),
+          (unit) =>
+            unit === config
+              ? { setpoint: manualSetpoint, unit: null }
+              : { setpoint: otherUnit === undefined ? null : manualSetpoint, unit: otherUnit },
           'manual',
           selfWritten,
           selfWrittenPowers,

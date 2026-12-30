@@ -584,7 +584,8 @@ async function executeMigration(selector, options, jobId) {
   const otherDevicesParams = await db.DeviceParam.findAll({ where: { name: OTHER_DEVICES_PARAM_NAME } });
   await Promise.each(otherDevicesParams, async (param) => {
     const others = parseOtherDevices(param.value);
-    const isMapped = (name) => featureReplacements[name] !== undefined;
+    // An absent feature reads null, which a feature named « Null » would match.
+    const isMapped = (name) => typeof name === 'string' && featureReplacements[name] !== undefined;
     if (!others.some((other) => Object.values(other).some(isMapped))) {
       return;
     }

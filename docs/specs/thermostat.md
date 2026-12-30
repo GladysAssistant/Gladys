@@ -86,7 +86,7 @@ Each key names a feature by its selector, with the meaning and the accepted feat
 
 **A change made on any of the devices is made on the thermostat**, and the others follow at once. The marks of C.0.1 are kept per selector, so the value each device settled on is never read as a change:
 
-- a setpoint is held, converted into the unit of the main device's feature;
+- a setpoint is held, converted into the unit of the main device's feature — and not held while that feature cannot be read;
 - a pilot-wire order is taken as the preset it stands for (C.1.1), and the others are sent the order of that preset;
 
 **A device switched off by hand stays off alone.** `OFF` on a module, or the power of a real device cut from its remote, sets that device aside: it is kept off, and the others go on. It is taken back, and driven again, by the first of these:
@@ -97,7 +97,7 @@ Each key names a feature by its selector, with the meaning and the accepted feat
 
 With no programme, or one with no point, only the other two apply. **The last device still on takes the thermostat with it**: it is then stopped as a thermostat with one device is, by the rules of C.0.1 and C.1.1, and nothing is left aside. The power of a real device cut during an `off` point of the programme undoes what kept the thermostat on (C.0.1), for all of them.
 
-The devices set aside are runtime state, kept across a restart in the param `THERMOSTAT_DEVICES_OFF`: a JSON object, the selector of each device (its setpoint or its pilot wire) → the end of its rest, as a timestamp, or `null` with no point ahead. A device migrated to another integration is no longer aside.
+The devices set aside are runtime state, kept across a restart in the param `THERMOSTAT_DEVICES_OFF`: a JSON object, the selector of each device (its setpoint or its pilot wire) → the end of its rest, as a timestamp, or `null` with no point ahead. A device migrated to another integration, or taken out of the thermostat, is no longer aside.
 
 A switch has no such reading: as with a single one, the next pass puts it back.
 
@@ -292,7 +292,7 @@ The observed reference is **seeded from the setpoint feature's own `last_value`*
 **The power is a second writer too.** A power report is followed with the same two marks, kept per power selector, but **not seeded**: the first report after a start establishes the reference (a house losing power restarts Gladys and the unit together, and the unit coming back off must not read as a stop). The cost is one remote press missed after a restart on an integration that only reports changes. The mark of a power write that fails is kept, since a cloud may obey after the core's timeout. A report that differs is followed this way:
 
 - switched **off** during an `off` point of the programme the thermostat follows: what kept the unit on is undone — the hold goes, or the preset picked by hand goes back to `schedule` — and the `off` point keeps the unit off;
-- switched **off** on any other point: the thermostat is stopped **until the programme's next point**. `OFF` is written on the thermostat's own `mode` feature through `setValue` (D.0), then `THERMOSTAT_REMOTE_STOP_UNTIL` records that point; the first pass past it writes the running mode back, hands the thermostat back to its programme (preset `schedule`, hold dropped) and regulates. Any mode written in the meantime lifts the stop sooner. With no programme, or one with no point, the stop is kept until someone starts the thermostat again and the param reads `unit`. A stop whose end cannot be recorded starts the thermostat again rather than leave it off with nothing to start it;
+- switched **off** on any other point: the thermostat is stopped **until the programme's next point** — with several devices, only the unit switched off is, unless it is the last one on (A.0.5). `OFF` is written on the thermostat's own `mode` feature through `setValue` (D.0), then `THERMOSTAT_REMOTE_STOP_UNTIL` records that point; the first pass past it writes the running mode back, hands the thermostat back to its programme (preset `schedule`, hold dropped) and regulates. Any mode written in the meantime lifts the stop sooner. With no programme, or one with no point, the stop is kept until someone starts the thermostat again and the param reads `unit`. A stop whose end cannot be recorded starts the thermostat again rather than leave it off with nothing to start it;
 - switched **on**: the thermostats **the unit stopped** — those carrying `THERMOSTAT_REMOTE_STOP_UNTIL` — are started again by writing the running mode on their `mode` feature; one stopped from Gladys is left alone, unless it is the only thermostat driving the unit. It starts **on the setpoint the unit carries** when that setpoint is not the last one Gladys wrote: it is held before the start.
 
 A unit powered on from its remote during an `off` point of the programme is a decision, like a turn of its dial: the setpoint the unit carries is held with the expiry rule of D.0, and the unit is kept on. A unit powered on with a window open is not followed: the window wins.
@@ -359,7 +359,7 @@ The detection is the one of C.0.1, keyed by the pilot-wire selector: the two mar
 
 **Stops and the module.**
 
-- **`OFF` on the module is a stop, not a preset**: `THERMOSTAT_MODE.OFF` is written on the thermostat's own `mode` feature, as the widget's stop does, and the stop is marked as the module's (`THERMOSTAT_MODULE_STOP`). Any mode written on the thermostat clears the mark.
+- **`OFF` on the module is a stop, not a preset**: `THERMOSTAT_MODE.OFF` is written on the thermostat's own `mode` feature, as the widget's stop does, and the stop is marked as the module's (`THERMOSTAT_MODULE_STOP`). Any mode written on the thermostat clears the mark. With several modules, only the one pressed is switched off, unless it is the last one on (A.0.5).
 - **Another order pressed on a thermostat stopped from the module starts it again, on that preset**: the preset is taken, then the running mode is written, in that order.
 - **A stop made from Gladys is not lifted by the module** — the widget, a scene, the programme's Off (E.6) carry no mark: an order the module reports then is answered with `OFF`. A report Gladys did not write is not always a press (a module rebooting, a vendor programme left on).
 - **Nothing but `OFF` is taken while a window is open**: the window outranks a press (C, step 1), and its `FROST_PROTECTION` — `OFF` on a stopped thermostat — is written back over the order pressed at once.
@@ -387,7 +387,7 @@ The room sensor is a **separate device** from the thermostat, so nothing forces 
 **The unit a manual hold is stored in** is the unit it was set in, and it differs by device type:
 
 - on a **virtual** thermostat, the thermostat's unit (`THERMOSTAT_TEMP_UNIT`), like a preset setpoint;
-- on an **external** one, the unit of the real device's _feature_ — the widget dial reads that feature, and a setpoint changed on the appliance arrives in it — and it is written through untouched.
+- on an **external** one, the unit of the real device's _feature_ — the widget dial reads that feature, and a setpoint changed on the appliance arrives in it — and it is written through untouched. With several devices it is the **main** one's feature, and the hold is converted for the others (A.0.5); while that feature cannot be read, they keep the setpoint they carry.
 
 The marks that tell our own write apart from a real change (C.0.1) are in the feature's unit too.
 

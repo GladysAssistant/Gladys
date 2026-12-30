@@ -405,8 +405,8 @@ const EditForm = ({ ...props }) => {
     const previous = find(unit.target);
     const picked = find(selector);
     const next = { ...unit, target: selector };
-    // The mode and power belong to the unit whose setpoint was picked: moving to
-    // another unit drops those of the previous one, or every pass would keep
+    // The mode, power and state belong to the unit whose setpoint was picked:
+    // moving to another unit drops those of the previous one, or every pass would keep
     // switching a unit the thermostat no longer drives.
     if (previous && (!picked || picked.deviceSelector !== previous.deviceSelector)) {
       const ofPrevious = (features, value) =>
@@ -418,6 +418,9 @@ const EditForm = ({ ...props }) => {
       }
       if (ofPrevious(props.powerFeatures, next.power)) {
         next.power = '';
+      }
+      if (ofPrevious(props.stateFeatures, next.state)) {
+        next.state = '';
       }
     }
     // An air conditioner has one mode and one power, on the same device as its
@@ -455,13 +458,15 @@ const EditForm = ({ ...props }) => {
       {
         target: props.thermostatEditTargetFeature,
         mode: props.thermostatEditModeFeature,
-        power: props.thermostatEditPowerFeature
+        power: props.thermostatEditPowerFeature,
+        state: props.thermostatEditStateFeature
       },
       selector
     );
     props.updateThermostatField('thermostatEditTargetFeature', selector);
     props.updateThermostatField('thermostatEditModeFeature', unit.mode);
     props.updateThermostatField('thermostatEditPowerFeature', unit.power);
+    props.updateThermostatField('thermostatEditStateFeature', unit.state);
     const picked = (props.targetFeatures || []).find(feature => feature.selector === selector);
     if (!picked) {
       return;

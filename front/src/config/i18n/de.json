@@ -4700,9 +4700,9 @@
         "addDevice": "Gerät hinzufügen",
         "removeDevice": "Dieses Gerät entfernen",
         "severalSwitchesHelp": "Sie können mehrere auswählen: Sie werden gemeinsam ein- und ausgeschaltet.",
-        "severalPilotWiresHelp": "Sie können mehrere auswählen: Alle erhalten denselben Befehl, und jeder Heizkörper behält seine eigenen Temperaturen. Ein an seinem Modul ausgeschalteter Heizkörper bleibt allein aus, bis zum nächsten Zeitabschnitt des Programms oder bis Sie ihn wieder einschalten.",
+        "severalPilotWiresHelp": "Sie können mehrere auswählen: Alle erhalten denselben Befehl, und jeder Heizkörper behält seine eigenen Temperaturen. Ein an seinem Modul ausgeschalteter Heizkörper bleibt allein aus, bis zum nächsten Zeitabschnitt des Programms, bis Sie ihn wieder einschalten oder bis Sie den Modus oder das Preset in Gladys ändern.",
         "otherDevicesLabel": "Weitere Geräte im Raum (optional)",
-        "otherDevicesHelp": "Für einen großen Raum: Diese Geräte erhalten denselben Sollwert wie das erste, und ein an einem von ihnen geänderter Sollwert wird von den anderen übernommen. Ein von Hand ausgeschaltetes Gerät bleibt allein aus, bis zum nächsten Zeitabschnitt des Programms oder bis Sie es wieder einschalten."
+        "otherDevicesHelp": "Für einen großen Raum: Diese Geräte erhalten denselben Sollwert wie das erste, und ein an einem von ihnen geänderter Sollwert wird von den anderen übernommen. Ein von Hand ausgeschaltetes Gerät bleibt allein aus, bis zum nächsten Zeitabschnitt des Programms, bis Sie es wieder einschalten oder bis Sie den Modus oder das Preset in Gladys ändern."
       },
       "schedule": {
         "title": "Zeitpläne",

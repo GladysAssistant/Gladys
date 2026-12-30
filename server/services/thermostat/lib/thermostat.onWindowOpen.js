@@ -31,7 +31,7 @@ const {
   REMOTE_STOP_NO_END,
   MODULE_STOP_PARAM,
 } = require('./thermostat.state');
-const { externalUnits, setDevicesAside, takeDevicesBack } = require('./thermostat.units');
+const { externalUnits, devicesAside, inTurn, setDevicesAside, takeDevicesBack } = require('./thermostat.units');
 const { getScheduleOfDevice } = require('./thermostat.scheduleDevice');
 const { programmeKeepsOff } = require('./thermostat.offPoint');
 const { pointInForce } = require('./thermostat.getSchedules');
@@ -222,7 +222,9 @@ async function seedObservedValues(gladys, selectors, observed, selfWritten, seed
  * Gladys and the unit together, and the unit comes back off: compared with the
  * stored `1`, that report read as the unit switched off from its remote, and
  * stopped the heating. Missing a remote press made while Gladys was down costs
- * one pass powering the unit on again; that stop cost the heating.
+ * one pass powering the unit on again; that stop cost the heating. A unit set
+ * aside (A.0.5) is the exception: it is known to be off, and without that
+ * reference the press switching it on again was lost, and undone by the next pass.
  * @returns {Promise<void>}
  * @example
  * await thermostatHandler.primeObservedSetpoints();
@@ -233,6 +235,17 @@ async function primeObservedSetpoints() {
     const powerSelectors = await getPowerSelectors.call(this);
     await seedObservedValues(this.gladys, targetSelectors, this.observedSetpoints, this.selfWrittenSetpoints);
     await seedObservedValues(this.gladys, powerSelectors, this.observedPowers, this.selfWrittenPowers, false);
+    const devices = await this.gladys.device.get({ service: 'thermostat' });
+    devices.forEach((device) => {
+      const config = buildParamsConfig(device);
+      if (!config || !isExternal(config)) {
+        return;
+      }
+      const aside = devicesAside(device, config);
+      externalUnits(config)
+        .filter((unit) => aside.has(unit.target_feature) && !this.observedPowers.has(unit.power_feature))
+        .forEach((unit) => this.observedPowers.set(unit.power_feature, 0));
+    });
   } catch (e) {
     // Never block the service from starting: without a reference the listener
     // simply establishes one on the first report, which is the previous
@@ -384,7 +397,9 @@ async function onPilotWireOrderChanged(thermostat, config, order, selector) {
  * @param {object} config - The thermostat's config.
  * @param {string} selector - The setpoint feature that reported.
  * @param {number} value - The setpoint reported.
- * @returns {Promise<number>} The setpoint, in the unit of the main device.
+ * @returns {Promise<number|null>} The setpoint, in the unit of the main device,
+ * or null when one of the two features cannot be read: a number held in an
+ * unknown unit would be read in the wrong one.
  * @example
  * await inMainDeviceUnit(gladys, config, 'radiator-2-setpoint', 70); // 21
  */
@@ -398,7 +413,7 @@ async function inMainDeviceUnit(gladys, config, selector, value) {
   ]);
   return reported && main
     ? convertSetpointToFeatureUnit(value, thermostatUnitOf(reported.feature), main.feature.unit)
-    : value;
+    : null;
 }
 
 /**
@@ -413,19 +428,10 @@ async function inMainDeviceUnit(gladys, config, selector, value) {
  * @param {number} newValue - The value it changed to.
  * @returns {Promise<void>}
  * @example
- * await onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 19);
+ * await followExternalSetpoint.call(handler, 'netatmo-setpoint', 19);
  */
-async function onExternalSetpointChanged(changedSelector, newValue) {
-  if (newValue === null || newValue === undefined) {
-    return;
-  }
+async function followExternalSetpoint(changedSelector, newValue) {
   try {
-    // Cheap rejection first: NEW_STATE fires for every feature in the house, and
-    // almost none of them is a thermostat this service drives.
-    const targetSelectors = await getTargetSelectors.call(this);
-    if (!targetSelectors.has(changedSelector)) {
-      return;
-    }
     // The selector is in the cache, so a device carries it: `getTargetSelectors`
     // built that cache from the params of these very devices.
     const devices = await this.gladys.device.get({ service: 'thermostat' });
@@ -504,6 +510,10 @@ async function onExternalSetpointChanged(changedSelector, newValue) {
     // hold is stored in the feature's own unit (C.3), which is the unit this
     // value arrives in, so the two compare directly.
     const setpoint = await inMainDeviceUnit(this.gladys, config, changedSelector, newValue);
+    if (setpoint === null) {
+      logger.warn(`Thermostat: setpoint ${newValue} of ${changedSelector} not held, the main device cannot be read`);
+      return;
+    }
     const hold = getManualHold(device);
     if (hold && hold.setpoint === setpoint) {
       return;
@@ -561,7 +571,7 @@ async function holdUnitSetpoint(device, selector) {
   // Stored in the main device's unit, which is what a hold is read in (C.3).
   const setpoint = await inMainDeviceUnit(this.gladys, config, selector, Number(value));
   const hold = getManualHold(device);
-  if (hold && hold.setpoint === setpoint) {
+  if (setpoint === null || (hold && hold.setpoint === setpoint)) {
     return;
   }
   logger.info(`Thermostat: ${device.selector} started on the setpoint ${value} the unit carries, holding it`);
@@ -601,15 +611,15 @@ async function holdRemoteStartOnOffPoint(device, selector) {
   }
   const target = await getFeatureBySelector(this.gladys, selector);
   const value = target ? target.feature.last_value : null;
-  if (value === null) {
+  // Stored in the main device's unit, which is what a hold is read in (C.3).
+  const setpoint = value === null ? null : await inMainDeviceUnit(this.gladys, config, selector, Number(value));
+  if (setpoint === null) {
     logger.info(`Thermostat: ${device.selector} switched on during an Off point, but its unit reports no setpoint`);
     return;
   }
   logger.info(
     `Thermostat: ${device.selector} switched on from the device during an Off point, holding ${value} until the next point`,
   );
-  // Stored in the main device's unit, which is what a hold is read in (C.3).
-  const setpoint = await inMainDeviceUnit(this.gladys, config, selector, Number(value));
   await setManualHold.call(this, device, setpoint, await holdExpiry.call(this, device));
   this.triggerApplySchedules();
 }
@@ -731,19 +741,11 @@ async function setUnitsAside(device, units) {
  * @param {number} newValue - The value it changed to.
  * @returns {Promise<void>}
  * @example
- * await onExternalPowerChanged.call(handler, 'melcloud-power', 0);
+ * await followExternalPower.call(handler, 'melcloud-power', 0);
  */
-async function onExternalPowerChanged(changedSelector, newValue) {
-  if (newValue === null || newValue === undefined) {
-    return;
-  }
+async function followExternalPower(changedSelector, newValue) {
   const value = Number(newValue);
   try {
-    // Cheap rejection first, as for the setpoints.
-    const powerSelectors = await getPowerSelectors.call(this);
-    if (!powerSelectors.has(changedSelector)) {
-      return;
-    }
     // Recorded before the self-write check, for the reason given on the setpoint.
     const previouslyObserved = this.observedPowers.get(changedSelector);
     this.observedPowers.set(changedSelector, value);
@@ -812,6 +814,63 @@ async function onExternalPowerChanged(changedSelector, newValue) {
   } catch (e) {
     logger.warn(`Thermostat: could not follow a power change made on the device: ${e.message}`);
   }
+}
+
+/**
+ * @description Follow a report once the previous ones of the same feature are
+ * dealt with. Cheap rejection first: NEW_STATE fires for every feature in the
+ * house, and almost none of them is driven by a thermostat.
+ * @param {string} kind - What is reported, 'setpoint' or 'power'.
+ * @param {Function} getSelectors - The selectors of that kind the thermostats drive.
+ * @param {Function} follow - What to do with the report.
+ * @param {string} changedSelector - Selector of the feature that changed.
+ * @param {number} newValue - The value it changed to.
+ * @returns {Promise<void>}
+ * @example
+ * await followInTurn.call(this, 'power', getPowerSelectors, followExternalPower, 'ac-power', 0);
+ */
+async function followInTurn(kind, getSelectors, follow, changedSelector, newValue) {
+  if (newValue === null || newValue === undefined) {
+    return;
+  }
+  try {
+    const selectors = await getSelectors.call(this);
+    if (!selectors.has(changedSelector)) {
+      return;
+    }
+  } catch (e) {
+    logger.warn(`Thermostat: could not follow a ${kind} change made on the device: ${e.message}`);
+    return;
+  }
+  await inTurn.call(this, `${kind} ${changedSelector}`, () => follow.call(this, changedSelector, newValue));
+}
+
+/**
+ * @description Follow the reports of a setpoint, or a pilot-wire order, one after
+ * the other. Off then eco pressed on a module are two decisions: the first one
+ * reads the programme before it is recorded, and the second one, overtaking it,
+ * found nothing to undo — the module was switched off again by the next pass.
+ * @param {string} changedSelector - Selector of the feature that changed.
+ * @param {number} newValue - The value it changed to.
+ * @returns {Promise<void>}
+ * @example
+ * await onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 19);
+ */
+async function onExternalSetpointChanged(changedSelector, newValue) {
+  await followInTurn.call(this, 'setpoint', getTargetSelectors, followExternalSetpoint, changedSelector, newValue);
+}
+
+/**
+ * @description Follow the reports of a power one after the other, for the same
+ * reason as the setpoints.
+ * @param {string} changedSelector - Selector of the feature that changed.
+ * @param {number} newValue - The value it changed to.
+ * @returns {Promise<void>}
+ * @example
+ * await onExternalPowerChanged.call(handler, 'melcloud-power', 0);
+ */
+async function onExternalPowerChanged(changedSelector, newValue) {
+  await followInTurn.call(this, 'power', getPowerSelectors, followExternalPower, changedSelector, newValue);
 }
 
 /**

@@ -63,25 +63,54 @@ function devicesAside(device, config) {
   return new Set(aside.length < units.length ? aside : []);
 }
 
+// The last task of each queue, by service instance then by queue name.
+const queues = new WeakMap();
+const DEVICES_OFF_QUEUE = 'devices-off';
+
+/**
+ * @description Run the tasks of a queue one after the other, in the order they
+ * were asked for: each waits for the previous one, whether it failed or not.
+ * @param {string} name - The queue.
+ * @param {Function} task - What to run.
+ * @returns {Promise<any>} What the task returns.
+ * @example
+ * await inTurn.call(this, 'report heater-order', () => followReport());
+ */
+async function inTurn(name, task) {
+  if (!queues.has(this)) {
+    queues.set(this, new Map());
+  }
+  const pending = queues.get(this);
+  const previous = pending.get(name);
+  const run = (async () => {
+    // What the previous task became is its caller's concern.
+    await Promise.allSettled([previous]);
+    return task();
+  })();
+  pending.set(name, run);
+  try {
+    return await run;
+  } finally {
+    // Nobody is waiting behind it: the queue is forgotten.
+    if (pending.get(name) === run) {
+      pending.delete(name);
+    }
+  }
+}
+
 /**
  * @description Run the changes of the devices set aside one after the other.
  * Two modules switched off by one vendor scene report at the same time: each
  * read the list before the other had written it, and one of them was forgotten
- * and switched on again by the next pass.
+ * and switched on again by the next pass. A save of the form carries the list
+ * over, and waits its turn for the same reason.
  * @param {Function} task - The change, reading and writing the param.
  * @returns {Promise<any>} What the task returns.
  * @example
  * await oneAtATime.call(this, () => clearDevicesOff(device.id));
  */
 async function oneAtATime(task) {
-  const previous = this.devicesOffQueue;
-  const run = (async () => {
-    // What the previous change became is its caller's concern.
-    await Promise.allSettled([previous]);
-    return task();
-  })();
-  this.devicesOffQueue = run;
-  return run;
+  return inTurn.call(this, DEVICES_OFF_QUEUE, task);
 }
 
 /**
@@ -180,6 +209,8 @@ module.exports = {
   externalUnits,
   pilotWireModules,
   devicesAside,
+  inTurn,
+  oneAtATime,
   setDevicesAside,
   takeDevicesBack,
   takeAllDevicesBack,

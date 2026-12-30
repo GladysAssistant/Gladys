@@ -262,6 +262,37 @@ describe('thermostat driving several devices', () => {
       expect(orders()).to.deep.equal([COMFORT, OFF, COMFORT]);
     });
 
+    it('should follow off then eco in that order, however close', async () => {
+      await wires();
+      await Promise.all([report('wire-2', OFF), report('wire-2', ECO)]);
+      expect(getParam(DEVICES_OFF)).to.equal('');
+      expect(ownValue(THERMOSTAT.PRESET)).to.equal(THERMOSTAT_PRESET.ECO);
+    });
+
+    it('should not lose a module switched off while the thermostat is saved', async () => {
+      await wires();
+      let release;
+      const saving = new Promise((resolve) => {
+        release = resolve;
+      });
+      handler.gladys.device.create = fake(async (device) => {
+        await saving;
+        thermostat.params = device.params;
+        return device;
+      });
+      setParam(DEVICES_OFF, '{"wire-3":null,"removed-wire":null}');
+      const save = handler.createDevice({
+        ...thermostat,
+        features: [own(THERMOSTAT.TARGET_TEMPERATURE, 21)],
+        params: thermostat.params.filter((param) => param.name !== DEVICES_OFF),
+      });
+      const press = report('wire-2', OFF);
+      release();
+      await Promise.all([save, press]);
+      // One taken out of the thermostat is forgotten.
+      expect(JSON.parse(getParam(DEVICES_OFF))).to.deep.equal({ 'wire-3': null, 'wire-2': null });
+    });
+
     it('should keep both aside when two are switched off at the same time', async () => {
       await wires();
       await Promise.all([report('wire-1', OFF), report('wire-2', OFF)]);
@@ -412,18 +443,37 @@ describe('thermostat driving several devices', () => {
       expect(setpoints()).to.deep.equal([7, 7, 18]);
     });
 
-    it('should hold a setpoint as reported when the main device cannot be read', async () => {
+    it('should not hold a setpoint in an unknown unit when the main device cannot be read', async () => {
       await radiators();
       delete house['setpoint-1'];
       await report('setpoint-2', 19);
-      expect(getParam('THERMOSTAT_MANUAL_SETPOINT')).to.equal('19');
-      await handler.applySchedules();
-      expect(valueOf('setpoint-3')).to.equal(19);
+      expect(getParam('THERMOSTAT_MANUAL_SETPOINT')).to.equal(undefined);
+      // Nor when the unit is switched on, stopped or on an Off point.
+      thermostat.features = thermostat.features.map((feature) =>
+        feature.type === THERMOSTAT.MODE ? { ...feature, last_value: THERMOSTAT_MODE.OFF } : feature,
+      );
+      handler.selfWrittenSetpoints.set('setpoint-2', 21);
+      handler.observedPowers.set('power-2', 0);
+      handler.selfWrittenPowers.set('power-2', 0);
+      await report('power-2', 1);
+      expect(ownValue(THERMOSTAT.MODE)).to.equal(THERMOSTAT_MODE.HEATING);
+      expect(getParam('THERMOSTAT_MANUAL_SETPOINT') || '').to.equal('');
     });
 
-    it('should drive the others on a hold when the main device lookup fails', async () => {
+    it('should survive a report it cannot follow, and follow the next one', async () => {
       await radiators();
-      setParam('THERMOSTAT_MANUAL_SETPOINT', '19');
+      const { get } = handler.gladys.device;
+      handler.gladys.device.get = fake.rejects(new Error('database busy'));
+      await report('setpoint-2', 19);
+      expect(getParam('THERMOSTAT_MANUAL_SETPOINT')).to.equal(undefined);
+      handler.gladys.device.get = get;
+      await report('setpoint-2', 20);
+      expect(getParam('THERMOSTAT_MANUAL_SETPOINT')).to.equal('20');
+    });
+
+    it('should leave the others on their setpoint on a hold whose unit cannot be read', async () => {
+      await radiators();
+      setParam('THERMOSTAT_MANUAL_SETPOINT', '70');
       const { get } = handler.gladys.device;
       handler.gladys.device.get = fake(async (query) => {
         if (query.device_feature_selectors === 'setpoint-1') {
@@ -432,7 +482,33 @@ describe('thermostat driving several devices', () => {
         return get(query);
       });
       await handler.applySchedules();
-      expect(setpoints()).to.deep.equal([18, 19, 19]);
+      expect(setpoints()).to.deep.equal([18, 18, 18]);
+      delete house['setpoint-1'];
+      handler.gladys.device.get = get;
+      await handler.applySchedules();
+      expect([valueOf('setpoint-2'), valueOf('setpoint-3')]).to.deep.equal([18, 18]);
+    });
+
+    it('should drive one switched on again right after a restart', async () => {
+      await radiators();
+      setParam(DEVICES_OFF, '{"setpoint-2":null}');
+      house['power-2'].last_value = 0;
+      handler.observedPowers.clear();
+      await handler.primeObservedSetpoints();
+      // The others keep no reference: a house losing power is no stop.
+      expect([...handler.observedPowers]).to.deep.equal([['power-2', 0]]);
+      await handler.applySchedules();
+      await report('power-2', 1);
+      expect(getParam(DEVICES_OFF)).to.equal('');
+      await handler.applySchedules();
+      expect(powers()).to.deep.equal([1, 1]);
+    });
+
+    it('should follow off then on in that order, however close', async () => {
+      await radiators();
+      await handler.applySchedules();
+      await Promise.all([report('power-2', 0), report('power-2', 1)]);
+      expect(getParam(DEVICES_OFF)).to.equal('');
     });
 
     it('should stop each by its own means when a window opens', async () => {
