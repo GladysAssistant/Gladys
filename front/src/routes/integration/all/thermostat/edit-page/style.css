@@ -111,3 +111,11 @@
 .showAllRooms {
   margin-top: 0.75rem;
 }
+
+/* One of the other real devices of a thermostat driving several. */
+.otherDevice {
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid rgba(0, 40, 100, 0.12);
+  border-radius: 3px;
+}

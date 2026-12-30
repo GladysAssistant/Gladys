@@ -4694,7 +4694,15 @@
         "sectionProgramming": "Programmierung",
         "deviceRangeHint": "Das Gerät meldet {{min}} – {{max}} °{{unit}}.",
         "deviceRangeApply": "Auf diesen Bereich begrenzen",
-        "rangeSection": "Temperaturbereich"
+        "rangeSection": "Temperaturbereich",
+        "addSwitchFeature": "Schalter hinzufügen",
+        "addPilotWireFeature": "Pilotleitung hinzufügen",
+        "addDevice": "Gerät hinzufügen",
+        "removeDevice": "Dieses Gerät entfernen",
+        "severalSwitchesHelp": "Sie können mehrere auswählen: Sie werden gemeinsam ein- und ausgeschaltet.",
+        "severalPilotWiresHelp": "Sie können mehrere auswählen: Alle erhalten denselben Befehl, und jeder Heizkörper behält seine eigenen Temperaturen. Ein an seinem Modul ausgeschalteter Heizkörper bleibt allein aus, bis zum nächsten Zeitabschnitt des Programms oder bis Sie ihn wieder einschalten.",
+        "otherDevicesLabel": "Weitere Geräte im Raum (optional)",
+        "otherDevicesHelp": "Für einen großen Raum: Diese Geräte erhalten denselben Sollwert wie das erste, und ein an einem von ihnen geänderter Sollwert wird von den anderen übernommen. Ein von Hand ausgeschaltetes Gerät bleibt allein aus, bis zum nächsten Zeitabschnitt des Programms oder bis Sie es wieder einschalten."
       },
       "schedule": {
         "title": "Zeitpläne",

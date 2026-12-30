@@ -1,4 +1,8 @@
-import { parseSelectorList } from '../../../../../server/utils/thermostatSelectorList';
+import {
+  parseSelectorList,
+  parseOtherDevices,
+  parseDevicesOff
+} from '../../../../../server/utils/thermostatSelectorList';
 
 // How each THERMOSTAT_* device param maps onto the config the widget reads.
 // Declaring it once removes the ninety lines of near-identical ternaries this
@@ -7,8 +11,11 @@ const PARAM_FIELDS = [
   // One sensor or several (spec A.1.1): the widget shows their average.
   ['temperature_features', 'THERMOSTAT_TEMPERATURE_FEATURE', parseSelectorList],
   ['humidity_feature', 'THERMOSTAT_HUMIDITY_FEATURE'],
-  ['switch_feature', 'THERMOSTAT_SWITCH_FEATURE'],
-  ['pilot_wire_feature', 'THERMOSTAT_PILOT_WIRE_FEATURE'],
+  // One device driven or several, the main one first (spec A.0.5).
+  ['switch_features', 'THERMOSTAT_SWITCH_FEATURE', parseSelectorList],
+  ['pilot_wire_features', 'THERMOSTAT_PILOT_WIRE_FEATURE', parseSelectorList],
+  ['other_devices', 'THERMOSTAT_OTHER_DEVICES', value => parseOtherDevices(value)],
+  ['devices_off', 'THERMOSTAT_DEVICES_OFF', parseDevicesOff],
   // The order each preset sends a pilot-wire heater regulating itself: the
   // widget compares it with the order the module confirms.
   ['pilot_wire_order_frost', 'THERMOSTAT_PILOT_WIRE_ORDER_FROST', v => parseInt(v, 10)],

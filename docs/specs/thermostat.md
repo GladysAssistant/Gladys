@@ -62,6 +62,47 @@ Two thermostats may drive one unit, one per mode or one per setpoint of a revers
 
 In the edit form, picking an `air-conditioning` target pre-fills the mode and the power with the features of the same device when the fields are empty, and picking the setpoint of another device drops a mode or a power that belongs to the previous one. With an `air-conditioning` setpoint and no power, the form warns that nothing will stop the unit; it does not refuse the save.
 
+### A.0.5 Several devices on one thermostat
+
+A large room has several radiators on the same programme and the same setpoint. One thermostat therefore drives **one or several** devices, of one kind: several switches, several pilot-wire modules, or several real devices taking a setpoint. Kinds are not mixed: they are not commanded the same way (on or off, an order, a setpoint).
+
+**The first device is the main one.** It stays in the param it has always been in, so a thermostat with one device is unchanged and no migration is needed. On an external thermostat, the setpoint of the main device is the one the widget, the scenes and the API read and write, and the unit of a hold is that of its feature (C.3).
+
+**How the others are named.** `THERMOSTAT_SWITCH_FEATURE` and `THERMOSTAT_PILOT_WIRE_FEATURE` take a list (A.1.1), the main device first. A real device is not one feature but up to four, so the others are in `THERMOSTAT_OTHER_DEVICES`, a JSON array:
+
+```json
+[{ "target": "radiator-2-setpoint", "mode": "radiator-2-mode", "power": "radiator-2-power", "state": "radiator-2-state" }]
+```
+
+Each key names a feature by its selector, with the meaning and the accepted features of `THERMOSTAT_TARGET_FEATURE`, `_MODE_FEATURE`, `_POWER_FEATURE` and `_STATE_FEATURE`. Only `target` is required. `createDevice` refuses an entry with no `target` or a `target` listed twice, the main one included, and clears the param on any thermostat that is not external. A value that cannot be read stands for no other device.
+
+**One decision, applied to each device on its own terms.**
+
+- **Switches** are switched on and off together, on one hysteresis or TPI computation. Inside the hysteresis band, a thermostat with several switches keeps what it last decided (its `operating-state`) rather than the state of one of them, which may have failed or been switched by hand.
+- **Pilot-wire modules** are sent the same order, each brought to what that module takes (C.1.1). The form offers the orders every module takes. The same rule applies inside the hysteresis band. Each heater keeps its own comfort and eco temperatures, which Gladys does not know.
+- **Real devices** are given the same setpoint, each converted, snapped and clamped to its own feature, and are stopped and started each by its own means (C.0): one by its power, another by its frost-protection setpoint.
+
+**One failing device does not hold back the others.** Each is written independently; a missing feature or a failed write is logged, and retried on the next pass.
+
+**A change made on any of the devices is made on the thermostat**, and the others follow at once. The marks of C.0.1 are kept per selector, so the value each device settled on is never read as a change:
+
+- a setpoint is held, converted into the unit of the main device's feature;
+- a pilot-wire order is taken as the preset it stands for (C.1.1), and the others are sent the order of that preset;
+
+**A device switched off by hand stays off alone.** `OFF` on a module, or the power of a real device cut from its remote, sets that device aside: it is kept off, and the others go on. It is taken back, and driven again, by the first of these:
+
+- it is switched on again by hand: a module on the order pressed, taken as above, a real device on the setpoint of the thermostat;
+- the programme's next point;
+- a mode or a preset written on the thermostat from Gladys.
+
+With no programme, or one with no point, only the other two apply. **The last device still on takes the thermostat with it**: it is then stopped as a thermostat with one device is, by the rules of C.0.1 and C.1.1, and nothing is left aside. The power of a real device cut during an `off` point of the programme undoes what kept the thermostat on (C.0.1), for all of them.
+
+The devices set aside are runtime state, kept across a restart in the param `THERMOSTAT_DEVICES_OFF`: a JSON object, the selector of each device (its setpoint or its pilot wire) → the end of its rest, as a timestamp, or `null` with no point ahead. A device migrated to another integration is no longer aside.
+
+A switch has no such reading: as with a single one, the next pass puts it back.
+
+**The heating indication** of an external thermostat says it heats as soon as one of the devices does.
+
 ### A.1 Configuration lives on the device
 
 Everything the control loop needs is a `THERMOSTAT_*` device param:
@@ -71,14 +112,15 @@ Everything the control loop needs is a `THERMOSTAT_*` device param:
 | `THERMOSTAT_TYPE`                                  | `virtual`, `external` or `pilot-wire`; absent means `virtual`; `external` with a pilot wire reads `pilot-wire`                                                                                                          |
 | `THERMOSTAT_TEMPERATURE_FEATURE`                   | the sensor(s) the loop regulates on (virtual); displayed only (external, pilot-wire). One or several (A.1.1): the loop uses their **average**                                                                           |
 | `THERMOSTAT_HUMIDITY_FEATURE`                      | optional, displayed only                                                                                                                                                                                                |
-| `THERMOSTAT_SWITCH_FEATURE`                        | **virtual only** — the actuator the loop drives                                                                                                                                                                         |
-| `THERMOSTAT_PILOT_WIRE_FEATURE`                    | **virtual or pilot-wire** — a writable `heater` / `pilot-wire-mode` feature, driven by an order (C.1.1)                                                                                                                 |
+| `THERMOSTAT_SWITCH_FEATURE`                        | **virtual only** — the actuator(s) the loop drives, one or several (A.0.5)                                                                                                                                              |
+| `THERMOSTAT_PILOT_WIRE_FEATURE`                    | **virtual or pilot-wire** — a writable `heater` / `pilot-wire-mode` feature, driven by an order (C.1.1); one or several (A.0.5)                                                                                         |
 | `THERMOSTAT_PILOT_WIRE_ORDER_<PRESET>`             | **pilot-wire only** — the order the preset sends (a `PILOT_WIRE_MODE`), default in C.1.1                                                                                                                                |
 | `THERMOSTAT_PILOT_WIRE_STANDBY_ORDER`              | **virtual with a pilot wire only** — the order sent once the room is warm enough: `1` frost protection (default), `2` eco or `0` off (C.1.1)                                                                            |
 | `THERMOSTAT_TARGET_FEATURE`                        | **external only** — the real device's setpoint, written by the loop. Required                                                                                                                                           |
 | `THERMOSTAT_STATE_FEATURE`                         | **external only**, optional — `operating-state` or a binary boiler contact, read to show whether the equipment runs                                                                                                     |
 | `THERMOSTAT_MODE_FEATURE`                          | **external only**, optional — the real device's operating mode, if it has one: `thermostat`/`mode` or `air-conditioning`/`mode` (A.0.3)                                                                                 |
 | `THERMOSTAT_POWER_FEATURE`                         | **external only**, optional — the real device's power, a writable `air-conditioning` or `switch` `binary`: `0` to stop it, `1` to start it (A.0.3, C.0)                                                                 |
+| `THERMOSTAT_OTHER_DEVICES`                         | **external only**, optional — the other real devices given the same setpoint, as a JSON array of `{ target, mode, power, state }` (A.0.5)                                                                               |
 | `THERMOSTAT_WINDOW_FEATURE`                        | optional opening sensor(s); one or several (A.1.1). **Any** of them open cuts the switch (virtual) or stops the real thermostat (external) — whatever the mode, so a running air conditioner is suspended like a heater |
 | `THERMOSTAT_WINDOW_DELAY`                          | how long an opening sensor has to stay open before the heating is suspended, in seconds, from `0` to `3600`; `60` when absent, `0` cuts at once (C, step 1)                                                             |
 | `THERMOSTAT_MODE`                                  | `heating` or `cooling`                                                                                                                                                                                                  |
@@ -90,6 +132,7 @@ Everything the control loop needs is a `THERMOSTAT_*` device param:
 | `THERMOSTAT_SCHEDULE_STOP`                         | a stop the service made on a programme's Off point (E.6), `true` until a mode is written or a programme lifts it                                                                                                        |
 | `THERMOSTAT_REMOTE_STOP_UNTIL`                     | a stop made on the unit itself: when it ends, the programme's next point as a timestamp, or `unit` with no programme (C.0.1); cleared by any mode write                                                                 |
 | `THERMOSTAT_MODULE_STOP`                           | a stop pressed on a pilot-wire module (C.1.1), `true` until a mode is written; only this stop is lifted by an order the module reports                                                                                  |
+| `THERMOSTAT_DEVICES_OFF`                           | the devices switched off by hand and set aside, on a thermostat with several (A.0.5)                                                                                                                                    |
 | `THERMOSTAT_PRESET_*`                              | the five preset setpoints (`off` has no setpoint)                                                                                                                                                                       |
 | `THERMOSTAT_HYSTERESIS_START` / `_STOP`            | hysteresis band, in degrees of **difference**                                                                                                                                                                           |
 | `THERMOSTAT_TPI_CYCLE_TIME` / `_PROPORTIONAL_BAND` | TPI tuning, clamped by the regulation loop to 5-120 min and 0.5-10 degrees                                                                                                                                              |
@@ -98,7 +141,7 @@ Everything the control loop needs is a `THERMOSTAT_*` device param:
 
 A room has several windows, an open-plan floor is one volume for two rooms, and a large room has several temperature probes. `THERMOSTAT_WINDOW_FEATURE` and `THERMOSTAT_TEMPERATURE_FEATURE` therefore name **one or several** features.
 
-**Format.** The value is either a single selector or a JSON array of selectors, `["salon-window","kitchen-door"]`. A single sensor is always written as a plain selector, so a device with one sensor is unchanged and no migration is needed. Every reader, server and front alike, goes through one parser (`server/utils/thermostatSelectorList.js`), which accepts both and drops empty and duplicate entries; a value that starts with `[` but is not valid JSON is read as a single selector rather than throwing. No other `*_FEATURE` param takes a list.
+**Format.** The value is either a single selector or a JSON array of selectors, `["salon-window","kitchen-door"]`. A single sensor is always written as a plain selector, so a device with one sensor is unchanged and no migration is needed. Every reader, server and front alike, goes through one parser (`server/utils/thermostatSelectorList.js`), which accepts both and drops empty and duplicate entries; a value that starts with `[` but is not valid JSON is read as a single selector rather than throwing. `THERMOSTAT_SWITCH_FEATURE` and `THERMOSTAT_PILOT_WIRE_FEATURE` take one in the same format, for the devices driven (A.0.5). No other `*_FEATURE` param does.
 
 **Windows: any open stops.** The heating is suspended as soon as one listed sensor has read `0` for `THERMOSTAT_WINDOW_DELAY` seconds (C, step 1), each sensor counting from its own opening, and resumes only when all are closed. A sensor that cannot be read is ignored — it is not taken as open.
 
@@ -111,8 +154,8 @@ A pilot-wire heater Gladys regulates (C.1.1) reads its room the same way.
 - Which schedule a thermostat follows is **not** a param: it is a relation, held by `t_thermostat_schedule_device` (E.1).
 - `createDevice` accepts only the params above plus the thermostat's own features (B.3); anything else in the request body is dropped. Every field the edit form offers is in that list.
 - **The state features are named after the device's `external_id`, never its selector** (`<external_id>:active-preset`…): the selector does not exist yet on the first save, and a feature renamed between two saves is deleted and recreated, losing its value, its history and the scenes written against it.
-- On an external device `createDevice` keeps only the features of B.3 and refuses a payload with no `THERMOSTAT_TARGET_FEATURE`. Switching a device back to `virtual` clears the external params (target, state, mode, power). The hysteresis, TPI and switch params are meaningless on an external device and the edit form hides them.
-- The `*_FEATURE` params name a feature of another device by its selector. Migrating that device to a replacement integration rewrites them to the destination feature (`device-migration.md` B.3); inside a list only the migrated entry is replaced, in place.
+- On an external device `createDevice` keeps only the features of B.3 and refuses a payload with no `THERMOSTAT_TARGET_FEATURE`. Switching a device back to `virtual` clears the external params (target, state, mode, power, other devices). The hysteresis, TPI and switch params are meaningless on an external device and the edit form hides them.
+- The `*_FEATURE` params name a feature of another device by its selector. Migrating that device to a replacement integration rewrites them to the destination feature (`device-migration.md` B.3); inside a list, or in `THERMOSTAT_OTHER_DEVICES`, only the migrated entry is replaced, in place.
 - The defaults live in `server/utils/thermostatConstants.js`, shared by the regulation loop, the widget and the edit form, so a device saved without a param is regulated exactly as the form displayed it. The preset temperatures default by use: frost 7, away 16, night 17, eco 18 and comfort 21 °C in heating; 30, 28, 25, 26 and 24 °C in cooling.
 
 ### A.2 Runtime state is on the features
@@ -584,5 +627,6 @@ On every kind of thermostat:
 - **The gauge widget on any `thermostat` / `target-temperature` feature**, the schedule being an optional layer on top. Today, showing a Netatmo on a dashboard means creating an "external" thermostat device for it.
 - **An external thermostat that keeps its own vendor programme.** Gladys's hold and the device's programme then take turns writing the setpoint (C.0.1). Until that is handled, the edit form says to disable the programme on the vendor side.
 - **A pilot-wire module that keeps its own programme or thermostat mode** (Tuya's `program` / `thermostat` modes, Heatzy's `timer_switch`): every order the programme writes is taken as a change made on the module (C.1.1). The edit form says to disable it on the module side.
+- **Several devices of different kinds on one thermostat** (an air conditioner and pilot-wire heaters), and a setpoint offset per device (A.0.5).
 - Multi-zone grouping, open-window _detection_ by temperature drop (as opposed to a sensor).
 - **Driving a second setpoint on an external thermostat.** A reversible Matter or Zigbee device exposes a heating _and_ a cooling setpoint; one `THERMOSTAT_TARGET_FEATURE` is written, and a house wanting both creates two thermostats. Additive.

@@ -4694,7 +4694,15 @@
         "sectionProgramming": "Programación",
         "deviceRangeHint": "El aparato indica {{min}} – {{max}} °{{unit}}.",
         "deviceRangeApply": "Limitar a este rango",
-        "rangeSection": "Rango de temperaturas"
+        "rangeSection": "Rango de temperaturas",
+        "addSwitchFeature": "Añadir un interruptor",
+        "addPilotWireFeature": "Añadir un hilo piloto",
+        "addDevice": "Añadir un dispositivo",
+        "removeDevice": "Quitar este dispositivo",
+        "severalSwitchesHelp": "Puede elegir varios: se encienden y se apagan juntos.",
+        "severalPilotWiresHelp": "Puede elegir varios: todos reciben la misma orden y cada radiador conserva sus propias temperaturas. Un radiador apagado en su módulo se queda apagado solo, hasta la siguiente franja del programa o hasta que lo vuelva a encender.",
+        "otherDevicesLabel": "Otros dispositivos de la habitación (opcional)",
+        "otherDevicesHelp": "Para una habitación grande: estos dispositivos reciben la misma consigna que el primero, y una consigna cambiada en uno de ellos la siguen los demás. Un dispositivo cuya alimentación se apaga a mano se queda apagado solo, hasta la siguiente franja del programa o hasta que lo vuelva a encender."
       },
       "schedule": {
         "title": "Programaciones",

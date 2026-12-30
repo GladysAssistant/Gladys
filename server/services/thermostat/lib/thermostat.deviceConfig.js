@@ -17,7 +17,7 @@ const {
   parsePilotWireStandbyOrder,
 } = require('../../../utils/thermostatConstants');
 const { THERMOSTAT_MODE, PILOT_WIRE_MODE } = require('../../../utils/constants');
-const { parseSelectorList } = require('../../../utils/thermostatSelectorList');
+const { parseSelectorList, parseOtherDevices } = require('../../../utils/thermostatSelectorList');
 
 const PILOT_WIRE_ORDERS = Object.values(PILOT_WIRE_MODE);
 
@@ -79,11 +79,17 @@ function buildParamsConfig(device) {
   const savedMin = toNumber(getParam('THERMOSTAT_MIN_TEMP'), defaultRange.min);
   const savedMax = toNumber(getParam('THERMOSTAT_MAX_TEMP'), defaultRange.max);
   const tempRange = savedMin < savedMax ? { min: savedMin, max: savedMax } : defaultRange;
+  // One actuator or several, the main one first (A.0.5).
+  const switchFeatures = parseSelectorList(getParam('THERMOSTAT_SWITCH_FEATURE'));
+  const pilotWireFeatures = parseSelectorList(getParam('THERMOSTAT_PILOT_WIRE_FEATURE'));
+  const targetFeature = getParam('THERMOSTAT_TARGET_FEATURE') || null;
   return {
     temperature_features: temperatureFeatures,
     humidity_feature: getParam('THERMOSTAT_HUMIDITY_FEATURE') || null,
-    switch_feature: getParam('THERMOSTAT_SWITCH_FEATURE') || null,
-    pilot_wire_feature: getParam('THERMOSTAT_PILOT_WIRE_FEATURE') || null,
+    switch_feature: switchFeatures[0] || null,
+    switch_features: switchFeatures,
+    pilot_wire_feature: pilotWireFeatures[0] || null,
+    pilot_wire_features: pilotWireFeatures,
     // Who regulates the pilot-wire heater (C.1.1): the thermostat type says it.
     // A virtual one is Gladys, on its room sensor — without one there is nothing
     // to regulate on, and the heater regulates instead, as on a `pilot-wire` one.
@@ -104,10 +110,15 @@ function buildParamsConfig(device) {
     // off, is stopped. All of them point at features owned by another
     // integration (Netatmo, Zigbee, Matter, MQTT, an air conditioner...).
     thermostat_type: thermostatType,
-    target_feature: getParam('THERMOSTAT_TARGET_FEATURE') || null,
+    target_feature: targetFeature,
     state_feature: getParam('THERMOSTAT_STATE_FEATURE') || null,
     mode_feature: getParam('THERMOSTAT_MODE_FEATURE') || null,
     power_feature: getParam('THERMOSTAT_POWER_FEATURE') || null,
+    // The real devices given the same setpoint, besides the main one (A.0.5).
+    other_devices:
+      thermostatType === THERMOSTAT_TYPES.EXTERNAL
+        ? parseOtherDevices(getParam('THERMOSTAT_OTHER_DEVICES'), targetFeature)
+        : [],
     // One opening sensor or several (A.1.1): any of them open stops the heating.
     window_features: parseSelectorList(getParam('THERMOSTAT_WINDOW_FEATURE')),
     // Seconds the sensor has to stay open before the heating is suspended. A

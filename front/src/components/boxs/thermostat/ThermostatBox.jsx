@@ -168,6 +168,9 @@ class ThermostatBox extends Component {
   lastPresetWrite = null;
   expectedSetpoint = null;
   expectedSetpointTimer = null;
+  // Whether each device whose state is read runs, and the shape of its feature.
+  runningReadings = {};
+  stateFeatures = {};
   // The mode values this card has just written, each with the timer that forgets it.
   expectedModes = new Map();
 
@@ -179,7 +182,7 @@ class ThermostatBox extends Component {
   // `pilot-wire` type existed.
   isExternal = () => {
     const cfg = this.getConfig();
-    return cfg.thermostat_type === 'external' && !cfg.pilot_wire_feature;
+    return cfg.thermostat_type === 'external' && !this.hasPilotWire();
   };
 
   // Which feature tells the widget the equipment is running: the switch Gladys
@@ -192,12 +195,37 @@ class ThermostatBox extends Component {
   // decides on the room sensor and says so on the thermostat's own
   // operating-state feature. When the heater regulates, nothing tells: the card
   // shows the order sent instead (see isHeaterRegulated).
-  getRunningStateFeature = () => {
+  //
+  // A thermostat may drive several devices (spec A.0.5): several real ones each
+  // have a state, and it runs as soon as one does. Several switches may disagree,
+  // so the server's own decision is read instead.
+  getRunningStateFeatures = () => {
     const cfg = this.state.remoteConfig;
-    if (!cfg) return null;
-    if (this.isExternal()) return cfg.state_feature || null;
-    if (cfg.pilot_wire_feature) return this.isHeaterRegulated() ? null : cfg.operatingStateFeature || null;
-    return cfg.switch_feature || null;
+    if (!cfg) return [];
+    if (this.isExternal()) {
+      return [cfg.state_feature, ...(cfg.other_devices || []).map(device => device.state)].filter(Boolean);
+    }
+    const switches = cfg.switch_features || [];
+    if (this.hasPilotWire() ? !this.isHeaterRegulated() : switches.length > 1) {
+      return [cfg.operatingStateFeature].filter(Boolean);
+    }
+    return this.hasPilotWire() ? [] : switches;
+  };
+
+  setRunningReading = (selector, value) => {
+    this.runningReadings[selector] = isRunningFromStateFeature(this.stateFeatures[selector], value);
+    this.setState({ isSwitchOn: Object.values(this.runningReadings).some(Boolean) });
+  };
+
+  hasPilotWire = () => (this.getConfig().pilot_wire_features || []).length > 0;
+
+  // The module whose order the card shows: the first one, unless it was switched
+  // off by hand while the others go on (spec A.0.5).
+  getPilotWireFeature = () => {
+    const { pilot_wire_features: modules = [], devices_off: off } = this.state.remoteConfig;
+    const isOff = selector =>
+      !!off && off.has(selector) && (off.get(selector) === null || off.get(selector) > Date.now());
+    return modules.find(selector => !isOff(selector)) || modules[0];
   };
 
   // A pilot-wire heater left to its own thermostat (spec C.1.1): a `pilot-wire`
@@ -205,7 +233,7 @@ class ThermostatBox extends Component {
   // hands it the order of the preset: there is no setpoint to turn.
   isHeaterRegulated = () => {
     const cfg = this.state.remoteConfig;
-    if (!cfg || !cfg.pilot_wire_feature) return false;
+    if (!cfg || !this.hasPilotWire()) return false;
     return (
       cfg.thermostat_type === 'pilot-wire' ||
       cfg.thermostat_type === 'external' ||
@@ -215,8 +243,7 @@ class ThermostatBox extends Component {
 
   // A pilot-wire heater Gladys regulates on the room sensor.
   isGladysRegulatedPilotWire = () => {
-    const cfg = this.state.remoteConfig;
-    return !!(cfg && cfg.pilot_wire_feature) && !this.isHeaterRegulated();
+    return !!this.state.remoteConfig && this.hasPilotWire() && !this.isHeaterRegulated();
   };
   // The dial spans the range set on the thermostat (THERMOSTAT_MIN_TEMP /
   // _MAX_TEMP, or the shared default), in the setpoint feature's unit. The range
@@ -660,8 +687,9 @@ class ThermostatBox extends Component {
     // The running state comes from the switch Gladys drives on a virtual
     // thermostat, and from the real device's state feature on an external one.
     // Both end up in `isSwitchOn`, which is what draws the heating halo.
-    const switchFeature = this.getRunningStateFeature();
-    const pilotWireFeature = this.isHeaterRegulated() ? this.state.remoteConfig.pilot_wire_feature : null;
+    const runningFeatures = this.getRunningStateFeatures();
+    this.runningReadings = {};
+    const pilotWireFeature = this.isHeaterRegulated() ? this.getPilotWireFeature() : null;
     if (!thermostatFeature && temperatureFeatures.length === 0) {
       this.setState({ noConfig: true });
       return;
@@ -681,7 +709,7 @@ class ThermostatBox extends Component {
       // No sensor left: no banner, nor a check still waiting to show one.
       this.showWindowBanner();
     }
-    if (!switchFeature) stateUpdate.isSwitchOn = null;
+    if (runningFeatures.length === 0) stateUpdate.isSwitchOn = null;
     if (!pilotWireFeature) stateUpdate.pilotWireOrder = null;
     this.setState(stateUpdate);
     const selectors = [
@@ -689,7 +717,7 @@ class ThermostatBox extends Component {
       ...temperatureFeatures,
       humidityFeature,
       ...windowFeatures,
-      switchFeature,
+      ...runningFeatures,
       pilotWireFeature
     ]
       .filter(Boolean)
@@ -752,14 +780,9 @@ class ThermostatBox extends Component {
                   : new Date(feat.last_value_changed).getTime();
               this.setWindowReading(feat.selector, feat.last_value, Number.isFinite(changed) ? changed : Date.now());
             }
-            if (
-              switchFeature &&
-              feat.selector === switchFeature &&
-              feat.last_value !== null &&
-              feat.last_value !== undefined
-            ) {
-              this.stateFeature = feat;
-              this.setState({ isSwitchOn: isRunningFromStateFeature(feat, feat.last_value) });
+            if (runningFeatures.includes(feat.selector) && feat.last_value !== null && feat.last_value !== undefined) {
+              this.stateFeatures[feat.selector] = feat;
+              this.setRunningReading(feat.selector, feat.last_value);
             }
             if (pilotWireFeature && feat.selector === pilotWireFeature) {
               this.setState({
@@ -847,18 +870,12 @@ class ThermostatBox extends Component {
     if (modeFeature && payload.device_feature_selector === modeFeature.selector) {
       this.handleModeChanged(payload.last_value);
     }
-    const switchFeature = this.getRunningStateFeature();
-    if (switchFeature && payload.device_feature_selector === switchFeature) {
+    if (this.getRunningStateFeatures().includes(payload.device_feature_selector)) {
       // NEW_STATE carries no category/type, so the shape cached from the initial
       // GET /api/v1/device is what the value is normalised against.
-      this.setState({ isSwitchOn: isRunningFromStateFeature(this.stateFeature, payload.last_value) });
+      this.setRunningReading(payload.device_feature_selector, payload.last_value);
     }
-    const remoteConfig = this.state.remoteConfig;
-    if (
-      this.isHeaterRegulated() &&
-      remoteConfig &&
-      payload.device_feature_selector === remoteConfig.pilot_wire_feature
-    ) {
+    if (this.isHeaterRegulated() && payload.device_feature_selector === this.getPilotWireFeature()) {
       this.setState({ pilotWireOrder: payload.last_value });
     }
   };

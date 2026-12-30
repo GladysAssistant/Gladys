@@ -18,6 +18,7 @@ import {
   supportedStandbyOrder,
   defaultTempRange
 } from '../../../../../../../server/utils/thermostatConstants';
+import { commonPilotWireOrders } from './pilotWireOrders';
 
 // The help text of each thermostat type, keyed by its value.
 const TYPE_KEYS = { virtual: 'virtual', external: 'external', 'pilot-wire': 'pilotWire' };
@@ -130,7 +131,11 @@ const EditForm = ({ ...props }) => {
   const isVirtualThermostat = thermostatType === 'virtual';
   // A pilot-wire heater only heats, on either of its types: cooling is neither
   // offered nor shown.
-  const hasPilotWire = isPilotWireThermostat || (isVirtualThermostat && !!props.thermostatEditPilotWireFeature);
+  // One actuator or several, the main one first (spec A.0.5).
+  const pickedSwitches = props.thermostatEditSwitchFeatures || [];
+  const pickedPilotWires = props.thermostatEditPilotWireFeatures || [];
+  const otherDevices = props.thermostatEditOtherDevices || [];
+  const hasPilotWire = isPilotWireThermostat || (isVirtualThermostat && pickedPilotWires.length > 0);
   const pickedMode = props.thermostatEditMode || 'heating';
   const mode = hasPilotWire ? 'heating' : pickedMode;
   // The control rules read the other way round in cooling: the switch turns on
@@ -206,8 +211,8 @@ const EditForm = ({ ...props }) => {
   // only writes the setpoint its schedule resolves. Hysteresis, TPI and the
   // switch are therefore hidden — offering them would suggest Gladys regulates
   // a device that regulates itself.
-  const switchChoices = pickable(props.switchFeatures, keep(props.thermostatEditSwitchFeature));
-  const pilotWireChoices = pickable(props.pilotWireFeatures, keep(props.thermostatEditPilotWireFeature));
+  const switchChoices = pickable(props.switchFeatures, pickedSwitches);
+  const pilotWireChoices = pickable(props.pilotWireFeatures, pickedPilotWires);
   // A pilot-wire heater regulating itself takes no temperature: each preset
   // sends an order instead.
   const presetsAreOrders = isPilotWireThermostat;
@@ -215,13 +220,10 @@ const EditForm = ({ ...props }) => {
   // A module that declares the orders it takes is only offered those: a
   // 4-order one refuses comfort -1 and -2. The order a preset already sends
   // stays listed, so the select never shows another one.
-  const pickedPilotWire = (props.pilotWireFeatures || []).find(
-    feature => feature.selector === props.thermostatEditPilotWireFeature
+  // Several modules are only offered the orders they all take.
+  const supportedOrders = commonPilotWireOrders(
+    (props.pilotWireFeatures || []).filter(feature => pickedPilotWires.includes(feature.selector))
   );
-  const supportedOrders =
-    pickedPilotWire && pickedPilotWire.supportedOrders && pickedPilotWire.supportedOrders.length > 0
-      ? pickedPilotWire.supportedOrders
-      : null;
   // The order the server actually sends, with the server's own fallback: a
   // stored eco on a module that refuses it rests on frost protection, or on off
   // when the module takes only off. The form shows that one, and saving stores
@@ -260,24 +262,27 @@ const EditForm = ({ ...props }) => {
         <Text id="integration.thermostat.edit.pilotWireFeatureLabel" />
       </label>
       <Localizer>
-        <FeatureSelect
-          value={props.thermostatEditPilotWireFeature || ''}
+        <FeatureListSelect
+          values={pickedPilotWires}
           features={pilotWireChoices}
-          onChange={e => props.updateThermostatActuator('thermostatEditPilotWireFeature', e.target.value)}
+          onChange={values => props.updateThermostatActuator('thermostatEditPilotWireFeatures', values)}
           emptyLabel={<Text id="global.emptySelectOption" />}
+          addLabel={<Text id="integration.thermostat.edit.addPilotWireFeature" />}
+          removeLabel={<Text id="integration.thermostat.edit.removeFeature" />}
         />
       </Localizer>
       <small class="form-text text-muted">
         <Text id="integration.thermostat.edit.pilotWireFeatureHelp" />{' '}
         <Text
           id={`integration.thermostat.edit.pilotWireRegulationHelp.${isPilotWireThermostat ? 'heater' : 'gladys'}`}
-        />
+        />{' '}
+        <Text id="integration.thermostat.edit.severalPilotWiresHelp" />
       </small>
       {/* The order a heater Gladys regulates rests on once the room is warm
           enough (spec C.1.1). Frost protection unless forced: some heaters lock
           their own functions out under it, a towel rail's boost among them. */}
       {/* Not offered when the module leaves no choice of standby order. */}
-      {isVirtualThermostat && props.thermostatEditPilotWireFeature && (showStandbySwitch || showStandbySelect) && (
+      {isVirtualThermostat && pickedPilotWires.length > 0 && (showStandbySwitch || showStandbySelect) && (
         <div class="mt-2">
           {showStandbySwitch && (
             <label class="custom-switch">
@@ -332,7 +337,7 @@ const EditForm = ({ ...props }) => {
       {/* Promised by the spec (G): a module that keeps its own programme
           writes orders that are taken as presses of its button, and Gladys
           and the programme take turns. */}
-      {props.thermostatEditPilotWireFeature && (
+      {pickedPilotWires.length > 0 && (
         <div class={cx('alert', 'alert-warning', 'mt-2', style.vendorWarning)}>
           <Text id="integration.thermostat.edit.pilotWireProgrammeWarning" />
         </div>
@@ -355,10 +360,12 @@ const EditForm = ({ ...props }) => {
     : null;
   // An air conditioner's mode has no Off: without its power, nothing stops it
   // (spec A.0.3). The field stays optional for a thermostat, which a mode stops.
+  const lacksPower = (target, power) => {
+    const picked = (props.targetFeatures || []).find(feature => feature.selector === target);
+    return !!picked && picked.category === DEVICE_FEATURE_CATEGORIES.AIR_CONDITIONING && !power;
+  };
   const needsPower =
-    !!pickedTarget &&
-    pickedTarget.category === DEVICE_FEATURE_CATEGORIES.AIR_CONDITIONING &&
-    !props.thermostatEditPowerFeature;
+    isExternalThermostat && lacksPower(props.thermostatEditTargetFeature, props.thermostatEditPowerFeature);
   const formUnit = props.thermostatEditTempUnit || 'C';
   const targetRange =
     pickedTarget &&
@@ -391,40 +398,33 @@ const EditForm = ({ ...props }) => {
     props.updateThermostatField('thermostatEditMaxTemp', String(narrowedRange.max));
   };
 
-  const chooseTargetFeature = event => {
-    const selector = event.target.value;
-    const previous = (props.targetFeatures || []).find(
-      feature => feature.selector === props.thermostatEditTargetFeature
-    );
-    props.updateThermostatField('thermostatEditTargetFeature', selector);
-    const picked = (props.targetFeatures || []).find(feature => feature.selector === selector);
+  // A real device once its setpoint is picked, the main one or another of the
+  // thermostat's (spec A.0.5): its mode and its power follow the setpoint.
+  const withTarget = (unit, selector) => {
+    const find = value => (props.targetFeatures || []).find(feature => feature.selector === value);
+    const previous = find(unit.target);
+    const picked = find(selector);
+    const next = { ...unit, target: selector };
     // The mode and power belong to the unit whose setpoint was picked: moving to
     // another unit drops those of the previous one, or every pass would keep
     // switching a unit the thermostat no longer drives.
-    let modeFeature = props.thermostatEditModeFeature;
-    let powerFeature = props.thermostatEditPowerFeature;
     if (previous && (!picked || picked.deviceSelector !== previous.deviceSelector)) {
       const ofPrevious = (features, value) =>
         (features || []).some(
           feature => feature.selector === value && feature.deviceSelector === previous.deviceSelector
         );
-      if (ofPrevious(props.modeFeatures, modeFeature)) {
-        modeFeature = '';
-        props.updateThermostatField('thermostatEditModeFeature', '');
+      if (ofPrevious(props.modeFeatures, next.mode)) {
+        next.mode = '';
       }
-      if (ofPrevious(props.powerFeatures, powerFeature)) {
-        powerFeature = '';
-        props.updateThermostatField('thermostatEditPowerFeature', '');
+      if (ofPrevious(props.powerFeatures, next.power)) {
+        next.power = '';
       }
-    }
-    if (!picked) {
-      return;
     }
     // An air conditioner has one mode and one power, on the same device as its
     // setpoint: they are suggested when the fields are still empty (spec A.0.3).
     // Without the power, a heat pump can only be "stopped" by a setpoint it
     // clamps to its own minimum and keeps heating to.
-    if (picked.category === DEVICE_FEATURE_CATEGORIES.AIR_CONDITIONING) {
+    if (picked && picked.category === DEVICE_FEATURE_CATEGORIES.AIR_CONDITIONING) {
       const sameUnit = features =>
         (features || []).find(
           feature =>
@@ -433,12 +433,38 @@ const EditForm = ({ ...props }) => {
         );
       const unitMode = sameUnit(props.modeFeatures);
       const unitPower = sameUnit(props.powerFeatures);
-      if (unitMode && !modeFeature) {
-        props.updateThermostatField('thermostatEditModeFeature', unitMode.selector);
-      }
-      if (unitPower && !powerFeature) {
-        props.updateThermostatField('thermostatEditPowerFeature', unitPower.selector);
-      }
+      next.mode = next.mode || (unitMode ? unitMode.selector : '');
+      next.power = next.power || (unitPower ? unitPower.selector : '');
+    }
+    return next;
+  };
+
+  const updateOtherDevices = devices => props.updateThermostatField('thermostatEditOtherDevices', devices);
+  const updateOtherDevice = (index, device) =>
+    updateOtherDevices(otherDevices.map((other, i) => (i === index ? device : other)));
+  // A setpoint already picked leaves the other lists: a device is driven once.
+  const pickedTargets = [props.thermostatEditTargetFeature, ...otherDevices.map(other => other.target)];
+  const targetChoices = current =>
+    pickable(props.targetFeatures, keep(current)).filter(
+      feature => feature.selector === current || !pickedTargets.includes(feature.selector)
+    );
+
+  const chooseTargetFeature = event => {
+    const selector = event.target.value;
+    const unit = withTarget(
+      {
+        target: props.thermostatEditTargetFeature,
+        mode: props.thermostatEditModeFeature,
+        power: props.thermostatEditPowerFeature
+      },
+      selector
+    );
+    props.updateThermostatField('thermostatEditTargetFeature', selector);
+    props.updateThermostatField('thermostatEditModeFeature', unit.mode);
+    props.updateThermostatField('thermostatEditPowerFeature', unit.power);
+    const picked = (props.targetFeatures || []).find(feature => feature.selector === selector);
+    if (!picked) {
+      return;
     }
     // Only when the device reports in the unit this form is in: a Fahrenheit
     // feature's 41-86 written into a Celsius field would read as a range no house
@@ -629,7 +655,7 @@ const EditForm = ({ ...props }) => {
                   <Localizer>
                     <FeatureSelect
                       value={props.thermostatEditTargetFeature || ''}
-                      features={pickable(props.targetFeatures, keep(props.thermostatEditTargetFeature))}
+                      features={targetChoices(props.thermostatEditTargetFeature)}
                       onChange={chooseTargetFeature}
                       emptyLabel={<Text id="global.emptySelectOption" />}
                     />
@@ -694,6 +720,78 @@ const EditForm = ({ ...props }) => {
                     <Text id="integration.thermostat.edit.powerFeatureHelp" />
                   </small>
                 </div>
+
+                {/* The other devices of a large room, given the same setpoint
+                    (spec A.0.5). Offered once the main one is picked: it is the
+                    one the widget shows. */}
+                {props.thermostatEditTargetFeature && (
+                  <div class="form-group">
+                    <label class="form-label">
+                      <Text id="integration.thermostat.edit.otherDevicesLabel" />
+                    </label>
+                    {otherDevices.map((other, index) => (
+                      <div class={style.otherDevice} key={other.target}>
+                        {[
+                          ['target', 'targetFeatureLabel', targetChoices(other.target)],
+                          ['state', 'stateFeatureLabel', pickable(props.stateFeatures, keep(other.state))],
+                          ['mode', 'modeFeatureLabel', pickable(props.modeFeatures, keep(other.mode))],
+                          ['power', 'powerFeatureLabel', pickable(props.powerFeatures, keep(other.power))]
+                        ].map(([key, label, features]) => (
+                          <div class="form-group" key={key}>
+                            <label class="form-label">
+                              <Text id={`integration.thermostat.edit.${label}`} />
+                            </label>
+                            <Localizer>
+                              <FeatureSelect
+                                value={other[key] || ''}
+                                features={features}
+                                onChange={e => {
+                                  const { value } = e.target;
+                                  if (key !== 'target') {
+                                    updateOtherDevice(index, { ...other, [key]: value });
+                                  } else if (value) {
+                                    updateOtherDevice(index, withTarget(other, value));
+                                  } else {
+                                    updateOtherDevices(otherDevices.filter((device, i) => i !== index));
+                                  }
+                                }}
+                                emptyLabel={<Text id="global.emptySelectOption" />}
+                                ariaLabel={<Text id={`integration.thermostat.edit.${label}`} />}
+                              />
+                            </Localizer>
+                          </div>
+                        ))}
+                        {lacksPower(other.target, other.power) && (
+                          <div class="alert alert-warning">
+                            <Text id="integration.thermostat.edit.powerFeatureNeeded" />
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          class="btn btn-outline-secondary btn-sm"
+                          onClick={() => updateOtherDevices(otherDevices.filter((device, i) => i !== index))}
+                        >
+                          <i class="fe fe-x mr-1" />
+                          <Text id="integration.thermostat.edit.removeDevice" />
+                        </button>
+                      </div>
+                    ))}
+                    <Localizer>
+                      <FeatureSelect
+                        value=""
+                        features={targetChoices('')}
+                        onChange={e =>
+                          e.target.value && updateOtherDevices([...otherDevices, withTarget({}, e.target.value)])
+                        }
+                        emptyLabel={<Text id="integration.thermostat.edit.addDevice" />}
+                        ariaLabel={<Text id="integration.thermostat.edit.addDevice" />}
+                      />
+                    </Localizer>
+                    <small class="form-text text-muted">
+                      <Text id="integration.thermostat.edit.otherDevicesHelp" />
+                    </small>
+                  </div>
+                )}
               </div>
             )}
 
@@ -746,11 +844,13 @@ const EditForm = ({ ...props }) => {
                   <Text id="integration.thermostat.edit.switchFeatureLabel" />
                 </label>
                 <Localizer>
-                  <FeatureSelect
-                    value={props.thermostatEditSwitchFeature || ''}
+                  <FeatureListSelect
+                    values={pickedSwitches}
                     features={switchChoices}
-                    onChange={e => props.updateThermostatActuator('thermostatEditSwitchFeature', e.target.value)}
+                    onChange={values => props.updateThermostatActuator('thermostatEditSwitchFeatures', values)}
                     emptyLabel={<Text id="global.emptySelectOption" />}
+                    addLabel={<Text id="integration.thermostat.edit.addSwitchFeature" />}
+                    removeLabel={<Text id="integration.thermostat.edit.removeFeature" />}
                   />
                 </Localizer>
                 {/* A pilot wire on offer is the other actuator, picked just below:
@@ -761,7 +861,8 @@ const EditForm = ({ ...props }) => {
                   </div>
                 )}
                 <small class="form-text text-muted">
-                  <Text id={`integration.thermostat.edit.switchFeatureHelp.${modeSuffix}`} />
+                  <Text id={`integration.thermostat.edit.switchFeatureHelp.${modeSuffix}`} />{' '}
+                  <Text id="integration.thermostat.edit.severalSwitchesHelp" />
                 </small>
               </div>
             )}

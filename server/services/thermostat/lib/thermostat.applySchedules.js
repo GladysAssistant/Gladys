@@ -32,8 +32,10 @@ const {
   getManualHold,
   setManualHold,
   clearManualHold,
+  isRunning,
   REMOTE_STOP_UNTIL_PARAM,
 } = require('./thermostat.state');
+const { externalUnits, pilotWireModules, devicesAside } = require('./thermostat.units');
 const {
   parseEnd,
   findMatchingPreset,
@@ -94,6 +96,21 @@ function convertSetpointToFeatureUnit(setpoint, thermostatUnit, featureUnit) {
     return Math.round(fahrenheitToCelsius(setpoint) * 2) / 2;
   }
   return setpoint;
+}
+
+/**
+ * @description The unit a setpoint feature is in, as the thermostat's unit param
+ * names it.
+ * @param {object} feature - The setpoint feature.
+ * @returns {string|null} 'C', 'F', or null when the feature declares none.
+ * @example
+ * thermostatUnitOf({ unit: DEVICE_FEATURE_UNITS.FAHRENHEIT }); // 'F'
+ */
+function thermostatUnitOf(feature) {
+  if (!feature.unit) {
+    return null;
+  }
+  return feature.unit === DEVICE_FEATURE_UNITS.FAHRENHEIT ? 'F' : 'C';
 }
 
 /**
@@ -503,6 +520,43 @@ async function actuateSwitch(gladys, switchSelector, shouldBeActive, logContext,
 }
 
 /**
+ * @description Actuate every switch a virtual thermostat drives (A.0.5), each on
+ * its own: one that fails does not hold back the others.
+ * @param {object} gladys - Gladys instance.
+ * @param {object} config - Thermostat config object.
+ * @param {boolean} shouldBeActive - Desired state.
+ * @param {string} logContext - Context string for logs.
+ * @returns {Promise<void>}
+ * @example
+ * await actuateSwitches(gladys, config, true, 'preset=comfort');
+ */
+async function actuateSwitches(gladys, config, shouldBeActive, logContext) {
+  await Promise.all(
+    config.switch_features.map((selector) => actuateSwitch(gladys, selector, shouldBeActive, logContext)),
+  );
+}
+
+/**
+ * @description Whether a virtual thermostat was running before this pass, which
+ * the hysteresis keeps inside its band. One switch says so itself. Several may
+ * disagree — one failed, or was switched by hand — so the thermostat's own last
+ * decision is kept instead (A.0.5).
+ * @param {object} gladys - Gladys instance.
+ * @param {object} device - The thermostat device.
+ * @param {object} config - Thermostat config object.
+ * @returns {Promise<boolean|null>} The state, or null when the only switch is not found.
+ * @example
+ * await wasSwitchedOn(gladys, device, config);
+ */
+async function wasSwitchedOn(gladys, device, config) {
+  if (config.switch_features.length > 1) {
+    return isRunning(device);
+  }
+  const found = await getFeatureBySelector(gladys, config.switch_feature);
+  return found ? found.feature.last_value === 1 : null;
+}
+
+/**
  * @description Stop an external thermostat.
  *
  * Three things say "stop" to a real thermostat, and which one it understands
@@ -588,6 +642,63 @@ async function startExternalThermostat(gladys, config, logContext, selfWrittenPo
   if (config.mode_feature) {
     await writeExternalMode(gladys, config.mode_feature, getRunningMode(config), logContext);
   }
+}
+
+/**
+ * @description The unit a hold of an external thermostat is stored in: the one
+ * of the main device's setpoint feature (C.3). A feature that cannot be read
+ * leaves the thermostat's own, and one that declares no unit leaves none.
+ * @param {object} gladys - Gladys instance.
+ * @param {object} config - Thermostat config object.
+ * @returns {Promise<string|null>} 'C', 'F', or null when the feature declares none.
+ * @example
+ * await readTargetUnit(gladys, config); // 'C'
+ */
+async function readTargetUnit(gladys, config) {
+  try {
+    const main = await getFeatureBySelector(gladys, config.target_feature);
+    if (main) {
+      return thermostatUnitOf(main.feature);
+    }
+  } catch (e) {
+    logger.warn(`Thermostat schedule: Failed to read the setpoint feature: ${e.message}`);
+  }
+  return config.temp_unit;
+}
+
+/**
+ * @description Give every real device of an external thermostat its setpoint
+ * (A.0.5), its power and its mode handed back first: a setpoint written on a
+ * device still switched off would change nothing. Each is driven on its own, and
+ * none of these writes rejects: a dead device does not hold back the others. One
+ * switched off by hand is kept off.
+ * @param {object} gladys - Gladys instance.
+ * @param {object} device - The thermostat device.
+ * @param {object} config - Thermostat config object.
+ * @param {Function} setpointFor - The setpoint of a device, and the unit it is in.
+ * @param {string} reason - What the writes are for, for the log lines.
+ * @param {Map<string, number>} [selfWritten] - Marks of the setpoints this service wrote.
+ * @param {Map<string, number>} [selfWrittenPowers] - Marks of the powers this service wrote.
+ * @returns {Promise<void>}
+ * @example
+ * await driveExternalUnits(gladys, device, config, () => ({ setpoint: 21, unit: 'C' }), 'manual');
+ */
+async function driveExternalUnits(gladys, device, config, setpointFor, reason, selfWritten, selfWrittenPowers) {
+  const aside = devicesAside(device, config);
+  await Promise.all(
+    externalUnits(config).map(async (unit) => {
+      const target = unit.target_feature;
+      if (aside.has(target)) {
+        await stopExternalThermostat(gladys, unit, `switched off by hand, ${target}`, selfWritten, selfWrittenPowers);
+        return;
+      }
+      await startExternalThermostat(gladys, unit, `${reason}, ${target}`, selfWrittenPowers);
+      const { setpoint, unit: setpointUnit } = setpointFor(unit);
+      if (setpoint !== null) {
+        await writeExternalSetpoint(gladys, target, setpoint, setpointUnit, `${reason}, ${target}`, selfWritten);
+      }
+    }),
+  );
 }
 
 /**
@@ -732,9 +843,11 @@ function unitFeature(config) {
 function runningUnitFeatures(devices, exceptId = null) {
   const features = new Set();
   (devices || []).forEach((device) => {
-    const feature = unitFeature(getDeviceConfig(device));
-    if (device.id !== exceptId && feature && !isStopped(device)) {
-      features.add(feature);
+    const driven = externalUnits(getDeviceConfig(device) || {})
+      .map(unitFeature)
+      .filter(Boolean);
+    if (device.id !== exceptId && driven.length > 0 && !isStopped(device)) {
+      driven.forEach((feature) => features.add(feature));
     }
   });
   return features;
@@ -933,12 +1046,7 @@ async function writePilotWireOrder(gladys, found, pilotWireSelector, order, logC
  * await retractStaleRunningState(gladys, device);
  */
 async function retractStaleRunningState(gladys, device) {
-  const stateFeature = getFeature(device, DEVICE_FEATURE_TYPES.THERMOSTAT.OPERATING_STATE);
-  const claimsRunning =
-    stateFeature &&
-    (stateFeature.last_value === THERMOSTAT_OPERATING_STATE.HEATING ||
-      stateFeature.last_value === THERMOSTAT_OPERATING_STATE.COOLING);
-  if (claimsRunning) {
+  if (isRunning(device)) {
     await saveOperatingState.call({ gladys }, device, THERMOSTAT_OPERATING_STATE.IDLE);
   }
 }
@@ -999,17 +1107,6 @@ async function drivePilotWire(gladys, device, config, preset, logContext, selfWr
   const { setpoint = null, keepDerivedComfort = false, order: forcedOrder = null } = options;
   const stop = preset === 'off';
   const regulated = !stop && setpoint !== null && config.pilot_wire_regulation === PILOT_WIRE_REGULATIONS.GLADYS;
-  let found = null;
-  try {
-    found = await getFeatureBySelector(gladys, config.pilot_wire_feature);
-    if (!found) {
-      logger.warn(`Thermostat schedule: pilot-wire feature not found for selector="${config.pilot_wire_feature}"`);
-    }
-  } catch (e) {
-    logger.warn(`Thermostat schedule: pilot-wire feature unreadable: ${e.message}`);
-  }
-  const carriedBefore = found ? found.feature.last_value : null;
-  const supportedOptions = found ? found.feature.supported_options : null;
 
   // Gladys only regulates a thermostat that has a room sensor (buildParamsConfig),
   // on the average of its probes (A.1.1). Each probe that cannot be read is left
@@ -1017,36 +1114,10 @@ async function drivePilotWire(gladys, device, config, preset, logContext, selfWr
   const currentTemp = regulated
     ? await readAverageTemperature(gladys, config.temperature_features, config.temp_unit)
     : null;
-
-  // The order this heater rests on while the room is warm enough (C.1.1):
-  // frost protection by default, eco or off when chosen — one the module takes.
-  // Frost and away rest on frost protection whatever is chosen: a frost press
-  // asks for the frost guard, and both setpoints lie below eco's floor.
-  const restsOnFrostProtection = preset === 'frost' || preset === 'away';
-  const standby = supportedStandbyOrder(
-    restsOnFrostProtection ? PILOT_WIRE_MODE.FROST_PROTECTION : config.pilot_wire_standby_order,
-    supportedOptions,
-  );
-  const resting = (carried) => isStandbyOrder(carried) || carried === standby;
-  let wanted;
-  let order;
-  let heating = false;
-  let context = logContext;
-  if (currentTemp !== null) {
-    // A pilot-wire heater only heats, whatever the thermostat's mode says.
-    heating = computeSwitchActive(
-      currentTemp,
-      setpoint,
-      'heating',
-      { ...config, control_type: 'hysteresis' },
-      carriedBefore !== null && carriedBefore !== undefined && !resting(carriedBefore),
-    );
-    wanted = heating ? PILOT_WIRE_MODE.COMFORT : 'standby';
-    order = heating ? supportedPilotWireOrder(PILOT_WIRE_MODE.COMFORT, supportedOptions) : standby;
-    context = `${logContext}, temp=${currentTemp}, setpoint=${setpoint}`;
-  } else {
-    wanted = forcedOrder !== null ? forcedOrder : pilotWireOrderForPreset(preset, config);
-    if (wanted === undefined) {
+  let wantedOrder = null;
+  if (currentTemp === null) {
+    wantedOrder = forcedOrder !== null ? forcedOrder : pilotWireOrderForPreset(preset, config);
+    if (wantedOrder === undefined) {
       logger.debug(`Thermostat schedule: no pilot-wire order for preset "${preset}", the heater keeps its order`);
       // `schedule` with no point in force writes nothing, but a stale flame is
       // no truer for it.
@@ -1058,44 +1129,109 @@ async function drivePilotWire(gladys, device, config, preset, logContext, selfWr
     if (regulated) {
       logger.info(`Thermostat schedule: room temperature unknown, the heater regulates alone (${logContext})`);
     }
-    // Comfort, comfort -1 and -2 are all comfort chosen on the module itself,
-    // which holds them as comfort (C.1.1): writing the order comfort is set to
-    // over them would undo that choice within a minute — plain comfort over a
-    // -1 pressed, or -1 over a plain comfort pressed when comfort sends -1.
-    // Only when the heater regulates: under Gladys, comfort is just "heat", and
-    // the temperature is Gladys's to decide.
-    if (keepDerivedComfort && isComfortOrder(wanted) && isComfortOrder(carriedBefore) && wanted !== carriedBefore) {
-      logger.debug(`Thermostat schedule: pilot-wire keeps the comfort ${carriedBefore} pressed (${context})`);
-      wanted = carriedBefore;
+  }
+
+  const modules = pilotWireModules(config);
+  const aside = devicesAside(device, config);
+  const marks = selfWritten || new Map();
+  // Several modules may not carry the same order — one failed, or was pressed:
+  // inside the hysteresis band the thermostat keeps its own last decision, taken
+  // for all of them, rather than the order of each (A.0.5).
+  const wasHeating = modules.length > 1 ? isRunning(device) : null;
+
+  // Drives one module, and says what it carries afterwards: null when unknown.
+  const driveModule = async (selector) => {
+    let found = null;
+    try {
+      found = await getFeatureBySelector(gladys, selector);
+      if (!found) {
+        logger.warn(`Thermostat schedule: pilot-wire feature not found for selector="${selector}"`);
+      }
+    } catch (e) {
+      logger.warn(`Thermostat schedule: pilot-wire feature unreadable: ${e.message}`);
     }
-    // A forced order suspends the heating (an open window's frost protection):
-    // it is a rest, sent as off or eco to a module without frost protection.
-    order =
-      forcedOrder !== null
-        ? supportedStandbyOrder(wanted, supportedOptions)
-        : supportedPilotWireOrder(wanted, supportedOptions);
-  }
-  if (!found) {
-    return;
-  }
-  let carried;
-  if (order === null) {
-    // The module declares none of the orders this pass needs — no comfort, or
-    // no standby order at all (none of frost protection, off or eco): nothing
-    // is sent, and the heater keeps the order it carries.
-    logger.warn(`Thermostat schedule: the module takes no order ${wanted}, nothing sent (${context})`);
-    carried = carriedBefore;
-  } else {
-    carried = await writePilotWireOrder(
-      gladys,
-      found,
-      config.pilot_wire_feature,
-      order,
-      context,
-      selfWritten || new Map(),
+    if (!found) {
+      return null;
+    }
+    if (aside.has(selector)) {
+      // Switched off by hand: kept off, and no part of what the thermostat does.
+      await writePilotWireOrder(
+        gladys,
+        found,
+        selector,
+        PILOT_WIRE_MODE.OFF,
+        `switched off by hand, ${selector}`,
+        marks,
+      );
+      return null;
+    }
+    const carriedBefore = found.feature.last_value;
+    const supportedOptions = found.feature.supported_options;
+    // The order this heater rests on while the room is warm enough (C.1.1):
+    // frost protection by default, eco or off when chosen — one the module takes.
+    // Frost and away rest on frost protection whatever is chosen: a frost press
+    // asks for the frost guard, and both setpoints lie below eco's floor.
+    const restsOnFrostProtection = preset === 'frost' || preset === 'away';
+    const standby = supportedStandbyOrder(
+      restsOnFrostProtection ? PILOT_WIRE_MODE.FROST_PROTECTION : config.pilot_wire_standby_order,
+      supportedOptions,
     );
-  }
-  if (carried === null || carried === undefined) {
+    const resting = (carried) => isStandbyOrder(carried) || carried === standby;
+    let wanted = wantedOrder;
+    let order;
+    let heating = false;
+    let context = logContext;
+    if (currentTemp !== null) {
+      const carriesHeat = carriedBefore !== null && carriedBefore !== undefined && !resting(carriedBefore);
+      // A pilot-wire heater only heats, whatever the thermostat's mode says.
+      heating = computeSwitchActive(
+        currentTemp,
+        setpoint,
+        'heating',
+        { ...config, control_type: 'hysteresis' },
+        wasHeating === null ? carriesHeat : wasHeating,
+      );
+      wanted = heating ? PILOT_WIRE_MODE.COMFORT : 'standby';
+      order = heating ? supportedPilotWireOrder(PILOT_WIRE_MODE.COMFORT, supportedOptions) : standby;
+      context = `${logContext}, temp=${currentTemp}, setpoint=${setpoint}`;
+    } else {
+      // Comfort, comfort -1 and -2 are all comfort chosen on the module itself,
+      // which holds them as comfort (C.1.1): writing the order comfort is set to
+      // over them would undo that choice within a minute — plain comfort over a
+      // -1 pressed, or -1 over a plain comfort pressed when comfort sends -1.
+      // Only when the heater regulates: under Gladys, comfort is just "heat", and
+      // the temperature is Gladys's to decide.
+      if (keepDerivedComfort && isComfortOrder(wanted) && isComfortOrder(carriedBefore) && wanted !== carriedBefore) {
+        logger.debug(`Thermostat schedule: pilot-wire keeps the comfort ${carriedBefore} pressed (${context})`);
+        wanted = carriedBefore;
+      }
+      // A forced order suspends the heating (an open window's frost protection):
+      // it is a rest, sent as off or eco to a module without frost protection.
+      order =
+        forcedOrder !== null
+          ? supportedStandbyOrder(wanted, supportedOptions)
+          : supportedPilotWireOrder(wanted, supportedOptions);
+    }
+    let carried;
+    if (order === null) {
+      // The module declares none of the orders this pass needs — no comfort, or
+      // no standby order at all (none of frost protection, off or eco): nothing
+      // is sent, and the heater keeps the order it carries.
+      logger.warn(`Thermostat schedule: the module takes no order ${wanted}, nothing sent (${context})`);
+      carried = carriedBefore;
+    } else {
+      carried = await writePilotWireOrder(gladys, found, selector, order, context, marks);
+    }
+    if (carried === null || carried === undefined) {
+      return null;
+    }
+    // A write that failed leaves the previous order in force: the heater heats
+    // only if the loop asks for it and that order lets it.
+    return { heats: heating && !resting(carried) };
+  };
+
+  const driven = (await Promise.all(modules.map(driveModule))).filter(Boolean);
+  if (driven.length === 0) {
     return;
   }
   // A heater regulating on its own setpoint may or may not be drawing current:
@@ -1105,9 +1241,9 @@ async function drivePilotWire(gladys, device, config, preset, logContext, selfWr
     await retractStaleRunningState(gladys, device);
     return;
   }
-  // A write that failed leaves the previous order in force: the heater heats
-  // only if the loop asks for it and that order lets it.
-  const state = heating && !resting(carried) ? THERMOSTAT_OPERATING_STATE.HEATING : THERMOSTAT_OPERATING_STATE.IDLE;
+  const state = driven.some(({ heats }) => heats)
+    ? THERMOSTAT_OPERATING_STATE.HEATING
+    : THERMOSTAT_OPERATING_STATE.IDLE;
   await saveOperatingState.call({ gladys }, device, state);
 }
 
@@ -1234,7 +1370,11 @@ async function regulateDevice(
         // fires again as soon as the room drops below the frost setpoint,
         // window open or not. The schedule restores both on the next pass
         // once the window closes.
-        await stopExternalThermostat(gladys, config, `window open, ${selector}`, selfWritten, selfWrittenPowers);
+        await Promise.all(
+          externalUnits(config).map((unit) =>
+            stopExternalThermostat(gladys, unit, `window open, ${unit.target_feature}`, selfWritten, selfWrittenPowers),
+          ),
+        );
       } else if (config.pilot_wire_feature) {
         // A pilot-wire heater is stopped by the order, not by cutting its
         // supply: the wire is a command line, not the power feed. Frost
@@ -1253,7 +1393,7 @@ async function regulateDevice(
           isStopped(device) ? {} : { order: PILOT_WIRE_MODE.FROST_PROTECTION },
         );
       } else if (config.switch_feature) {
-        await actuateSwitch(gladys, config.switch_feature, false, `window open, ${selector}`);
+        await actuateSwitches(gladys, config, false, `window open, ${selector}`);
         await saveOperatingState.call({ gladys }, device, THERMOSTAT_OPERATING_STATE.IDLE);
       }
       return;
@@ -1269,15 +1409,29 @@ async function regulateDevice(
   if (!lifted && isStopped(device)) {
     logger.debug(`Thermostat schedule: ${selector} is stopped, leaving it alone`);
     await saveActivePreset.call({ gladys }, device, 'off');
-    if (external && runningUnits && runningUnits.has(unitFeature(config))) {
-      // Another thermostat runs this unit: it is the one to switch it.
-      logger.debug(`Thermostat schedule: ${selector} is stopped, its unit is another thermostat's to run`);
-    } else if (external) {
-      await stopExternalThermostat(gladys, config, `mode=off, ${selector}`, selfWritten, selfWrittenPowers);
+    if (external) {
+      await Promise.all(
+        externalUnits(config).map(async (unit) => {
+          if (runningUnits && runningUnits.has(unitFeature(unit))) {
+            // Another thermostat runs this unit: it is the one to switch it.
+            logger.debug(
+              `Thermostat schedule: ${unit.target_feature} is stopped, its unit is another thermostat's to run`,
+            );
+            return;
+          }
+          await stopExternalThermostat(
+            gladys,
+            unit,
+            `mode=off, ${unit.target_feature}`,
+            selfWritten,
+            selfWrittenPowers,
+          );
+        }),
+      );
     } else if (config.pilot_wire_feature) {
       await drivePilotWire(gladys, device, config, 'off', `mode=off, ${selector}`, selfWritten);
     } else if (config.switch_feature) {
-      await actuateSwitch(gladys, config.switch_feature, false, `mode=off, ${selector}`);
+      await actuateSwitches(gladys, config, false, `mode=off, ${selector}`);
       await saveOperatingState.call({ gladys }, device, THERMOSTAT_OPERATING_STATE.IDLE);
     }
     return;
@@ -1336,18 +1490,20 @@ async function regulateDevice(
         // hysteresis to run — running one here would fight the device's own.
         // The power and the mode are handed back first: a setpoint written to a
         // thermostat still switched off by a previous `off` preset would change nothing.
-        await startExternalThermostat(gladys, config, `manual, ${selector}`, selfWrittenPowers);
         // The hold is stored in the unit it was set in, which on an external
         // thermostat is the real feature's own: the widget dial reads that
         // feature's unit, and a change made on the device arrives in it too.
-        // Passing null says so, so it is written through untouched.
-        await writeExternalSetpoint(
+        // Passing null says so, so it is written through untouched. The other
+        // devices of the thermostat may be in another unit: it is converted.
+        const otherUnit = config.other_devices.length > 0 ? await readTargetUnit(gladys, config) : null;
+        await driveExternalUnits(
           gladys,
-          config.target_feature,
-          manualSetpoint,
-          null,
-          `manual, ${selector}`,
+          device,
+          config,
+          (unit) => ({ setpoint: manualSetpoint, unit: unit === config ? null : otherUnit }),
+          'manual',
           selfWritten,
+          selfWrittenPowers,
         );
         return;
       }
@@ -1380,20 +1536,20 @@ async function regulateDevice(
       }
       if (manualSetpoint !== null && config.switch_feature && config.temperature_features.length > 0) {
         const manualTemp = await readAverageTemperature(gladys, config.temperature_features, config.temp_unit);
-        const sw = await getFeatureBySelector(gladys, config.switch_feature);
-        if (sw && manualTemp !== null) {
+        const wasOn = await wasSwitchedOn(gladys, device, config);
+        if (wasOn !== null && manualTemp !== null) {
           const shouldBeActive = computeSwitchActive(
             manualTemp,
             manualSetpoint,
             mode,
             config,
-            sw.feature.last_value === 1,
+            wasOn,
             Date.now(),
             selector,
           );
-          await actuateSwitch(
+          await actuateSwitches(
             gladys,
-            config.switch_feature,
+            config,
             shouldBeActive,
             `manual, setpoint=${manualSetpoint}, temp=${manualTemp}, ${selector}`,
           );
@@ -1530,22 +1686,24 @@ async function regulateDevice(
     // frost-protection setpoint — the only way to say "stop" that every
     // thermostat understands, mode feature or not.
     if (targetPreset === 'off') {
-      await stopExternalThermostat(gladys, config, `preset="off", ${selector}`, selfWritten, selfWrittenPowers);
+      await Promise.all(
+        externalUnits(config).map((unit) =>
+          stopExternalThermostat(gladys, unit, `preset="off", ${unit.target_feature}`, selfWritten, selfWrittenPowers),
+        ),
+      );
       return;
     }
     // Coming back from an `off` slot, the device is still switched off: the
     // power and the mode have to be handed back before the setpoint means anything.
-    await startExternalThermostat(gladys, config, `preset="${targetPreset}", ${selector}`, selfWrittenPowers);
-    if (newSetpoint !== null) {
-      await writeExternalSetpoint(
-        gladys,
-        config.target_feature,
-        newSetpoint,
-        config.temp_unit,
-        `preset="${targetPreset}", ${selector}`,
-        selfWritten,
-      );
-    }
+    await driveExternalUnits(
+      gladys,
+      device,
+      config,
+      () => ({ setpoint: newSetpoint, unit: config.temp_unit }),
+      `preset="${targetPreset}"`,
+      selfWritten,
+      selfWrittenPowers,
+    );
     return;
   }
 
@@ -1566,7 +1724,7 @@ async function regulateDevice(
   }
 
   if (targetPreset === 'off') {
-    await actuateSwitch(gladys, config.switch_feature, false, `preset=off, ${selector}`);
+    await actuateSwitches(gladys, config, false, `preset=off, ${selector}`);
     await saveOperatingState.call({ gladys }, device, THERMOSTAT_OPERATING_STATE.IDLE);
     return;
   }
@@ -1586,23 +1744,15 @@ async function regulateDevice(
     return;
   }
 
-  const sw = await getFeatureBySelector(gladys, config.switch_feature);
-  if (!sw) {
+  const wasOn = await wasSwitchedOn(gladys, device, config);
+  if (wasOn === null) {
     logger.warn(`Thermostat schedule: switch device/feature not found for selector="${config.switch_feature}"`);
     return;
   }
-  const shouldBeActive = computeSwitchActive(
-    currentTemp,
-    newSetpoint,
-    mode,
-    config,
-    sw.feature.last_value === 1,
-    Date.now(),
-    selector,
-  );
-  await actuateSwitch(
+  const shouldBeActive = computeSwitchActive(currentTemp, newSetpoint, mode, config, wasOn, Date.now(), selector);
+  await actuateSwitches(
     gladys,
-    config.switch_feature,
+    config,
     shouldBeActive,
     `preset="${targetPreset}", temp=${currentTemp}, setpoint=${newSetpoint}, ${selector}`,
   );
@@ -1670,6 +1820,8 @@ async function applySchedules() {
 
 module.exports = {
   applySchedules,
+  actuateSwitches,
+  thermostatUnitOf,
   clamp,
   DEFAULT_TIMEZONE,
   getThermostatFeature,

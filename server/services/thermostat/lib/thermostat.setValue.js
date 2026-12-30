@@ -1,4 +1,5 @@
 const logger = require('../../../utils/logger');
+const { externalUnits, takeAllDevicesBack } = require('./thermostat.units');
 const { DEVICE_FEATURE_TYPES, SYSTEM_VARIABLE_NAMES, THERMOSTAT_MODE } = require('../../../utils/constants');
 const {
   DEFAULT_MANUAL_DURATION_MINUTES,
@@ -215,15 +216,20 @@ function manualRange(config) {
  * @param {object} deviceFeature - The device feature to update.
  * @param {number} value - The new value.
  * @param {boolean} [manual] - Whether a setpoint write arms a hold. Default true.
+ * @param {boolean} [fromModule] - Whether a preset was picked on one of the thermostat's pilot-wire
+ * modules: the others switched off by hand then stay off (A.0.5). Default false.
  * @returns {Promise<void>}
  * @example
  * await service.device.setValue(device, presetFeature, THERMOSTAT_PRESET.AWAY);
  */
-async function setValue(device, deviceFeature, value, manual = true) {
+async function setValue(device, deviceFeature, value, manual = true, fromModule = false) {
   if (deviceFeature.type === DEVICE_FEATURE_TYPES.THERMOSTAT.PRESET) {
     const name = presetName(value);
     if (!name) {
       throw new Error(`Thermostat: unknown preset value ${value}`);
+    }
+    if (!fromModule) {
+      await takeAllDevicesBack.call(this, device);
     }
     await savePreset.call(this, device, name);
     if (name === 'schedule') {
@@ -257,23 +263,29 @@ async function setValue(device, deviceFeature, value, manual = true) {
     await clearScheduleStop(device.id);
     await clearRemoteStop(device.id);
     await clearModuleStop(device.id);
+    await takeAllDevicesBack.call(this, device);
     const config = buildParamsConfig(device) || {};
     if (Number(value) === THERMOSTAT_MODE.OFF) {
       // Stopping is not a preset with a setpoint: it cuts the switch on a
       // virtual thermostat, and stops the real one on an external device.
       // A unit another thermostat runs is left to it (runningUnitFeatures).
-      const sharedUnit =
-        unitFeature(config) !== null &&
-        runningUnitFeatures(await this.gladys.device.get({ service: 'thermostat' }), device.id).has(
-          unitFeature(config),
-        );
-      if (isExternal(config) && !sharedUnit) {
-        await stopExternalThermostat(
-          this.gladys,
-          config,
-          `mode=off, ${device.selector}`,
-          this.selfWrittenSetpoints,
-          this.selfWrittenPowers,
+      if (isExternal(config)) {
+        const units = externalUnits(config);
+        const running = units.some((unit) => unitFeature(unit) !== null)
+          ? runningUnitFeatures(await this.gladys.device.get({ service: 'thermostat' }), device.id)
+          : new Set();
+        await Promise.all(
+          units
+            .filter((unit) => !running.has(unitFeature(unit)))
+            .map((unit) =>
+              stopExternalThermostat(
+                this.gladys,
+                unit,
+                `mode=off, ${device.selector}`,
+                this.selfWrittenSetpoints,
+                this.selfWrittenPowers,
+              ),
+            ),
         );
       }
       await clearManualHold.call(this, device);
@@ -281,7 +293,11 @@ async function setValue(device, deviceFeature, value, manual = true) {
       // The power and the mode go first in this direction too. Left to the next
       // pass, they reached the appliance two seconds after the setpoint the widget
       // sends right behind a start: a thermostat still off was handed a target to ignore.
-      await startExternalThermostat(this.gladys, config, `mode=${value}, ${device.selector}`, this.selfWrittenPowers);
+      await Promise.all(
+        externalUnits(config).map((unit) =>
+          startExternalThermostat(this.gladys, unit, `mode=${value}, ${device.selector}`, this.selfWrittenPowers),
+        ),
+      );
     }
     logger.info(`Thermostat: mode ${value} set on ${device.selector}`);
     this.triggerApplySchedules();

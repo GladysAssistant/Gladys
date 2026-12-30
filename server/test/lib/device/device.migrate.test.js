@@ -823,6 +823,38 @@ describe('Device.migrate', function Describe() {
     expect(valueOf('THERMOSTAT_WINDOW_FEATURE')).to.equal('["salon-window","kitchen-door"]');
   });
 
+  it('should re-point the migrated features of the devices a thermostat drives', async () => {
+    const createThermostat = (suffix, value) =>
+      db.Device.create(
+        {
+          name: `Migration thermostat ${suffix}`,
+          selector: `migration-thermostat-${suffix}`,
+          external_id: `thermostat:migration-${suffix}`,
+          service_id: SEEDED_SERVICE_ID,
+          params: [
+            { name: 'THERMOSTAT_SWITCH_FEATURE', value: '["other-switch","migration-source-binary"]' },
+            { name: 'THERMOSTAT_OTHER_DEVICES', value },
+          ],
+        },
+        { include: [{ model: db.DeviceParam, as: 'params' }] },
+      );
+    const first = await createThermostat('1', '[{"target":"radiator-2","power":"migration-source-binary"}]');
+    const second = await createThermostat('2', '[{"target":"radiator-2"}]');
+
+    await deviceManager.migrate('migration-source', {
+      destination_device_selector: 'migration-destination',
+      features_mapping: { 'migration-source-binary': 'migration-destination-binary' },
+    });
+
+    const read = async (device, name) =>
+      (await db.DeviceParam.findOne({ where: { device_id: device.id, name }, raw: true })).value;
+    expect(await read(first, 'THERMOSTAT_SWITCH_FEATURE')).to.equal('["other-switch","migration-destination-binary"]');
+    expect(await read(first, 'THERMOSTAT_OTHER_DEVICES')).to.equal(
+      '[{"target":"radiator-2","power":"migration-destination-binary"}]',
+    );
+    expect(await read(second, 'THERMOSTAT_OTHER_DEVICES')).to.equal('[{"target":"radiator-2"}]');
+  });
+
   it('should re-point a sensor list padded with whitespace', async () => {
     // Written through the API, the array may not start the value: it is still a
     // list the thermostat reads, and the migrated entry must not be lost.

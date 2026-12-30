@@ -28,8 +28,8 @@ class ThermostatEditPage extends Component {
     this.props.updateThermostatField('thermostatEditActiveSchedule', '');
     this.props.updateThermostatField('thermostatEditTemperatureFeatures', []);
     this.props.updateThermostatField('thermostatEditHumidityFeature', '');
-    this.props.updateThermostatField('thermostatEditSwitchFeature', '');
-    this.props.updateThermostatField('thermostatEditPilotWireFeature', '');
+    this.props.updateThermostatField('thermostatEditSwitchFeatures', []);
+    this.props.updateThermostatField('thermostatEditPilotWireFeatures', []);
     this.props.updateThermostatField('thermostatEditPilotWireOrders', DEFAULT_PILOT_WIRE_ORDERS);
     this.props.updateThermostatField('thermostatEditPilotWireStandbyOrder', DEFAULT_PILOT_WIRE_STANDBY_ORDER);
     this.props.updateThermostatField('thermostatEditType', 'virtual');
@@ -37,6 +37,7 @@ class ThermostatEditPage extends Component {
     this.props.updateThermostatField('thermostatEditStateFeature', '');
     this.props.updateThermostatField('thermostatEditModeFeature', '');
     this.props.updateThermostatField('thermostatEditPowerFeature', '');
+    this.props.updateThermostatField('thermostatEditOtherDevices', []);
     this.props.updateThermostatField('thermostatEditWindowFeatures', []);
     this.props.updateThermostatField('thermostatEditWindowDelay', '60');
     this.props.updateThermostatField('thermostatEditShowAllRooms', false);
@@ -79,6 +80,6 @@ class ThermostatEditPage extends Component {
 }
 
 export default connect(
-  'user,houses,thermostatEditDevice,thermostatEditName,thermostatEditMode,thermostatEditMinTemp,thermostatEditMaxTemp,thermostatEditTempUnit,thermostatEditControlType,thermostatEditTemperatureFeatures,thermostatEditHumidityFeature,thermostatEditSwitchFeature,thermostatEditPilotWireFeature,thermostatEditPilotWireOrders,thermostatEditPilotWireStandbyOrder,thermostatEditType,thermostatEditTargetFeature,thermostatEditStateFeature,thermostatEditModeFeature,thermostatEditPowerFeature,thermostatEditWindowFeatures,thermostatEditWindowDelay,thermostatEditShowAllRooms,thermostatEditPresetFrost,thermostatEditPresetAway,thermostatEditPresetEco,thermostatEditPresetNight,thermostatEditPresetComfort,thermostatEditHysteresisStart,thermostatEditHysteresisStop,thermostatEditTpiCycleTime,thermostatEditTpiProportionalBand,thermostatEditRoomId,thermostatEditManualDuration,thermostatEditManualExpiry,thermostatEditError,thermostatEditActiveSchedule,thermostatEditDeviceSchedule,thermostatSchedules,thermostatCreateStatus,temperatureFeatures,humidityFeatures,switchFeatures,pilotWireFeatures,openingFeatures,targetFeatures,stateFeatures,modeFeatures,powerFeatures',
+  'user,houses,thermostatEditDevice,thermostatEditName,thermostatEditMode,thermostatEditMinTemp,thermostatEditMaxTemp,thermostatEditTempUnit,thermostatEditControlType,thermostatEditTemperatureFeatures,thermostatEditHumidityFeature,thermostatEditSwitchFeatures,thermostatEditPilotWireFeatures,thermostatEditPilotWireOrders,thermostatEditPilotWireStandbyOrder,thermostatEditType,thermostatEditTargetFeature,thermostatEditStateFeature,thermostatEditModeFeature,thermostatEditPowerFeature,thermostatEditOtherDevices,thermostatEditWindowFeatures,thermostatEditWindowDelay,thermostatEditShowAllRooms,thermostatEditPresetFrost,thermostatEditPresetAway,thermostatEditPresetEco,thermostatEditPresetNight,thermostatEditPresetComfort,thermostatEditHysteresisStart,thermostatEditHysteresisStop,thermostatEditTpiCycleTime,thermostatEditTpiProportionalBand,thermostatEditRoomId,thermostatEditManualDuration,thermostatEditManualExpiry,thermostatEditError,thermostatEditActiveSchedule,thermostatEditDeviceSchedule,thermostatSchedules,thermostatCreateStatus,temperatureFeatures,humidityFeatures,switchFeatures,pilotWireFeatures,openingFeatures,targetFeatures,stateFeatures,modeFeatures,powerFeatures',
   actions
 )(ThermostatEditPage);

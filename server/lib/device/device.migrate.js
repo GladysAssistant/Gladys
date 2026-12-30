@@ -5,7 +5,12 @@ const logger = require('../../utils/logger');
 const { NotFoundError, BadParameters, ConflictError } = require('../../utils/coreErrors');
 const { EVENTS } = require('../../utils/constants');
 const { getStandardDeviceIncludes } = require('../../utils/deviceQueryIncludes');
-const { parseSelectorList, serializeSelectorList } = require('../../utils/thermostatSelectorList');
+const {
+  parseSelectorList,
+  serializeSelectorList,
+  parseOtherDevices,
+  serializeOtherDevices,
+} = require('../../utils/thermostatSelectorList');
 const { isTooMuchStatesError } = require('./device.destroy');
 
 // Fields carrying selectors in scene actions/triggers and dashboard boxes.
@@ -30,8 +35,17 @@ const FEATURE_PARAM_NAMES = [
   'THERMOSTAT_POWER_FEATURE',
 ];
 // Of those, the params that may name several features as a JSON array
-// (docs/specs/thermostat.md A.1.1): several windows, several temperature probes.
-const FEATURE_LIST_PARAM_NAMES = ['THERMOSTAT_TEMPERATURE_FEATURE', 'THERMOSTAT_WINDOW_FEATURE'];
+// (docs/specs/thermostat.md A.1.1): several windows, several temperature probes,
+// several switches or pilot-wire modules.
+const FEATURE_LIST_PARAM_NAMES = [
+  'THERMOSTAT_TEMPERATURE_FEATURE',
+  'THERMOSTAT_WINDOW_FEATURE',
+  'THERMOSTAT_SWITCH_FEATURE',
+  'THERMOSTAT_PILOT_WIRE_FEATURE',
+];
+// And the one that names the features of several real devices, as a JSON array of
+// objects (docs/specs/thermostat.md A.0.5).
+const OTHER_DEVICES_PARAM_NAME = 'THERMOSTAT_OTHER_DEVICES';
 const FEATURE_ARRAY_FIELDS = ['device_features'];
 // `electric_meter`: the meter of the energy-price box and of the energy price trigger / condition
 const DEVICE_STRING_FIELDS = ['device', 'camera', 'electric_meter'];
@@ -563,6 +577,23 @@ async function executeMigration(selector, options, jobId) {
       featureReplacements[entry] !== undefined ? featureReplacements[entry] : entry,
     );
     await param.update({ value: serializeSelectorList(rewritten) });
+    devicesWithParamsUpdated.add(param.device_id);
+    deviceIdsToRefresh.add(param.device_id);
+  });
+
+  const otherDevicesParams = await db.DeviceParam.findAll({ where: { name: OTHER_DEVICES_PARAM_NAME } });
+  await Promise.each(otherDevicesParams, async (param) => {
+    const others = parseOtherDevices(param.value);
+    const isMapped = (name) => featureReplacements[name] !== undefined;
+    if (!others.some((other) => Object.values(other).some(isMapped))) {
+      return;
+    }
+    const rewritten = others.map((other) =>
+      Object.fromEntries(
+        Object.entries(other).map(([key, name]) => [key, isMapped(name) ? featureReplacements[name] : name]),
+      ),
+    );
+    await param.update({ value: serializeOtherDevices(rewritten) });
     devicesWithParamsUpdated.add(param.device_id);
     deviceIdsToRefresh.add(param.device_id);
   });

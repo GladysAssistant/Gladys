@@ -12,6 +12,8 @@ const {
   drivePilotWire,
   getSetpointForPreset,
   presetForPilotWireOrder,
+  convertSetpointToFeatureUnit,
+  thermostatUnitOf,
 } = require('./thermostat.applySchedules');
 const { buildParamsConfig, getFeatureBySelector, getRunningMode, isExternal } = require('./thermostat.deviceConfig');
 const { holdExpiry, nextPointTimestamp } = require('./thermostat.setValue');
@@ -29,6 +31,7 @@ const {
   REMOTE_STOP_NO_END,
   MODULE_STOP_PARAM,
 } = require('./thermostat.state');
+const { externalUnits, setDevicesAside, takeDevicesBack } = require('./thermostat.units');
 const { getScheduleOfDevice } = require('./thermostat.scheduleDevice');
 const { programmeKeepsOff } = require('./thermostat.offPoint');
 const { pointInForce } = require('./thermostat.getSchedules');
@@ -96,14 +99,17 @@ async function getWindowSelectors() {
     if (config) {
       config.window_features.forEach((selector) => selectors.add(selector));
     }
-    if (config && config.target_feature) {
-      targets.add(config.target_feature);
-    }
-    if (config && config.pilot_wire_feature) {
-      targets.add(config.pilot_wire_feature);
-    }
-    if (config && config.power_feature) {
-      powers.add(config.power_feature);
+    if (config) {
+      config.pilot_wire_features.forEach((selector) => targets.add(selector));
+      // One real device or several (A.0.5): each has its own dial and remote.
+      externalUnits(config).forEach((unit) => {
+        if (unit.target_feature) {
+          targets.add(unit.target_feature);
+        }
+        if (unit.power_feature) {
+          powers.add(unit.power_feature);
+        }
+      });
     }
   });
   this.windowSelectorsCache = selectors;
@@ -258,15 +264,43 @@ async function primeObservedSetpoints() {
  * while a window is open: it outranks a press, so frost protection — off on a
  * stopped heater — is written over the order at once, and a hold armed behind
  * it would resurface later as a manual mode nobody remembers.
- * @param {object} device - The thermostat device.
+ *
+ * On a thermostat driving several modules (A.0.5), an order pressed on one is
+ * the thermostat's, and the pass sends it to the others — but off only sets that
+ * module aside, until it is pressed again or the programme's next point. The
+ * last one still on stops the thermostat, as a single module does.
+ * @param {object} thermostat - The thermostat device.
  * @param {object} config - Its params config.
  * @param {number} order - The PILOT_WIRE_MODE value the module now carries.
+ * @param {string} selector - The pilot-wire feature of the module.
  * @returns {Promise<void>}
  * @example
- * await onPilotWireOrderChanged.call(handler, device, config, PILOT_WIRE_MODE.ECO);
+ * await onPilotWireOrderChanged.call(handler, device, config, PILOT_WIRE_MODE.ECO, 'heater-order');
  */
-async function onPilotWireOrderChanged(device, config, order) {
+async function onPilotWireOrderChanged(thermostat, config, order, selector) {
   const stop = order === PILOT_WIRE_MODE.OFF;
+  let device = thermostat;
+  let takenBack = false;
+  if (config.pilot_wire_features.length > 1 && !isStopped(device)) {
+    if (stop) {
+      const schedule = await getScheduleOfDevice(device.id);
+      const until = schedule ? await nextPointTimestamp.call(this, schedule.transitions) : null;
+      if (await setDevicesAside.call(this, device, [selector], until)) {
+        logger.info(`Thermostat: ${selector} switched off from its module, the others of ${device.selector} go on`);
+        // Off is what this service stands behind from now on: the next order
+        // pressed must differ from it, not from the last one written.
+        this.selfWrittenSetpoints.set(selector, PILOT_WIRE_MODE.OFF);
+        return;
+      }
+    } else {
+      const updated = await takeDevicesBack.call(this, device, [selector]);
+      if (updated) {
+        logger.info(`Thermostat: ${selector} switched on from its module, ${device.selector} drives it again`);
+        device = updated;
+        takenBack = true;
+      }
+    }
+  }
   // The module already carries the order it was given: waiting for the next
   // pass would let it heat for up to a minute. The window's frost protection is
   // written back at once, marked as this service's own so its echo is not taken
@@ -321,6 +355,10 @@ async function onPilotWireOrderChanged(device, config, order) {
   // push the hold's expiry forward.
   const hold = getManualHold(device);
   if (!stop && getPreset(device) === name && hold && hold.setpoint === getSetpointForPreset(name, config)) {
+    // The module just taken back may not carry what the thermostat decided.
+    if (takenBack) {
+      this.triggerApplySchedules();
+    }
     return;
   }
   const feature = getFeature(
@@ -332,11 +370,35 @@ async function onPilotWireOrderChanged(device, config, order) {
     return;
   }
   logger.info(`Thermostat: order ${order} changed on the module for ${device.selector}, taking it`);
-  await this.setValue(device, feature, stop ? THERMOSTAT_MODE.OFF : presetValue(name));
+  await this.setValue(device, feature, stop ? THERMOSTAT_MODE.OFF : presetValue(name), true, true);
   // Marked after the write: a mode written clears the mark, whoever writes it.
   if (stop) {
     await this.gladys.device.setParam(device, MODULE_STOP_PARAM, 'true');
   }
+}
+
+/**
+ * @description A setpoint reported by one of the real devices of a thermostat,
+ * in the unit of the main one, which is what a hold is stored in (C.3).
+ * @param {object} gladys - Gladys instance.
+ * @param {object} config - The thermostat's config.
+ * @param {string} selector - The setpoint feature that reported.
+ * @param {number} value - The setpoint reported.
+ * @returns {Promise<number>} The setpoint, in the unit of the main device.
+ * @example
+ * await inMainDeviceUnit(gladys, config, 'radiator-2-setpoint', 70); // 21
+ */
+async function inMainDeviceUnit(gladys, config, selector, value) {
+  if (selector === config.target_feature) {
+    return value;
+  }
+  const [reported, main] = await Promise.all([
+    getFeatureBySelector(gladys, selector),
+    getFeatureBySelector(gladys, config.target_feature),
+  ]);
+  return reported && main
+    ? convertSetpointToFeatureUnit(value, thermostatUnitOf(reported.feature), main.feature.unit)
+    : value;
 }
 
 /**
@@ -367,13 +429,14 @@ async function onExternalSetpointChanged(changedSelector, newValue) {
     // The selector is in the cache, so a device carries it: `getTargetSelectors`
     // built that cache from the params of these very devices.
     const devices = await this.gladys.device.get({ service: 'thermostat' });
-    const device = devices.find((candidate) =>
-      candidate.params.some(
-        (param) =>
-          (param.name === 'THERMOSTAT_TARGET_FEATURE' || param.name === 'THERMOSTAT_PILOT_WIRE_FEATURE') &&
-          param.value === changedSelector,
-      ),
-    );
+    const device = devices.find((candidate) => {
+      const candidateConfig = buildParamsConfig(candidate);
+      return (
+        candidateConfig &&
+        (candidateConfig.pilot_wire_features.includes(changedSelector) ||
+          externalUnits(candidateConfig).some((unit) => unit.target_feature === changedSelector))
+      );
+    });
     if (!device) {
       return;
     }
@@ -384,7 +447,7 @@ async function onExternalSetpointChanged(changedSelector, newValue) {
     // heater is never external — a real thermostat given a wire is read as
     // `pilot-wire` — and its order is what a second writer, the module's
     // button, can change.
-    const pilotWire = config.pilot_wire_feature === changedSelector;
+    const pilotWire = config.pilot_wire_features.includes(changedSelector);
     // An order that is no PILOT_WIRE_MODE value means nothing to the thermostat,
     // and must not become the reference the next report is compared against.
     if (pilotWire && newValue !== PILOT_WIRE_MODE.OFF && presetForPilotWireOrder(newValue, config) === undefined) {
@@ -429,7 +492,7 @@ async function onExternalSetpointChanged(changedSelector, newValue) {
       return;
     }
     if (pilotWire) {
-      await onPilotWireOrderChanged.call(this, device, config, newValue);
+      await onPilotWireOrderChanged.call(this, device, config, newValue, changedSelector);
       return;
     }
     // Already held at this value, which is the same reasoning one step further:
@@ -440,8 +503,9 @@ async function onExternalSetpointChanged(changedSelector, newValue) {
     // never end and a thermostat with a programme would never get it back. The
     // hold is stored in the feature's own unit (C.3), which is the unit this
     // value arrives in, so the two compare directly.
+    const setpoint = await inMainDeviceUnit(this.gladys, config, changedSelector, newValue);
     const hold = getManualHold(device);
-    if (hold && hold.setpoint === newValue) {
+    if (hold && hold.setpoint === setpoint) {
       return;
     }
     logger.info(`Thermostat: setpoint ${newValue} changed on the device itself for ${changedSelector}, holding it`);
@@ -452,7 +516,11 @@ async function onExternalSetpointChanged(changedSelector, newValue) {
     // that was in AUTO, OFF or its own vendor programme into heating or cooling.
     // The value is stored in the feature's own unit, which is what a hold on an
     // external thermostat is stored in (C.3).
-    await setManualHold.call(this, device, newValue, await holdExpiry.call(this, device));
+    await setManualHold.call(this, device, setpoint, await holdExpiry.call(this, device));
+    // The other devices of the thermostat follow at once (A.0.5).
+    if (config.other_devices.length > 0) {
+      this.triggerApplySchedules();
+    }
   } catch (e) {
     logger.warn(`Thermostat: could not hold an external setpoint change: ${e.message}`);
   }
@@ -473,29 +541,31 @@ async function onExternalSetpointChanged(changedSelector, newValue) {
  * and with no mark — the service restarted since — there is nothing to call a
  * change against.
  * @param {object} device - The thermostat device being started.
+ * @param {string} selector - The setpoint feature of the unit switched on.
  * @returns {Promise<void>}
  * @example
- * await holdUnitSetpoint.call(handler, device);
+ * await holdUnitSetpoint.call(handler, device, 'ac-setpoint');
  */
-async function holdUnitSetpoint(device) {
+async function holdUnitSetpoint(device, selector) {
   // Found by its params, which always build a config.
   const config = buildParamsConfig(device);
-  const written = this.selfWrittenSetpoints ? this.selfWrittenSetpoints.get(config.target_feature) : undefined;
+  const written = this.selfWrittenSetpoints ? this.selfWrittenSetpoints.get(selector) : undefined;
   if (written === undefined) {
     return;
   }
-  const target = await getFeatureBySelector(this.gladys, config.target_feature);
+  const target = await getFeatureBySelector(this.gladys, selector);
   const value = target ? target.feature.last_value : null;
   if (value === null || Number(value) === Number(written)) {
     return;
   }
+  // Stored in the main device's unit, which is what a hold is read in (C.3).
+  const setpoint = await inMainDeviceUnit(this.gladys, config, selector, Number(value));
   const hold = getManualHold(device);
-  if (hold && hold.setpoint === Number(value)) {
+  if (hold && hold.setpoint === setpoint) {
     return;
   }
   logger.info(`Thermostat: ${device.selector} started on the setpoint ${value} the unit carries, holding it`);
-  // Stored in the feature's own unit, which is what the unit reported (C.3).
-  await setManualHold.call(this, device, Number(value), await holdExpiry.call(this, device));
+  await setManualHold.call(this, device, setpoint, await holdExpiry.call(this, device));
 }
 
 /**
@@ -511,11 +581,12 @@ async function holdUnitSetpoint(device) {
  * preset picked by hand is left as it is, which the programme does not drive
  * (programmeKeepsOff: a hold past its end no longer counts).
  * @param {object} device - The thermostat the unit belongs to.
+ * @param {string} selector - The setpoint feature of the unit.
  * @returns {Promise<void>}
  * @example
- * await holdRemoteStartOnOffPoint.call(handler, device);
+ * await holdRemoteStartOnOffPoint.call(handler, device, 'ac-setpoint');
  */
-async function holdRemoteStartOnOffPoint(device) {
+async function holdRemoteStartOnOffPoint(device, selector) {
   if (!(await programmeKeepsOff(device))) {
     return;
   }
@@ -528,7 +599,7 @@ async function holdRemoteStartOnOffPoint(device) {
   ) {
     return;
   }
-  const target = await getFeatureBySelector(this.gladys, config.target_feature);
+  const target = await getFeatureBySelector(this.gladys, selector);
   const value = target ? target.feature.last_value : null;
   if (value === null) {
     logger.info(`Thermostat: ${device.selector} switched on during an Off point, but its unit reports no setpoint`);
@@ -537,8 +608,9 @@ async function holdRemoteStartOnOffPoint(device) {
   logger.info(
     `Thermostat: ${device.selector} switched on from the device during an Off point, holding ${value} until the next point`,
   );
-  // Stored in the feature's own unit, which is what the unit reported (C.3).
-  await setManualHold.call(this, device, Number(value), await holdExpiry.call(this, device));
+  // Stored in the main device's unit, which is what a hold is read in (C.3).
+  const setpoint = await inMainDeviceUnit(this.gladys, config, selector, Number(value));
+  await setManualHold.call(this, device, setpoint, await holdExpiry.call(this, device));
   this.triggerApplySchedules();
 }
 
@@ -613,6 +685,38 @@ async function stopFromUnit(device, modeFeature) {
 }
 
 /**
+ * @description Set the units of a thermostat driving several (A.0.5) aside when
+ * they are switched off from their remote: they stay off until the programme's
+ * next point, and the others go on. During an Off point, switching a unit off
+ * undoes what kept the whole thermostat on, which stopFromUnit does.
+ * @param {object} device - The thermostat the units belong to.
+ * @param {Array<object>} units - The units switched off, as externalUnits returns them.
+ * @returns {Promise<boolean>} False when the thermostat itself is to be stopped.
+ * @example
+ * await setUnitsAside.call(handler, device, units);
+ */
+async function setUnitsAside(device, units) {
+  if (buildParamsConfig(device).other_devices.length === 0) {
+    return false;
+  }
+  const schedule = await getScheduleOfDevice(device.id);
+  const point = schedule ? await pointInForce(schedule.transitions) : null;
+  if (point && point.preset === 'off') {
+    return false;
+  }
+  const until = schedule ? await nextPointTimestamp.call(this, schedule.transitions) : null;
+  const targets = units.map((unit) => unit.target_feature);
+  if (!(await setDevicesAside.call(this, device, targets, until))) {
+    return false;
+  }
+  logger.info(`Thermostat: ${targets.join(', ')} powered off from the device, the others of ${device.selector} go on`);
+  // Off is what this service stands behind from now on: switched on again, the
+  // unit must differ from it, not from the last power written.
+  units.forEach((unit) => this.selfWrittenPowers.set(unit.power_feature, 0));
+  return true;
+}
+
+/**
  * @description Follow a power switched on the real device itself — an air
  * conditioner's remote, its vendor app.
  *
@@ -650,9 +754,11 @@ async function onExternalPowerChanged(changedSelector, newValue) {
       return;
     }
     const devices = await this.gladys.device.get({ service: 'thermostat' });
-    const driven = devices.filter((device) =>
-      device.params.some((param) => param.name === 'THERMOSTAT_POWER_FEATURE' && param.value === changedSelector),
-    );
+    // The units of a thermostat this power switches: one, unless several of its
+    // devices share a contactor.
+    const unitsOf = (device) =>
+      externalUnits(buildParamsConfig(device) || {}).filter((unit) => unit.power_feature === changedSelector);
+    const driven = devices.filter((device) => unitsOf(device).length > 0);
     // A unit switched on starts the thermostats it stopped itself, never one
     // stopped from Gladys: a heating thermostat stopped for the season would
     // otherwise start on every remote press, and fight the cooling one for the
@@ -669,8 +775,12 @@ async function onExternalPowerChanged(changedSelector, newValue) {
         // Written through `setValue`, like a press on the widget: the stop and
         // the start then follow the one path the widget and the scenes take
         // (D.0) — the hold dropped on a stop, the programme's own stop lifted.
+        const units = unitsOf(device);
+        const [{ target_feature: setpointSelector }] = units;
         if (value === 0 && !isStopped(device)) {
-          await stopFromUnit.call(this, device, modeFeature);
+          if (!(await setUnitsAside.call(this, device, units))) {
+            await stopFromUnit.call(this, device, modeFeature);
+          }
         } else if (value !== 0 && isStopped(device)) {
           if (!startsAny && !isRemoteStop(device)) {
             logger.info(`Thermostat: ${changedSelector} powered on from the device, ${device.selector} stays stopped`);
@@ -683,13 +793,19 @@ async function onExternalPowerChanged(changedSelector, newValue) {
           // that fails must not cost the start, or the next pass would find the
           // thermostat still stopped and cut the power the user just turned on.
           try {
-            await holdUnitSetpoint.call(this, device);
+            await holdUnitSetpoint.call(this, device, setpointSelector);
           } catch (e) {
             logger.warn(`Thermostat: could not hold the setpoint ${device.selector} carries: ${e.message}`);
           }
           await this.setValue(device, modeFeature, getRunningMode(buildParamsConfig(device)));
         } else if (value !== 0) {
-          await holdRemoteStartOnOffPoint.call(this, device);
+          const targets = units.map((unit) => unit.target_feature);
+          if (await takeDevicesBack.call(this, device, targets)) {
+            logger.info(`Thermostat: ${targets.join(', ')} powered on again, ${device.selector} drives it again`);
+            this.triggerApplySchedules();
+            return;
+          }
+          await holdRemoteStartOnOffPoint.call(this, device, setpointSelector);
         }
       }),
     );
@@ -840,7 +956,7 @@ async function onDeviceNewState(event) {
         const paramsConfig = buildParamsConfig(device) || {};
         // Several opening sensors may stop one thermostat (A.1.1): any of them
         // opening is enough.
-        const { window_features: windowFeatures = [], switch_feature: switchFeature } = paramsConfig;
+        const { window_features: windowFeatures = [], switch_features: switchFeatures = [] } = paramsConfig;
         if (!windowFeatures.includes(changedSelector)) {
           return;
         }
@@ -863,12 +979,16 @@ async function onDeviceNewState(event) {
         if (isExternal(paramsConfig)) {
           logger.info(`Thermostat: window opened (${changedSelector}) for ${device.selector}, stopping it`);
           try {
-            await stopExternalThermostat(
-              this.gladys,
-              paramsConfig,
-              `window open, ${device.selector}`,
-              this.selfWrittenSetpoints,
-              this.selfWrittenPowers,
+            await Promise.all(
+              externalUnits(paramsConfig).map((unit) =>
+                stopExternalThermostat(
+                  this.gladys,
+                  unit,
+                  `window open, ${device.selector}`,
+                  this.selfWrittenSetpoints,
+                  this.selfWrittenPowers,
+                ),
+              ),
             );
           } catch (e) {
             logger.warn(`Thermostat: Failed to stop an external thermostat on window open: ${e.message}`);
@@ -898,21 +1018,25 @@ async function onDeviceNewState(event) {
           return;
         }
         const thermostatFeature = getThermostatFeature(device);
-        if (!thermostatFeature || !switchFeature) {
+        if (!thermostatFeature || switchFeatures.length === 0) {
           return;
         }
         logger.info(
           `Thermostat: window opened (${changedSelector})` +
             ` for ${thermostatFeature.selector}, turning switch OFF immediately`,
         );
-        try {
-          const sw = await getFeatureBySelector(this.gladys, switchFeature);
-          if (sw && sw.feature.last_value !== 0) {
-            await this.gladys.device.setValue(sw.device, sw.feature, 0);
-          }
-        } catch (e) {
-          logger.warn(`Thermostat: Failed to turn off switch on window open: ${e.message}`);
-        }
+        await Promise.all(
+          switchFeatures.map(async (switchFeature) => {
+            try {
+              const sw = await getFeatureBySelector(this.gladys, switchFeature);
+              if (sw && sw.feature.last_value !== 0) {
+                await this.gladys.device.setValue(sw.device, sw.feature, 0);
+              }
+            } catch (e) {
+              logger.warn(`Thermostat: Failed to turn off switch on window open: ${e.message}`);
+            }
+          }),
+        );
       }),
     );
   } catch (e) {

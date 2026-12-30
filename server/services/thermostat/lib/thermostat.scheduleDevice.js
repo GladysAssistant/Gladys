@@ -14,6 +14,7 @@ const {
   SCHEDULE_STOP_PARAM,
   REMOTE_STOP_UNTIL_PARAM,
   MODULE_STOP_PARAM,
+  DEVICES_OFF_PARAM,
 } = require('./thermostat.state');
 const { getCurrentPoint } = require('./thermostat.getSchedules');
 
@@ -79,6 +80,23 @@ async function clearModuleStop(deviceId) {
     { value: '' },
     { where: { device_id: deviceId, name: MODULE_STOP_PARAM, value: 'true' } },
   );
+}
+
+/**
+ * @description Forget the devices of a thermostat switched off by hand (A.0.5),
+ * in the database for the reason given in clearScheduleStop.
+ * @param {string} deviceId - The thermostat's id.
+ * @returns {Promise<boolean>} True when there were some.
+ * @example
+ * await clearDevicesOff(device.id);
+ */
+async function clearDevicesOff(deviceId) {
+  const param = await db.DeviceParam.findOne({ where: { device_id: deviceId, name: DEVICES_OFF_PARAM } });
+  if (!param || !param.value) {
+    return false;
+  }
+  await param.update({ value: '' });
+  return true;
 }
 
 /**
@@ -387,6 +405,7 @@ module.exports = {
   clearScheduleStop,
   clearRemoteStop,
   clearModuleStop,
+  clearDevicesOff,
   loadThermostat,
   forEachFollower,
   resolveScheduleAndDevice,
