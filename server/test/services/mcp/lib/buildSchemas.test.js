@@ -817,7 +817,9 @@ describe('build schemas', () => {
 
     // Same when a similarly named scene remains: the deleted scene must not
     // start the other one through a fuzzy match.
-    mcpHandler.gladys.scene.get = stub().resolves([{ id: 'scene-3', name: 'Scene mornings', selector: 'scene-mornings' }]);
+    mcpHandler.gladys.scene.get = stub().resolves([
+      { id: 'scene-3', name: 'Scene mornings', selector: 'scene-mornings' },
+    ]);
     unknownSceneError = null;
     try {
       await tools[2].cb({ scene: 'Scene morning' });
