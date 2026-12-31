@@ -661,7 +661,11 @@ async function getAllTools(userId) {
         };
 
         if (scene) {
-          const { selector } = this.findBySimilarity(scenes, scene);
+          // Look the scene up live, not in the list captured when the schemas
+          // were built: a scene deleted since then must not be reported as
+          // started, including when a failed schema reload kept old schemas.
+          const currentScenes = await this.gladys.scene.get();
+          const { selector } = this.findBySimilarity(currentScenes, scene);
           if (!selector) {
             throw new Error(`Scene "${scene}" not found`);
           }

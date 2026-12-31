@@ -802,16 +802,17 @@ describe('build schemas', () => {
     expect(mcpHandler.gladys.event.emit.firstCall.args[0]).to.eq('intent.scene.start');
     expect(sceneResult.content).to.deep.equal([{ type: 'text', text: 'scene.start command sent' }]);
 
-    // A scene that does not exist (for example deleted after the schemas
-    // were built) must not be reported as started.
+    // A scene deleted after the schemas were built must not be reported as
+    // started: the callback looks the scene up live.
+    mcpHandler.gladys.scene.get = stub().resolves([]);
     let unknownSceneError = null;
     try {
-      await tools[2].cb({ scene: 'Scene that does not exist' });
+      await tools[2].cb({ scene: 'Scene morning' });
     } catch (e) {
       unknownSceneError = e;
     }
     expect(unknownSceneError).to.be.an('error');
-    expect(unknownSceneError.message).to.eq('Scene "Scene that does not exist" not found');
+    expect(unknownSceneError.message).to.eq('Scene "Scene morning" not found');
     expect(mcpHandler.gladys.event.emit.callCount).to.eq(1);
 
     // Tool: device.get-state
