@@ -20,6 +20,17 @@ async function proxy(req, res, handler) {
   }
 
   try {
+    // Rebuild the schemas for every request, like the AI chat builds its
+    // tools for each message: scenes, rooms (and devices, users, houses and
+    // areas) created, renamed or deleted after startup must be reflected in
+    // the tool enums, not only device creates/updates. A failed reload must
+    // not take the MCP server down, so keep the last loaded schemas then.
+    try {
+      await mcpHandler.loadSchemas();
+    } catch (e) {
+      logger.warn('MCP: could not reload schemas, keeping the previous ones:', e);
+    }
+
     const server = mcpHandler.createServer();
     const transport = new mcpHandler.mcp.StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

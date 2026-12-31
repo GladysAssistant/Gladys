@@ -54,6 +54,7 @@ describe('POST /api/v1/service/mcp/proxy', () => {
 
     mcpHandler = {
       schemas: { resources: [], tools: [] },
+      loadSchemas: stub().resolves(undefined),
       createServer: stub().returns(server),
       mcp: {
         StreamableHTTPServerTransport: stub().returns(transport),
@@ -63,6 +64,7 @@ describe('POST /api/v1/service/mcp/proxy', () => {
     const mcpController = MCPController(mcpHandler);
     await mcpController['post /api/v1/service/mcp/proxy'].controller(req, res);
 
+    expect(mcpHandler.loadSchemas.callCount).to.eq(1);
     expect(mcpHandler.createServer.callCount).to.eq(1);
     expect(mcpHandler.mcp.StreamableHTTPServerTransport.callCount).to.eq(1);
     expect(mcpHandler.mcp.StreamableHTTPServerTransport.firstCall.args[0]).to.deep.equal({
@@ -86,6 +88,7 @@ describe('POST /api/v1/service/mcp/proxy', () => {
 
     mcpHandler = {
       schemas: { resources: [], tools: [] },
+      loadSchemas: stub().resolves(undefined),
       createServer: stub().returns(server),
       mcp: {
         StreamableHTTPServerTransport: stub().returns(transport),
@@ -111,6 +114,7 @@ describe('POST /api/v1/service/mcp/proxy', () => {
 
     mcpHandler = {
       schemas: { resources: [], tools: [] },
+      loadSchemas: stub().resolves(undefined),
       createServer: stub().returns(server),
       mcp: {
         StreamableHTTPServerTransport: stub().returns(transport),

@@ -797,10 +797,22 @@ describe('build schemas', () => {
     expect(tools[2].config.title).to.eq('Start scene');
     expect(tools[2].config.description).to.eq('Start a home automation scene.');
 
-    const sceneResult = await tools[2].cb({ scene: 'scene-morning' });
+    const sceneResult = await tools[2].cb({ scene: 'Scene morning' });
     expect(mcpHandler.gladys.event.emit.callCount).to.eq(1);
     expect(mcpHandler.gladys.event.emit.firstCall.args[0]).to.eq('intent.scene.start');
     expect(sceneResult.content).to.deep.equal([{ type: 'text', text: 'scene.start command sent' }]);
+
+    // A scene that does not exist (for example deleted after the schemas
+    // were built) must not be reported as started.
+    let unknownSceneError = null;
+    try {
+      await tools[2].cb({ scene: 'Scene that does not exist' });
+    } catch (e) {
+      unknownSceneError = e;
+    }
+    expect(unknownSceneError).to.be.an('error');
+    expect(unknownSceneError.message).to.eq('Scene "Scene that does not exist" not found');
+    expect(mcpHandler.gladys.event.emit.callCount).to.eq(1);
 
     // Tool: device.get-state
     expect(tools[3].intent).to.eq('device.get-state');

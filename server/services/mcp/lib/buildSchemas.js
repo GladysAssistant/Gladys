@@ -662,6 +662,9 @@ async function getAllTools(userId) {
 
         if (scene) {
           const { selector } = this.findBySimilarity(scenes, scene);
+          if (!selector) {
+            throw new Error(`Scene "${scene}" not found`);
+          }
           classification.entities = [{ entity: 'scene', option: selector, sourceText: scene }];
         }
 
