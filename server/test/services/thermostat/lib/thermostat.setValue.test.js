@@ -119,6 +119,7 @@ const buildHandler = (follows = true, deviceMode = THERMOSTAT_MODE.OFF, targetUn
     // The real handler always creates this map in its constructor.
     selfWrittenSetpoints: new Map(),
     observedSetpoints: new Map(),
+    replacedSetpoints: new Map(),
     triggerApplySchedules: fake.returns(null),
     setValue,
   };

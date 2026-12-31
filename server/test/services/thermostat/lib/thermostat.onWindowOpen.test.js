@@ -183,6 +183,7 @@ describe('thermostat.onDeviceNewState (window open, external thermostat)', () =>
       setValue,
       selfWrittenSetpoints: new Map(),
       observedSetpoints: new Map(),
+      replacedSetpoints: new Map(),
       openWindows: new Set(),
     };
   };
@@ -327,6 +328,7 @@ describe('thermostat.onDeviceNewState (window open, pilot-wire heater)', () => {
       targetSelectorsCache: new Set(),
       selfWrittenSetpoints: new Map(),
       observedSetpoints: new Map(),
+      replacedSetpoints: new Map(),
       openWindows: new Set(),
     };
   };

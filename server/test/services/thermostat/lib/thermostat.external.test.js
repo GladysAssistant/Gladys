@@ -1060,6 +1060,7 @@ describe('thermostat.onExternalSetpointChanged', () => {
     targetSelectorsCache: null,
     selfWrittenSetpoints: new Map(),
     observedSetpoints: new Map(),
+    replacedSetpoints: new Map(),
   });
 
   // A hold is armed on a *change*, so a reference report has to exist first. The
@@ -1297,6 +1298,62 @@ describe('thermostat.onExternalSetpointChanged', () => {
     expect(handler.observedSetpoints.get('netatmo-setpoint')).to.equal(21);
   });
 
+  // Zigbee2MQTT announces a write before the device confirms it, and a SONOFF
+  // TP-WGZBA then reported its previous setpoint once more, half a second later:
+  // comfort at 05:45 was held at the night setpoint, and the stove never started.
+  describe('previous setpoint reported again after a write', () => {
+    let clock;
+
+    beforeEach(() => {
+      clock = sinon.useFakeTimers({ now: 1798692303000, toFake: ['Date'] });
+    });
+
+    // The device was at 16.5 for the night, and the schedule just wrote 22.5.
+    const buildWritten = () => {
+      const handler = withReference(buildHandler(), 'netatmo-setpoint', 16.5);
+      handler.selfWrittenSetpoints.set('netatmo-setpoint', 22.5);
+      return handler;
+    };
+
+    it('should not hold the previous setpoint reported right after a write', async () => {
+      const mod = loadListener();
+      const handler = buildWritten();
+
+      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 22.5);
+      clock.tick(460);
+      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 16.5);
+      clock.tick(500);
+      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 22.5);
+
+      expect(heldSetpoint(handler)).to.equal(null);
+    });
+
+    it('should hold the previous setpoint set on the device later on', async () => {
+      const mod = loadListener();
+      const handler = buildWritten();
+
+      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 22.5);
+      // Periodic reports of the written value do not extend the delay.
+      clock.tick(8 * 1000);
+      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 22.5);
+      clock.tick(3 * 1000);
+      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 16.5);
+
+      expect(heldSetpoint(handler)).to.equal('16.5');
+    });
+
+    it('should hold another setpoint set on the device right after a write', async () => {
+      const mod = loadListener();
+      const handler = buildWritten();
+
+      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 22.5);
+      clock.tick(460);
+      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 19);
+
+      expect(heldSetpoint(handler)).to.equal('19');
+    });
+  });
+
   // Seeding the reference from the database at service start, so it is in place
   // before any report can arrive. It cannot be read when the report lands:
   // `device.saveState` persists that same report on the same event, and the
@@ -1320,6 +1377,7 @@ describe('thermostat.onExternalSetpointChanged', () => {
       powerSelectorsCache: null,
       selfWrittenSetpoints: new Map(),
       observedSetpoints: new Map(),
+      replacedSetpoints: new Map(),
       selfWrittenPowers: new Map(),
       observedPowers: new Map(),
     });
@@ -2089,6 +2147,7 @@ describe('thermostat.onExternalPowerChanged', () => {
       ...buildHandler(),
       selfWrittenSetpoints: new Map(),
       observedSetpoints: new Map(),
+      replacedSetpoints: new Map(),
     };
 
     await mod.onDeviceNewState.call(handler, { device_feature: 'ac-power', state: 0 });
