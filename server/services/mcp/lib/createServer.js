@@ -1,4 +1,5 @@
 const { toolNameFromIntent } = require('./mcpToolsToChatApiFormat');
+const logger = require('../../../utils/logger');
 
 /**
  * @description Create an MCP server exposing the loaded resources and tools.
@@ -26,7 +27,24 @@ function createServer() {
     server.registerResource(name, uri, config, cb);
   });
   this.schemas.tools.forEach(({ intent, config, cb }) => {
-    server.registerTool(toolNameFromIntent(intent), config, cb);
+    // A tool callback that throws must come back as a tool error, not as a
+    // JSON-RPC protocol error: the MCP SDK builds the error result from
+    // error.message, so an error without a message (for example
+    // ServiceNotConfiguredError when an integration is not running) produces
+    // a result with text: undefined, which then fails result validation.
+    // Return isError with a text that always exists instead, like the AI
+    // chat fallback does.
+    server.registerTool(toolNameFromIntent(intent), config, async (...args) => {
+      try {
+        return await cb(...args);
+      } catch (e) {
+        logger.error(`MCP tool ${intent} failed:`, e);
+        return {
+          content: [{ type: 'text', text: e?.message || 'unknown error' }],
+          isError: true,
+        };
+      }
+    });
   });
 
   return server;
