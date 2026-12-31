@@ -855,26 +855,39 @@ describe('Device.migrate', function Describe() {
     expect(await read(second, 'THERMOSTAT_OTHER_DEVICES')).to.equal('[{"target":"radiator-2"}]');
   });
 
-  it('should keep the controls of a device another one of the same thermostat is migrated onto', async () => {
-    const migrateWith = async (params) => {
-      const thermostat = await db.Device.create(
-        {
-          name: 'Migration thermostat',
-          selector: 'migration-thermostat',
-          external_id: 'thermostat:migration',
-          service_id: SEEDED_SERVICE_ID,
-          params: Object.entries(params).map(([name, value]) => ({ name, value })),
-        },
-        { include: [{ model: db.DeviceParam, as: 'params' }] },
-      );
-      await deviceManager.migrate('migration-source', {
-        destination_device_selector: 'migration-destination',
-        features_mapping: { 'migration-source-temp': 'migration-destination-temp' },
-      });
-      const rows = await db.DeviceParam.findAll({ where: { device_id: thermostat.id }, raw: true });
-      return Object.fromEntries(rows.map(({ name, value }) => [name, value]));
-    };
+  const migrateWith = async (params) => {
+    const thermostat = await db.Device.create(
+      {
+        name: 'Migration thermostat',
+        selector: 'migration-thermostat',
+        external_id: 'thermostat:migration',
+        service_id: SEEDED_SERVICE_ID,
+        params: Object.entries(params).map(([name, value]) => ({ name, value })),
+      },
+      { include: [{ model: db.DeviceParam, as: 'params' }] },
+    );
+    await deviceManager.migrate('migration-source', {
+      destination_device_selector: 'migration-destination',
+      features_mapping: { 'migration-source-temp': 'migration-destination-temp' },
+    });
+    const rows = await db.DeviceParam.findAll({ where: { device_id: thermostat.id }, raw: true });
+    return Object.fromEntries(rows.map(({ name, value }) => [name, value]));
+  };
 
+  it('should merge a device migrated onto the main one of the same thermostat, with no control on either', async () => {
+    // Another device is migrated onto the main one, saved by the form with no control.
+    const bare = {
+      THERMOSTAT_TARGET_FEATURE: 'migration-destination-temp',
+      THERMOSTAT_MODE_FEATURE: '',
+      THERMOSTAT_POWER_FEATURE: '',
+      THERMOSTAT_STATE_FEATURE: '',
+    };
+    expect(
+      await migrateWith({ ...bare, THERMOSTAT_OTHER_DEVICES: '[{"target":"migration-source-temp"}]' }),
+    ).to.deep.equal({ ...bare, THERMOSTAT_OTHER_DEVICES: '' });
+  });
+
+  it('should give the main device of a thermostat the controls of the one it is migrated onto', async () => {
     // The main device is migrated onto one of the others, whose power it takes.
     expect(
       await migrateWith({

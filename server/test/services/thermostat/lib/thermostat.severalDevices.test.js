@@ -554,6 +554,33 @@ describe('thermostat driving several devices', () => {
       expect(getParam('THERMOSTAT_MANUAL_SETPOINT')).to.equal('20');
     });
 
+    it('should follow a change once repeated, when its thermostat could not be read again', async () => {
+      await radiators();
+      await handler.applySchedules();
+      const { get } = handler.gladys.device;
+      const reportWithSecondReadFailing = async (selector, value) => {
+        let reads = 0;
+        handler.gladys.device.get = fake(async (query) => {
+          reads += query.service ? 1 : 0;
+          if (query.service && reads === 2) {
+            throw new Error('database busy');
+          }
+          return get(query);
+        });
+        await report(selector, value);
+        handler.gladys.device.get = get;
+      };
+      await reportWithSecondReadFailing('setpoint-2', 19);
+      expect(getParam('THERMOSTAT_MANUAL_SETPOINT')).to.equal(undefined);
+      await report('setpoint-2', 19);
+      expect(getParam('THERMOSTAT_MANUAL_SETPOINT')).to.equal('19');
+
+      await reportWithSecondReadFailing('power-2', 0);
+      expect(getParam(DEVICES_OFF)).to.equal(undefined);
+      await report('power-2', 0);
+      expect(getParam(DEVICES_OFF)).to.equal('{"setpoint-2":null}');
+    });
+
     it('should leave the others on their setpoint on a hold whose unit cannot be read', async () => {
       await radiators();
       setParam('THERMOSTAT_MANUAL_SETPOINT', '70');

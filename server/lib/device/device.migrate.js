@@ -620,7 +620,8 @@ async function executeMigration(selector, options, jobId) {
     // dropping either would lose the power that switches it off.
     const [mergedMain, ...mergedOthers] = mergeSameTarget([main, ...rewritten]);
     await Promise.each(Object.keys(MAIN_DEVICE_PARAM_NAMES), async (key) => {
-      if (mergedMain[key] !== main[key]) {
+      // The form stores an absent feature as an empty value: nothing to write then.
+      if (mergedMain[key] && mergedMain[key] !== main[key]) {
         await this.setParam({ id: param.device_id }, MAIN_DEVICE_PARAM_NAMES[key], mergedMain[key]);
       }
     });
