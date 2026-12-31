@@ -57,9 +57,6 @@ const ThermostatHandler = function ThermostatHandler(gladys, serviceId) {
   // setpoint the schedule had already set, and without this map that unchanged
   // value would be taken for someone turning the dial (section D).
   this.observedSetpoints = new Map();
-  // The setpoint each write of this service replaced, by selector, and when it
-  // did: a device may report it once more right after the write.
-  this.replacedSetpoints = new Map();
   // The same two marks for the power of the real devices (C.0.1): a unit switched
   // off or on from its own remote stops or starts the thermostat, while the
   // reports of the powers this service wrote are its own.

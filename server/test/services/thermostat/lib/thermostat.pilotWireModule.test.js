@@ -91,7 +91,6 @@ describe('thermostat pilot wire: an order changed on the module', () => {
     selfWrittenSetpoints: new Map(),
     // The module was on comfort: every report below is a change from it.
     observedSetpoints: new Map([['heater-pilot-wire', PILOT_WIRE_MODE.COMFORT]]),
-    replacedSetpoints: new Map(),
   });
 
   const press = (mod, handler, order) => mod.onExternalSetpointChanged.call(handler, 'heater-pilot-wire', order);

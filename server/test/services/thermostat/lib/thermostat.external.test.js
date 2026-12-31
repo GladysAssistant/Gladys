@@ -1060,7 +1060,6 @@ describe('thermostat.onExternalSetpointChanged', () => {
     targetSelectorsCache: null,
     selfWrittenSetpoints: new Map(),
     observedSetpoints: new Map(),
-    replacedSetpoints: new Map(),
   });
 
   // A hold is armed on a *change*, so a reference report has to exist first. The
@@ -1308,47 +1307,72 @@ describe('thermostat.onExternalSetpointChanged', () => {
       clock = sinon.useFakeTimers({ now: 1798692303000, toFake: ['Date'] });
     });
 
-    // The device was at 16.5 for the night, and the schedule just wrote 22.5.
-    const buildWritten = () => {
+    // The device was at 16.5 for the night, and the schedule writes 22.5.
+    const buildWritten = async () => {
       const handler = withReference(buildHandler(), 'netatmo-setpoint', 16.5);
-      handler.selfWrittenSetpoints.set('netatmo-setpoint', 22.5);
+      const gladys = buildGladys({ features: { 'netatmo-setpoint': targetFeature({ last_value: 16.5 }) } });
+      const { writeExternalSetpoint } = load(null);
+      await writeExternalSetpoint(gladys, 'netatmo-setpoint', 22.5, 'C', 'test', handler.selfWrittenSetpoints);
       return handler;
+    };
+
+    // Reports a setpoint once some time has passed since the previous report.
+    const report = async (mod, handler, delayMs, value) => {
+      clock.tick(delayMs);
+      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', value);
     };
 
     it('should not hold the previous setpoint reported right after a write', async () => {
       const mod = loadListener();
-      const handler = buildWritten();
+      const handler = await buildWritten();
 
-      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 22.5);
-      clock.tick(460);
-      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 16.5);
-      clock.tick(500);
-      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 22.5);
+      await report(mod, handler, 0, 22.5);
+      await report(mod, handler, 460, 16.5);
+      await report(mod, handler, 500, 22.5);
+
+      expect(heldSetpoint(handler)).to.equal(null);
+    });
+
+    it('should not hold the previous setpoint a device keeps reporting', async () => {
+      const mod = loadListener();
+      const handler = await buildWritten();
+
+      await report(mod, handler, 0, 22.5);
+      await report(mod, handler, 460, 16.5);
+      await report(mod, handler, 11 * 1000, 16.5);
 
       expect(heldSetpoint(handler)).to.equal(null);
     });
 
     it('should hold the previous setpoint set on the device later on', async () => {
       const mod = loadListener();
-      const handler = buildWritten();
+      const handler = await buildWritten();
 
-      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 22.5);
-      // Periodic reports of the written value do not extend the delay.
-      clock.tick(8 * 1000);
-      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 22.5);
-      clock.tick(3 * 1000);
-      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 16.5);
+      await report(mod, handler, 0, 22.5);
+      await report(mod, handler, 11 * 1000, 16.5);
+
+      expect(heldSetpoint(handler)).to.equal('16.5');
+    });
+
+    it('should count the delay from the write, not from the reports that follow', async () => {
+      const mod = loadListener();
+      const handler = await buildWritten();
+
+      await report(mod, handler, 0, 22.5);
+      await report(mod, handler, 460, 16.5);
+      await report(mod, handler, 8540, 22.5);
+      // 11 seconds after the write, 2 after its last echo.
+      await report(mod, handler, 2000, 16.5);
 
       expect(heldSetpoint(handler)).to.equal('16.5');
     });
 
     it('should hold another setpoint set on the device right after a write', async () => {
       const mod = loadListener();
-      const handler = buildWritten();
+      const handler = await buildWritten();
 
-      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 22.5);
-      clock.tick(460);
-      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 19);
+      await report(mod, handler, 0, 22.5);
+      await report(mod, handler, 460, 19);
 
       expect(heldSetpoint(handler)).to.equal('19');
     });
@@ -1377,7 +1401,6 @@ describe('thermostat.onExternalSetpointChanged', () => {
       powerSelectorsCache: null,
       selfWrittenSetpoints: new Map(),
       observedSetpoints: new Map(),
-      replacedSetpoints: new Map(),
       selfWrittenPowers: new Map(),
       observedPowers: new Map(),
     });
@@ -2147,7 +2170,6 @@ describe('thermostat.onExternalPowerChanged', () => {
       ...buildHandler(),
       selfWrittenSetpoints: new Map(),
       observedSetpoints: new Map(),
-      replacedSetpoints: new Map(),
     };
 
     await mod.onDeviceNewState.call(handler, { device_feature: 'ac-power', state: 0 });

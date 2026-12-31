@@ -19,6 +19,7 @@ const {
   DEVICE_FEATURE_UNITS,
 } = require('../../../../utils/constants');
 const { MANUAL_DURATION_MS } = require('../../../../utils/thermostatConstants');
+const { isLateReport } = require('../../../../services/thermostat/lib/thermostat.lateReport');
 
 // Which schedule a thermostat follows is a relation, so it is read from the
 // database rather than from the device's params: the tests that describe a
@@ -119,7 +120,6 @@ const buildHandler = (follows = true, deviceMode = THERMOSTAT_MODE.OFF, targetUn
     // The real handler always creates this map in its constructor.
     selfWrittenSetpoints: new Map(),
     observedSetpoints: new Map(),
-    replacedSetpoints: new Map(),
     triggerApplySchedules: fake.returns(null),
     setValue,
   };
@@ -942,6 +942,22 @@ describe('thermostat.setValue', () => {
       await handler.setValue(external(), externalFeature, 21);
 
       expect(handler.selfWrittenSetpoints.get('netatmo-setpoint')).to.equal(21);
+    });
+
+    it('should remember the setpoint it replaces, so its late report is not held', async () => {
+      const handler = buildHandler();
+      handler.gladys.device.get = fake.resolves([
+        {
+          selector: 'netatmo-device',
+          service: { name: 'netatmo' },
+          features: [{ selector: 'netatmo-setpoint', last_value: 16.5 }],
+        },
+      ]);
+
+      await handler.setValue(external(), externalFeature, 21);
+
+      expect(isLateReport(handler.selfWrittenSetpoints, 'netatmo-setpoint', 16.5)).to.equal(true);
+      expect(isLateReport(handler.selfWrittenSetpoints, 'netatmo-setpoint', 19)).to.equal(false);
     });
 
     it('should drop the mark when the write fails', async () => {

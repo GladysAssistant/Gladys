@@ -26,6 +26,7 @@ const {
 const { programmeKeepsOff } = require('./thermostat.offPoint');
 const { nextTransitionTimestamp } = require('../../../utils/thermostatSchedule');
 const { presetName, savePreset, setManualHold, clearManualHold, isStopped } = require('./thermostat.state');
+const { noteReplacedSetpoint } = require('./thermostat.lateReport');
 
 /**
  * @description The setpoint a preset arms its hold on, in the unit the hold is
@@ -99,6 +100,7 @@ async function writeSetpoint(device, deviceFeature, value) {
   // and the listener must not mistake our own write for a change made on the
   // thermostat itself.
   this.selfWrittenSetpoints.set(deviceFeature.selector, value);
+  noteReplacedSetpoint(this.selfWrittenSetpoints, deviceFeature.selector, owner.feature.last_value);
   try {
     await this.gladys.device.setValue(owner.device, owner.feature, value);
   } catch (e) {

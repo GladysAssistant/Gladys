@@ -32,10 +32,7 @@ const {
 const { getScheduleOfDevice } = require('./thermostat.scheduleDevice');
 const { programmeKeepsOff } = require('./thermostat.offPoint');
 const { pointInForce } = require('./thermostat.getSchedules');
-
-// How long after a write the setpoint it replaced is still taken for a late
-// report of the device, and not for a change made on it.
-const STALE_REPORT_DELAY_MS = 10 * 1000;
+const { isLateReport } = require('./thermostat.lateReport');
 
 /**
  * @description Invalidate the caches derived from this service's devices: the
@@ -424,9 +421,6 @@ async function onExternalSetpointChanged(changedSelector, newValue) {
     const previouslyObserved = this.observedSetpoints.get(changedSelector);
     this.observedSetpoints.set(changedSelector, newValue);
     if (this.selfWrittenSetpoints.get(changedSelector) === newValue) {
-      if (previouslyObserved !== undefined && previouslyObserved !== newValue) {
-        this.replacedSetpoints.set(changedSelector, { value: previouslyObserved, replacedAt: Date.now() });
-      }
       return;
     }
     // No reference at all: a setpoint Gladys has never known, on a thermostat
@@ -439,13 +433,10 @@ async function onExternalSetpointChanged(changedSelector, newValue) {
       await onPilotWireOrderChanged.call(this, device, config, newValue);
       return;
     }
-    // The setpoint our write just replaced, reported once more. Zigbee2MQTT
-    // announces a write before the device confirms it, and the device may still
-    // send its previous value half a second later: held, it suspended the
-    // schedule that had just written the new one. Nothing is lost if the device
-    // did stay on that value: the next pass writes the scheduled one again.
-    const replaced = this.replacedSetpoints.get(changedSelector);
-    if (replaced && replaced.value === newValue && Date.now() - replaced.replacedAt < STALE_REPORT_DELAY_MS) {
+    // The setpoint our write just replaced, reported once more. It stays the
+    // observed one: were the device to keep reporting it, nothing would be held,
+    // and the next pass would write the scheduled setpoint again.
+    if (isLateReport(this.selfWrittenSetpoints, changedSelector, newValue)) {
       logger.debug(`Thermostat: late report of the previous setpoint ${newValue} ignored for ${changedSelector}`);
       return;
     }
