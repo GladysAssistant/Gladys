@@ -815,6 +815,19 @@ describe('build schemas', () => {
     expect(unknownSceneError.message).to.eq('Scene "Scene morning" not found');
     expect(mcpHandler.gladys.event.emit.callCount).to.eq(1);
 
+    // Same when a similarly named scene remains: the deleted scene must not
+    // start the other one through a fuzzy match.
+    mcpHandler.gladys.scene.get = stub().resolves([{ id: 'scene-3', name: 'Scene mornings', selector: 'scene-mornings' }]);
+    unknownSceneError = null;
+    try {
+      await tools[2].cb({ scene: 'Scene morning' });
+    } catch (e) {
+      unknownSceneError = e;
+    }
+    expect(unknownSceneError).to.be.an('error');
+    expect(unknownSceneError.message).to.eq('Scene "Scene morning" not found');
+    expect(mcpHandler.gladys.event.emit.callCount).to.eq(1);
+
     // Tool: device.get-state
     expect(tools[3].intent).to.eq('device.get-state');
     expect(tools[3].config.title).to.eq('Get states from devices');
