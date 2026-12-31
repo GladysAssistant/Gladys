@@ -962,6 +962,13 @@ describe('thermostat.setValue', () => {
 
     it('should drop the mark when the write fails', async () => {
       const handler = buildHandler();
+      handler.gladys.device.get = fake.resolves([
+        {
+          selector: 'netatmo-device',
+          service: { name: 'netatmo' },
+          features: [{ selector: 'netatmo-setpoint', last_value: 16.5 }],
+        },
+      ]);
       handler.gladys.device.setValue = fake.rejects(new Error('offline'));
 
       let error = null;
@@ -975,6 +982,8 @@ describe('thermostat.setValue', () => {
       // that same value later on.
       expect(error).to.not.equal(null);
       expect(handler.selfWrittenSetpoints.has('netatmo-setpoint')).to.equal(false);
+      // Nor will a late report: going back to the previous value is a real change.
+      expect(isLateReport(handler.selfWrittenSetpoints, 'netatmo-setpoint', 16.5)).to.equal(false);
     });
 
     it('should hand the mode back before writing the setpoint', async () => {

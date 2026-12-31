@@ -1376,6 +1376,37 @@ describe('thermostat.onExternalSetpointChanged', () => {
 
       expect(heldSetpoint(handler)).to.equal('19');
     });
+
+    it('should not hold the setpoint of a first write reported after a second one', async () => {
+      const mod = loadListener();
+      const handler = await buildWritten();
+      const gladys = buildGladys({ features: { 'netatmo-setpoint': targetFeature({ last_value: 22.5 }) } });
+      const { writeExternalSetpoint } = load(null);
+
+      await report(mod, handler, 0, 22.5);
+      clock.tick(100);
+      await writeExternalSetpoint(gladys, 'netatmo-setpoint', 21, 'C', 'test', handler.selfWrittenSetpoints);
+      await report(mod, handler, 0, 21);
+      await report(mod, handler, 360, 16.5);
+
+      expect(heldSetpoint(handler)).to.equal(null);
+    });
+
+    it('should hold the previous setpoint set on the device after a failed write', async () => {
+      const mod = loadListener();
+      const handler = withReference(buildHandler(), 'netatmo-setpoint', 16.5);
+      const gladys = buildGladys({ features: { 'netatmo-setpoint': targetFeature({ last_value: 16.5 }) } });
+      gladys.device.setValue = fake.rejects(new Error('offline'));
+      const { writeExternalSetpoint } = load(null);
+      await writeExternalSetpoint(gladys, 'netatmo-setpoint', 22.5, 'C', 'test', handler.selfWrittenSetpoints);
+
+      await report(mod, handler, 1000, 19);
+      expect(heldSetpoint(handler)).to.equal('19');
+      handler.gladys.device.setParam.resetHistory();
+      await report(mod, handler, 1000, 16.5);
+
+      expect(heldSetpoint(handler)).to.equal('16.5');
+    });
   });
 
   // Seeding the reference from the database at service start, so it is in place

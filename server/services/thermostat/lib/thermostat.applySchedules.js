@@ -34,7 +34,7 @@ const {
   clearManualHold,
   REMOTE_STOP_UNTIL_PARAM,
 } = require('./thermostat.state');
-const { noteReplacedSetpoint } = require('./thermostat.lateReport');
+const { noteReplacedSetpoint, forgetReplacedSetpoint } = require('./thermostat.lateReport');
 const {
   parseEnd,
   findMatchingPreset,
@@ -170,9 +170,10 @@ async function writeExternalSetpoint(gladys, targetSelector, setpoint, thermosta
     }
     // Mark before writing: the device echoes the value back as a NEW_STATE, and
     // the listener must not take our own write for a change made on the device.
+    let replaced;
     if (selfWritten) {
       selfWritten.set(targetSelector, value);
-      noteReplacedSetpoint(selfWritten, targetSelector, found.feature.last_value);
+      replaced = noteReplacedSetpoint(selfWritten, targetSelector, found.feature.last_value);
     }
     try {
       await gladys.device.setValue(found.device, found.feature, value);
@@ -184,6 +185,7 @@ async function writeExternalSetpoint(gladys, targetSelector, setpoint, thermosta
       // then overwrite what the user set on the thermostat.
       if (selfWritten) {
         selfWritten.delete(targetSelector);
+        forgetReplacedSetpoint(selfWritten, targetSelector, replaced);
       }
       throw e;
     }

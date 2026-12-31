@@ -2,18 +2,22 @@
 // report of the device, and not for a change made on it.
 const LATE_REPORT_DELAY_MS = 10 * 1000;
 
-// The setpoint each write replaced and when it was written, by selector, next to
-// the marks of the setpoints this service wrote (`selfWrittenSetpoints`).
+// The setpoints the last writes replaced and when they were written, by selector,
+// next to the marks of the setpoints this service wrote (`selfWrittenSetpoints`).
 const replacedSetpoints = new WeakMap();
+
+const isRecent = (record) => Date.now() - record.writtenAt < LATE_REPORT_DELAY_MS;
 
 /**
  * @description Remember the setpoint a write is about to replace on a real thermostat.
  *
  * Noted by the write itself, never by a report: the reports that follow a write
- * can repeat, and must not extend the delay.
+ * can repeat, and must not extend the delay. Two writes can follow each other
+ * before the late report of the first one: each keeps its own record.
  * @param {Map<string, number>} selfWritten - Marks of the setpoints this service wrote.
  * @param {string} selector - Selector of the setpoint feature.
  * @param {number} value - The setpoint being replaced.
+ * @returns {object} The record of this write, to forget it if the write fails.
  * @example
  * noteReplacedSetpoint(handler.selfWrittenSetpoints, 'netatmo-setpoint', 16.5);
  */
@@ -21,11 +25,31 @@ function noteReplacedSetpoint(selfWritten, selector, value) {
   if (!replacedSetpoints.has(selfWritten)) {
     replacedSetpoints.set(selfWritten, new Map());
   }
-  replacedSetpoints.get(selfWritten).set(selector, { value, writtenAt: Date.now() });
+  const bySelector = replacedSetpoints.get(selfWritten);
+  const record = { value, writtenAt: Date.now() };
+  bySelector.set(selector, [...(bySelector.get(selector) || []).filter(isRecent), record]);
+  return record;
 }
 
 /**
- * @description Whether a reported setpoint is the one a write just replaced.
+ * @description Forget the setpoint a failed write did not replace: no late report
+ * will come, and the record would swallow a real change back to that value.
+ * @param {Map<string, number>} selfWritten - Marks of the setpoints this service wrote.
+ * @param {string} selector - Selector of the setpoint feature.
+ * @param {object} record - What `noteReplacedSetpoint` returned for this write.
+ * @example
+ * forgetReplacedSetpoint(handler.selfWrittenSetpoints, 'netatmo-setpoint', record);
+ */
+function forgetReplacedSetpoint(selfWritten, selector, record) {
+  const bySelector = replacedSetpoints.get(selfWritten);
+  bySelector.set(
+    selector,
+    bySelector.get(selector).filter((other) => other !== record),
+  );
+}
+
+/**
+ * @description Whether a reported setpoint is one a recent write replaced.
  *
  * Zigbee2MQTT announces a write before the device confirms it, and the device
  * may still send its previous setpoint half a second later. Held as a change
@@ -39,11 +63,12 @@ function noteReplacedSetpoint(selfWritten, selector, value) {
  */
 function isLateReport(selfWritten, selector, value) {
   const bySelector = replacedSetpoints.get(selfWritten);
-  const replaced = bySelector && bySelector.get(selector);
-  return Boolean(replaced) && replaced.value === value && Date.now() - replaced.writtenAt < LATE_REPORT_DELAY_MS;
+  const records = (bySelector && bySelector.get(selector)) || [];
+  return records.some((record) => record.value === value && isRecent(record));
 }
 
 module.exports = {
   noteReplacedSetpoint,
+  forgetReplacedSetpoint,
   isLateReport,
 };
