@@ -557,6 +557,47 @@ async function executeMigration(selector, options, jobId) {
   pairs.forEach(({ sourceFeature, destinationFeature }) => {
     featureReplacements[sourceFeature.selector] = destinationFeature.selector;
   });
+  const devicesWithParamsUpdated = new Set();
+  // Before the params below, and the setpoint of the main device last, which they
+  // re-point: it is what tells that this device is the migrated one, and a run
+  // interrupted in between must find it when it is started again.
+  const otherDevicesParams = await db.DeviceParam.findAll({ where: { name: OTHER_DEVICES_PARAM_NAME } });
+  await Promise.each(otherDevicesParams, async (param) => {
+    const others = parseOtherDevices(param.value);
+    // An absent feature reads null, which a feature named « Null » would match.
+    const isMapped = (name) => typeof name === 'string' && featureReplacements[name] !== undefined;
+    const mainParams = await db.DeviceParam.findAll({
+      where: { device_id: param.device_id, name: Object.values(MAIN_DEVICE_PARAM_NAMES) },
+      raw: true,
+    });
+    const main = {};
+    Object.entries(MAIN_DEVICE_PARAM_NAMES).forEach(([key, name]) => {
+      const mainParam = mainParams.find((candidate) => candidate.name === name);
+      main[key] = mainParam ? mainParam.value : null;
+    });
+    if (![main, ...others].some((entry) => Object.values(entry).some(isMapped))) {
+      return;
+    }
+    const rewrite = (entry) => ({
+      ...Object.fromEntries(
+        Object.entries(entry).map(([key, name]) => [key, isMapped(name) ? featureReplacements[name] : name]),
+      ),
+      migrated: isMapped(entry.target),
+    });
+    // A device migrated onto another one of the same thermostat is listed twice:
+    // dropping either would lose the power that switches it off.
+    const [mergedMain, ...mergedOthers] = mergeSameTarget([main, ...others].map(rewrite));
+    await Promise.each(['mode', 'power', 'state'], async (key) => {
+      // The form stores an absent feature as an empty value: nothing to write then.
+      if (mergedMain[key] && mergedMain[key] !== main[key]) {
+        await this.setParam({ id: param.device_id }, MAIN_DEVICE_PARAM_NAMES[key], mergedMain[key]);
+      }
+    });
+    await param.update({ value: serializeOtherDevices(mergedOthers) });
+    devicesWithParamsUpdated.add(param.device_id);
+    deviceIdsToRefresh.add(param.device_id);
+  });
+
   const paramsToRewrite = await db.DeviceParam.findAll({
     where: { name: FEATURE_PARAM_NAMES, value: Object.keys(featureReplacements) },
   });
@@ -567,7 +608,6 @@ async function executeMigration(selector, options, jobId) {
   const listParams = await db.DeviceParam.findAll({
     where: { name: FEATURE_LIST_PARAM_NAMES },
   });
-  const devicesWithParamsUpdated = new Set();
   await Promise.each(paramsToRewrite, async (param) => {
     await param.update({ value: featureReplacements[param.value] });
     devicesWithParamsUpdated.add(param.device_id);
@@ -585,47 +625,6 @@ async function executeMigration(selector, options, jobId) {
       featureReplacements[entry] !== undefined ? featureReplacements[entry] : entry,
     );
     await param.update({ value: serializeSelectorList(rewritten) });
-    devicesWithParamsUpdated.add(param.device_id);
-    deviceIdsToRefresh.add(param.device_id);
-  });
-
-  const otherDevicesParams = await db.DeviceParam.findAll({ where: { name: OTHER_DEVICES_PARAM_NAME } });
-  await Promise.each(otherDevicesParams, async (param) => {
-    const others = parseOtherDevices(param.value);
-    // An absent feature reads null, which a feature named « Null » would match.
-    const isMapped = (name) => typeof name === 'string' && featureReplacements[name] !== undefined;
-    // The params of the main device were re-pointed above.
-    const mainMigrated = paramsToRewrite.some(
-      ({ device_id: deviceId, name }) => deviceId === param.device_id && name === MAIN_DEVICE_PARAM_NAMES.target,
-    );
-    if (!mainMigrated && !others.some((other) => Object.values(other).some(isMapped))) {
-      return;
-    }
-    const rewritten = others.map((other) => ({
-      ...Object.fromEntries(
-        Object.entries(other).map(([key, name]) => [key, isMapped(name) ? featureReplacements[name] : name]),
-      ),
-      migrated: isMapped(other.target),
-    }));
-    const mainParams = await db.DeviceParam.findAll({
-      where: { device_id: param.device_id, name: Object.values(MAIN_DEVICE_PARAM_NAMES) },
-      raw: true,
-    });
-    const main = { migrated: mainMigrated };
-    Object.entries(MAIN_DEVICE_PARAM_NAMES).forEach(([key, name]) => {
-      const mainParam = mainParams.find((candidate) => candidate.name === name);
-      main[key] = mainParam ? mainParam.value : null;
-    });
-    // A device migrated onto another one of the same thermostat is listed twice:
-    // dropping either would lose the power that switches it off.
-    const [mergedMain, ...mergedOthers] = mergeSameTarget([main, ...rewritten]);
-    await Promise.each(Object.keys(MAIN_DEVICE_PARAM_NAMES), async (key) => {
-      // The form stores an absent feature as an empty value: nothing to write then.
-      if (mergedMain[key] && mergedMain[key] !== main[key]) {
-        await this.setParam({ id: param.device_id }, MAIN_DEVICE_PARAM_NAMES[key], mergedMain[key]);
-      }
-    });
-    await param.update({ value: serializeOtherDevices(mergedOthers) });
     devicesWithParamsUpdated.add(param.device_id);
     deviceIdsToRefresh.add(param.device_id);
   });

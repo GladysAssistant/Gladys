@@ -903,6 +903,48 @@ describe('Device.migrate', function Describe() {
     });
   });
 
+  [1, 2, 3].forEach((failingWrite) => {
+    it(`should end with the same thermostat when write ${failingWrite} of its params fails and the migration is started again`, async () => {
+      const thermostat = await db.Device.create(
+        {
+          name: 'Migration thermostat',
+          selector: 'migration-thermostat',
+          external_id: 'thermostat:migration',
+          service_id: SEEDED_SERVICE_ID,
+          params: [
+            { name: 'THERMOSTAT_TARGET_FEATURE', value: 'migration-source-temp' },
+            { name: 'THERMOSTAT_POWER_FEATURE', value: 'power-1' },
+            { name: 'THERMOSTAT_OTHER_DEVICES', value: '[{"target":"migration-destination-temp","power":"power-2"}]' },
+          ],
+        },
+        { include: [{ model: db.DeviceParam, as: 'params' }] },
+      );
+      const options = {
+        destination_device_selector: 'migration-destination',
+        features_mapping: { 'migration-source-temp': 'migration-destination-temp' },
+      };
+      const { save } = db.DeviceParam.prototype;
+      let writes = 0;
+      const stub = sinon.stub(db.DeviceParam.prototype, 'save').callsFake(function failOnce(...args) {
+        writes += 1;
+        return writes === failingWrite ? Promise.reject(new Error('database busy')) : save.apply(this, args);
+      });
+      try {
+        await assert.isRejected(deviceManager.migrate('migration-source', options), 'database busy');
+      } finally {
+        stub.restore();
+      }
+      await deviceManager.migrate('migration-source', options);
+
+      const rows = await db.DeviceParam.findAll({ where: { device_id: thermostat.id }, raw: true });
+      expect(Object.fromEntries(rows.map(({ name, value }) => [name, value]))).to.deep.equal({
+        THERMOSTAT_TARGET_FEATURE: 'migration-destination-temp',
+        THERMOSTAT_POWER_FEATURE: 'power-2',
+        THERMOSTAT_OTHER_DEVICES: '',
+      });
+    });
+  });
+
   it('should not take an absent feature for one whose selector is "null"', async () => {
     const thermostat = await db.Device.create(
       {

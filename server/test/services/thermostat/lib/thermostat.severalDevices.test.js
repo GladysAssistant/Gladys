@@ -581,6 +581,31 @@ describe('thermostat driving several devices', () => {
       expect(getParam(DEVICES_OFF)).to.equal('{"setpoint-2":null}');
     });
 
+    it('should follow a setpoint once repeated, when the main device was missing', async () => {
+      await radiators();
+      const main = house['setpoint-1'];
+      delete house['setpoint-1'];
+      await report('setpoint-2', 19);
+      expect(getParam('THERMOSTAT_MANUAL_SETPOINT')).to.equal(undefined);
+      house['setpoint-1'] = main;
+      await report('setpoint-2', 19);
+      expect(getParam('THERMOSTAT_MANUAL_SETPOINT')).to.equal('19');
+    });
+
+    it('should follow a unit switched on again after a stop that failed halfway', async () => {
+      await radiators();
+      await handler.applySchedules();
+      const { setParam: save } = handler.gladys.device;
+      // The last unit on: the thermostat is stopped, then the hold cannot be dropped.
+      setParam('THERMOSTAT_OTHER_DEVICES', '');
+      handler.gladys.device.setParam = fake.rejects(new Error('database busy'));
+      await report('power-1', 0);
+      expect(ownValue(THERMOSTAT.MODE)).to.equal(THERMOSTAT_MODE.OFF);
+      handler.gladys.device.setParam = save;
+      await report('power-1', 1);
+      expect(ownValue(THERMOSTAT.MODE)).to.equal(THERMOSTAT_MODE.HEATING);
+    });
+
     it('should leave the others on their setpoint on a hold whose unit cannot be read', async () => {
       await radiators();
       setParam('THERMOSTAT_MANUAL_SETPOINT', '70');

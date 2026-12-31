@@ -448,23 +448,52 @@ async function inMainDeviceUnit(gladys, config, selector, value) {
     : null;
 }
 
+// The changes that could not be followed, by map of observed values then by selector.
+const unfollowed = new WeakMap();
+
 /**
- * @description Follow a change whose value was just recorded as observed. When
- * it cannot be followed, the previous value is put back: devices repeat what
- * they are at, and the next report has to be seen as that change again.
+ * @description Record what a feature reports, and say whether it is a change:
+ * a value that differs from the previous report, or the repeat of one that could
+ * not be followed. A first report only establishes the reference.
+ * @param {Map<string, number>} observed - The last value observed on each selector.
+ * @param {string} selector - The feature that reported.
+ * @param {number} value - What it reports.
+ * @returns {boolean} True for a change.
+ * @example
+ * const changed = observeReport(this.observedPowers, 'ac-power', 0);
+ */
+function observeReport(observed, selector, value) {
+  const previous = observed.get(selector);
+  observed.set(selector, value);
+  const pending = unfollowed.get(observed);
+  const retry = pending !== undefined && pending.get(selector) === value;
+  if (pending) {
+    pending.delete(selector);
+  }
+  return previous !== undefined && (previous !== value || retry);
+}
+
+/**
+ * @description Follow a change. When it cannot be, it is remembered: devices
+ * repeat what they are at, and the next report of that value is followed. Kept
+ * apart from the observed value, which stays what the device is at: put back to
+ * the previous one, it hid the opposite change made right after.
  * @param {Map<string, number>} observed - The last value observed on each selector.
  * @param {string} selector - The feature that changed.
- * @param {number} previous - The value observed before the change.
+ * @param {number} value - What it changed to.
  * @param {Function} follow - What to do with the change.
  * @returns {Promise<void>}
  * @example
- * await followOrForget(this.observedPowers, 'ac-power', 1, async () => {});
+ * await followOrRemember(this.observedPowers, 'ac-power', 0, async () => {});
  */
-async function followOrForget(observed, selector, previous, follow) {
+async function followOrRemember(observed, selector, value, follow) {
   try {
     await follow();
   } catch (e) {
-    observed.set(selector, previous);
+    if (!unfollowed.has(observed)) {
+      unfollowed.set(observed, new Map());
+    }
+    unfollowed.get(observed).set(selector, value);
     throw e;
   }
 }
@@ -538,18 +567,17 @@ async function followExternalSetpoint(changedSelector, newValue) {
     // Read before the self-write check below, not after: a report that check
     // swallows is still a report, and leaving the reference unset there would
     // make the next genuine change look like a first one and go unheld.
-    const previouslyObserved = this.observedSetpoints.get(changedSelector);
-    this.observedSetpoints.set(changedSelector, newValue);
+    const changed = observeReport(this.observedSetpoints, changedSelector, newValue);
     if (this.selfWrittenSetpoints.get(changedSelector) === newValue) {
       return;
     }
     // No reference at all: a setpoint Gladys has never known, on a thermostat
     // added since the service started. There is nothing to call a change
     // against, so this report only establishes the reference.
-    if (previouslyObserved === undefined || previouslyObserved === newValue) {
+    if (!changed) {
       return;
     }
-    await followOrForget(this.observedSetpoints, changedSelector, previouslyObserved, () =>
+    await followOrRemember(this.observedSetpoints, changedSelector, newValue, () =>
       inThermostatTurn.call(this, device, drives, async (fresh, freshConfig) => {
         if (pilotWire) {
           await onPilotWireOrderChanged.call(this, fresh, freshConfig, newValue, changedSelector);
@@ -565,10 +593,7 @@ async function followExternalSetpoint(changedSelector, newValue) {
         // value arrives in, so the two compare directly.
         const setpoint = await inMainDeviceUnit(this.gladys, freshConfig, changedSelector, newValue);
         if (setpoint === null) {
-          logger.warn(
-            `Thermostat: setpoint ${newValue} of ${changedSelector} not held, the main device cannot be read`,
-          );
-          return;
+          throw new Error(`the main device of ${device.selector} cannot be read`);
         }
         const hold = getManualHold(fresh);
         if (hold && hold.setpoint === setpoint) {
@@ -805,15 +830,11 @@ async function followExternalPower(changedSelector, newValue) {
   const value = Number(newValue);
   try {
     // Recorded before the self-write check, for the reason given on the setpoint.
-    const previouslyObserved = this.observedPowers.get(changedSelector);
-    this.observedPowers.set(changedSelector, value);
-    if (this.selfWrittenPowers.get(changedSelector) === value) {
+    const changed = observeReport(this.observedPowers, changedSelector, value);
+    if (!changed || this.selfWrittenPowers.get(changedSelector) === value) {
       return;
     }
-    if (previouslyObserved === undefined || Number(previouslyObserved) === value) {
-      return;
-    }
-    await followOrForget(this.observedPowers, changedSelector, previouslyObserved, async () => {
+    await followOrRemember(this.observedPowers, changedSelector, value, async () => {
       const devices = await this.gladys.device.get({ service: 'thermostat' });
       // The units of a thermostat this power switches: one, unless several of its
       // devices share a contactor.
