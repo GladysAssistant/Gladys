@@ -7,8 +7,10 @@ const {
   THERMOSTAT_MODE,
   THERMOSTAT_PRESET,
   THERMOSTAT_ACTIVE_PRESET,
+  THERMOSTAT_OPERATING_STATE,
 } = require('../../../utils/constants');
 const { PRESETS } = require('../../../utils/thermostatConstants');
+const { parseDevicesOff } = require('../../../utils/thermostatSelectorList');
 
 const APPLY_DEBOUNCE_MS = 2000;
 
@@ -45,6 +47,10 @@ const MODULE_STOP_PARAM = 'THERMOSTAT_MODULE_STOP';
 // remote start this thermostat again and not one stopped from Gladys.
 const REMOTE_STOP_UNTIL_PARAM = 'THERMOSTAT_REMOTE_STOP_UNTIL';
 const REMOTE_STOP_NO_END = 'unit';
+
+// The devices switched off by hand on a thermostat driving several (A.0.5): a
+// JSON object, the selector of each -> when it is driven again, or null.
+const DEVICES_OFF_PARAM = 'THERMOSTAT_DEVICES_OFF';
 
 // THERMOSTAT_PRESET is an integer enum on the feature, while a schedule
 // transition and the THERMOSTAT_PRESET_* params name their preset. This is the
@@ -239,6 +245,35 @@ function isRemoteStop(device) {
 function isModuleStop(device) {
   const params = (device && device.params) || [];
   return params.some((param) => param.name === MODULE_STOP_PARAM && param.value === 'true');
+}
+
+/**
+ * @description The devices of a thermostat switched off by hand, as stored:
+ * some may have ended their rest, or no longer be driven (devicesAside).
+ * @param {object} device - The thermostat device, params included.
+ * @returns {Map<string, number|null>} The end of the rest of each, by selector.
+ * @example
+ * getDevicesOff(device).get('heater-2-order'); // 1700000000000
+ */
+function getDevicesOff(device) {
+  const param = device.params.find((candidate) => candidate.name === DEVICES_OFF_PARAM);
+  return parseDevicesOff(param && param.value);
+}
+
+/**
+ * @description Whether a virtual thermostat last said it was running.
+ * @param {object} device - The thermostat device.
+ * @returns {boolean} True when its operating state reads heating or cooling.
+ * @example
+ * isRunning(device);
+ */
+function isRunning(device) {
+  const feature = getFeature(device, DEVICE_FEATURE_TYPES.THERMOSTAT.OPERATING_STATE);
+  return (
+    Boolean(feature) &&
+    (feature.last_value === THERMOSTAT_OPERATING_STATE.HEATING ||
+      feature.last_value === THERMOSTAT_OPERATING_STATE.COOLING)
+  );
 }
 
 /**
@@ -441,6 +476,9 @@ function triggerApplySchedules() {
 }
 
 module.exports = {
+  getDevicesOff,
+  isRunning,
+  DEVICES_OFF_PARAM,
   getFeature,
   isStopped,
   isScheduleStop,

@@ -767,3 +767,54 @@ describe('thermostat.createDevice - defensive paths', () => {
     assert.notCalled(handler.gladys.device.create);
   });
 });
+
+describe('thermostat.createDevice: several devices', () => {
+  const save = async (params, features = []) => {
+    const handler = {
+      gladys: { device: { create: fake((device) => Promise.resolve(device)) } },
+      invalidateDeviceCaches: fake.returns(null),
+    };
+    const device = await createDevice.call(handler, {
+      name: 'Living room',
+      features,
+      params: Object.entries(params).map(([name, value]) => ({ name, value })),
+    });
+    return (name) => device.params.find((param) => param.name === name).value;
+  };
+  const external = (others) => ({
+    THERMOSTAT_TYPE: 'external',
+    THERMOSTAT_TARGET_FEATURE: 'setpoint-1',
+    THERMOSTAT_OTHER_DEVICES: others,
+  });
+  const setpoint = { category: 'thermostat', type: 'target-temperature' };
+
+  it('should store the other devices of a real thermostat', async () => {
+    const read = await save(external('[{"target":"setpoint-2","power":"power-2","mode":""}]'));
+    expect(read('THERMOSTAT_OTHER_DEVICES')).to.equal('[{"target":"setpoint-2","power":"power-2"}]');
+    expect((await save(external('')))('THERMOSTAT_OTHER_DEVICES')).to.equal('');
+  });
+
+  it('should refuse one with no setpoint, listed twice or unreadable', async () => {
+    const refused = ['[{"power":"power-2"}]', '[{"target":"setpoint-1"}]', '{"target":"setpoint-2"}', 'nope'];
+    const errors = await Promise.all(refused.map((others) => save(external(others)).catch((e) => e)));
+    errors.forEach((error) => expect(error).to.be.instanceOf(BadParameters));
+  });
+
+  it('should only keep switched off the devices still driven', async () => {
+    const off = { THERMOSTAT_DEVICES_OFF: '{"setpoint-2":12,"setpoint-3":null}' };
+    const read = await save({ ...external('[{"target":"setpoint-2"}]'), ...off });
+    expect(read('THERMOSTAT_DEVICES_OFF')).to.equal('{"setpoint-2":12}');
+    expect(
+      (await save({ THERMOSTAT_SWITCH_FEATURE: 'switch-1', ...off }, [setpoint]))('THERMOSTAT_DEVICES_OFF'),
+    ).to.equal('');
+  });
+
+  it('should clear them on another type, and store its actuators in one format', async () => {
+    const read = await save(
+      { THERMOSTAT_SWITCH_FEATURE: '["switch-1"]', THERMOSTAT_OTHER_DEVICES: '[{"target":"setpoint-2"}]' },
+      [setpoint],
+    );
+    expect(read('THERMOSTAT_OTHER_DEVICES')).to.equal('');
+    expect(read('THERMOSTAT_SWITCH_FEATURE')).to.equal('switch-1');
+  });
+});

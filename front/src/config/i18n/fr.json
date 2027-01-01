@@ -4694,7 +4694,15 @@
         "sectionProgramming": "Programmation",
         "deviceRangeHint": "L’appareil annonce {{min}} – {{max}} °{{unit}}.",
         "deviceRangeApply": "Rester dans cette plage",
-        "rangeSection": "Plage de températures"
+        "rangeSection": "Plage de températures",
+        "addSwitchFeature": "Ajouter un commutateur",
+        "addPilotWireFeature": "Ajouter un fil pilote",
+        "addDevice": "Ajouter un appareil",
+        "removeDevice": "Retirer cet appareil",
+        "severalSwitchesHelp": "Vous pouvez en choisir plusieurs : ils s'allument et s'éteignent ensemble.",
+        "severalPilotWiresHelp": "Vous pouvez en choisir plusieurs : tous reçoivent le même ordre, et chaque radiateur garde ses propres températures. Un radiateur éteint sur son module reste éteint seul, jusqu'au prochain créneau du programme, jusqu'à ce que vous le rallumiez, ou jusqu'à ce que vous changiez le mode ou le preset dans Gladys.",
+        "otherDevicesLabel": "Autres appareils de la pièce (facultatif)",
+        "otherDevicesHelp": "Pour une grande pièce : ces appareils reçoivent la même consigne que le premier, et une consigne changée sur l'un d'eux est suivie par les autres. Un appareil dont l'alimentation est éteinte à la main reste éteint seul, jusqu'au prochain créneau du programme, jusqu'à ce que vous le rallumiez, ou jusqu'à ce que vous changiez le mode ou le preset dans Gladys."
       },
       "schedule": {
         "title": "Plannings",

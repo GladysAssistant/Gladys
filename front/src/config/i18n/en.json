@@ -4694,7 +4694,15 @@
         "sectionProgramming": "Programming",
         "deviceRangeHint": "The device advertises {{min}} – {{max}} °{{unit}}.",
         "deviceRangeApply": "Keep within this range",
-        "rangeSection": "Temperature range"
+        "rangeSection": "Temperature range",
+        "addSwitchFeature": "Add a switch",
+        "addPilotWireFeature": "Add a pilot wire",
+        "addDevice": "Add a device",
+        "removeDevice": "Remove this device",
+        "severalSwitchesHelp": "You can pick several: they are switched on and off together.",
+        "severalPilotWiresHelp": "You can pick several: they all receive the same order, and each heater keeps its own temperatures. A heater switched off on its module stays off alone, until the programme's next slot, until you switch it on again, or until you change the mode or the preset in Gladys.",
+        "otherDevicesLabel": "Other devices in the room (optional)",
+        "otherDevicesHelp": "For a large room: these devices are given the same setpoint as the first one, and a setpoint changed on one of them is followed by the others. A device whose power is switched off by hand stays off alone, until the programme's next slot, until you switch it on again, or until you change the mode or the preset in Gladys."
       },
       "schedule": {
         "title": "Schedules",

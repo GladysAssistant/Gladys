@@ -15,7 +15,13 @@ import {
 } from '../../../../../../../server/utils/thermostatConstants';
 import { route } from 'preact-router';
 import createActionsHouse from '../../../../../actions/house';
-import { parseSelectorList, serializeSelectorList } from '../../../../../../../server/utils/thermostatSelectorList';
+import { commonPilotWireOrders } from './pilotWireOrders';
+import {
+  parseSelectorList,
+  serializeSelectorList,
+  parseOtherDevices,
+  serializeOtherDevices
+} from '../../../../../../../server/utils/thermostatSelectorList';
 
 const PILOT_WIRE_ORDERS = Object.values(PILOT_WIRE_MODE);
 const PILOT_WIRE_ORDER_PARAM = preset => `THERMOSTAT_PILOT_WIRE_ORDER_${preset.toUpperCase()}`;
@@ -248,8 +254,9 @@ function createActions(store) {
           // One sensor or several (spec A.1.1).
           thermostatEditTemperatureFeatures: parseSelectorList(getParam('THERMOSTAT_TEMPERATURE_FEATURE')),
           thermostatEditHumidityFeature: getParam('THERMOSTAT_HUMIDITY_FEATURE') || '',
-          thermostatEditSwitchFeature: getParam('THERMOSTAT_SWITCH_FEATURE') || '',
-          thermostatEditPilotWireFeature: getParam('THERMOSTAT_PILOT_WIRE_FEATURE') || '',
+          // One actuator or several, the main one first (spec A.0.5).
+          thermostatEditSwitchFeatures: parseSelectorList(getParam('THERMOSTAT_SWITCH_FEATURE')),
+          thermostatEditPilotWireFeatures: parseSelectorList(getParam('THERMOSTAT_PILOT_WIRE_FEATURE')),
           thermostatEditPilotWireOrders: readPilotWireOrders(getParam),
           // The order a heater Gladys regulates rests on (spec C.1.1).
           thermostatEditPilotWireStandbyOrder: parsePilotWireStandbyOrder(
@@ -265,6 +272,10 @@ function createActions(store) {
           thermostatEditStateFeature: getParam('THERMOSTAT_STATE_FEATURE') || '',
           thermostatEditModeFeature: getParam('THERMOSTAT_MODE_FEATURE') || '',
           thermostatEditPowerFeature: getParam('THERMOSTAT_POWER_FEATURE') || '',
+          thermostatEditOtherDevices: parseOtherDevices(
+            getParam('THERMOSTAT_OTHER_DEVICES'),
+            getParam('THERMOSTAT_TARGET_FEATURE')
+          ),
           thermostatEditWindowFeatures: parseSelectorList(getParam('THERMOSTAT_WINDOW_FEATURE')),
           // A thermostat saved before the delay existed has none: the server
           // waits its default minute, which is what the field shows.
@@ -300,17 +311,18 @@ function createActions(store) {
     // The switch and the pilot wire are the same actuator slot: picking one
     // empties the other, so the form can never describe a heater driven both
     // ways at once. A pilot wire also leaves TPI: the loop never pulses its
-    // orders within a cycle (spec C.1.1).
-    updateThermostatActuator(state, field, value) {
-      const pilotWire = field === 'thermostatEditPilotWireFeature';
-      const other = pilotWire ? 'thermostatEditSwitchFeature' : 'thermostatEditPilotWireFeature';
-      const next = value ? { [field]: value, [other]: '' } : { [field]: value };
-      if (pilotWire && value && state.thermostatEditControlType === 'tpi') {
+    // orders within a cycle (spec C.1.1). Either may be several (spec A.0.5).
+    updateThermostatActuator(state, field, values) {
+      const pilotWire = field === 'thermostatEditPilotWireFeatures';
+      const other = pilotWire ? 'thermostatEditSwitchFeatures' : 'thermostatEditPilotWireFeatures';
+      const picked = values.length > 0;
+      const next = picked ? { [field]: values, [other]: [] } : { [field]: values };
+      if (pilotWire && picked && state.thermostatEditControlType === 'tpi') {
         next.thermostatEditControlType = 'hysteresis';
       }
       // A pilot-wire heater only heats, and the presets come along as on any
       // change of use.
-      if (pilotWire && value && state.thermostatEditMode === 'cooling') {
+      if (pilotWire && picked && state.thermostatEditMode === 'cooling') {
         Object.assign(next, { thermostatEditMode: 'heating' }, carriedPresets(state, 'cooling', 'heating'));
       }
       store.setState(next);
@@ -393,7 +405,8 @@ function createActions(store) {
         const isPilotWireThermostat = thermostatType === 'pilot-wire';
         // A real thermostat never carries a pilot wire: one left in the form from
         // another type is dropped rather than saved.
-        const pilotWireFeature = isExternalThermostat ? '' : state.thermostatEditPilotWireFeature || '';
+        const pilotWireFeatures = isExternalThermostat ? [] : state.thermostatEditPilotWireFeatures || [];
+        const pilotWireFeature = serializeSelectorList(pilotWireFeatures);
         // A pilot wire is regulated on hysteresis only: a TPI saved before it was
         // picked would be offered nowhere in the form and ignored by the loop.
         const pickedControlType = state.thermostatEditControlType || 'hysteresis';
@@ -402,7 +415,9 @@ function createActions(store) {
         // clears one when the other is picked, and the save holds to it for a
         // device that already carried both.
         const switchFeature =
-          thermostatType !== 'virtual' || pilotWireFeature ? '' : state.thermostatEditSwitchFeature || '';
+          thermostatType !== 'virtual' || pilotWireFeature
+            ? ''
+            : serializeSelectorList(state.thermostatEditSwitchFeatures);
         const pilotWireOrders = state.thermostatEditPilotWireOrders || DEFAULT_PILOT_WIRE_ORDERS;
         const windowFeature = serializeSelectorList(state.thermostatEditWindowFeatures);
         // `|| default` would discard an explicitly entered 0, which the preset
@@ -459,21 +474,24 @@ function createActions(store) {
         // is actually sent (spec C.1.1). An eco stored on a module that refuses
         // it would otherwise wake up as eco on the next module, unasked.
         const storedStandbyOrder = parsePilotWireStandbyOrder(state.thermostatEditPilotWireStandbyOrder);
-        const pickedPilotWire = (state.pilotWireFeatures || []).find(feature => feature.selector === pilotWireFeature);
+        const pickedPilotWires = (state.pilotWireFeatures || []).filter(feature =>
+          pilotWireFeatures.includes(feature.selector)
+        );
         // Only a module that was read can say which order it takes: with the
         // list not loaded, or the module gone from it, the order would be saved
         // unchecked, and an eco or an off the module refuses would wake up on
         // the next module, unasked. A module that declares no orders takes any.
-        if (thermostatType === 'virtual' && pilotWireFeature && !pickedPilotWire) {
+        if (thermostatType === 'virtual' && pickedPilotWires.length < pilotWireFeatures.length) {
           store.setState({
             thermostatCreateStatus: RequestStatus.Error,
             thermostatEditError: 'pilotWireUnread'
           });
           return;
         }
+        const commonOrders = commonPilotWireOrders(pickedPilotWires);
         const sentStandbyOrder = supportedStandbyOrder(
           storedStandbyOrder,
-          pickedPilotWire ? pickedPilotWire.supportedOrders.map(value => ({ value })) : null
+          commonOrders && commonOrders.map(value => ({ value }))
         );
         // An inverted range bounds nothing anyone could mean, and one with no
         // width (20-20) pins the dial to a single value: refused here, and by
@@ -564,6 +582,10 @@ function createActions(store) {
             {
               name: 'THERMOSTAT_POWER_FEATURE',
               value: isExternalThermostat ? state.thermostatEditPowerFeature || '' : ''
+            },
+            {
+              name: 'THERMOSTAT_OTHER_DEVICES',
+              value: isExternalThermostat ? serializeOtherDevices(state.thermostatEditOtherDevices || []) : ''
             },
             { name: 'THERMOSTAT_WINDOW_FEATURE', value: windowFeature },
             { name: 'THERMOSTAT_WINDOW_DELAY', value: String(windowDelay) },

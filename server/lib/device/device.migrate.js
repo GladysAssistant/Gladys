@@ -5,7 +5,13 @@ const logger = require('../../utils/logger');
 const { NotFoundError, BadParameters, ConflictError } = require('../../utils/coreErrors');
 const { EVENTS } = require('../../utils/constants');
 const { getStandardDeviceIncludes } = require('../../utils/deviceQueryIncludes');
-const { parseSelectorList, serializeSelectorList } = require('../../utils/thermostatSelectorList');
+const {
+  parseSelectorList,
+  serializeSelectorList,
+  parseOtherDevices,
+  mergeSameTarget,
+  serializeOtherDevices,
+} = require('../../utils/thermostatSelectorList');
 const { isTooMuchStatesError } = require('./device.destroy');
 
 // Fields carrying selectors in scene actions/triggers and dashboard boxes.
@@ -30,8 +36,24 @@ const FEATURE_PARAM_NAMES = [
   'THERMOSTAT_POWER_FEATURE',
 ];
 // Of those, the params that may name several features as a JSON array
-// (docs/specs/thermostat.md A.1.1): several windows, several temperature probes.
-const FEATURE_LIST_PARAM_NAMES = ['THERMOSTAT_TEMPERATURE_FEATURE', 'THERMOSTAT_WINDOW_FEATURE'];
+// (docs/specs/thermostat.md A.1.1): several windows, several temperature probes,
+// several switches or pilot-wire modules.
+const FEATURE_LIST_PARAM_NAMES = [
+  'THERMOSTAT_TEMPERATURE_FEATURE',
+  'THERMOSTAT_WINDOW_FEATURE',
+  'THERMOSTAT_SWITCH_FEATURE',
+  'THERMOSTAT_PILOT_WIRE_FEATURE',
+];
+// And the one that names the features of several real devices, as a JSON array of
+// objects (docs/specs/thermostat.md A.0.5).
+const OTHER_DEVICES_PARAM_NAME = 'THERMOSTAT_OTHER_DEVICES';
+// The params that name the features of the main one, by the key they have in that list.
+const MAIN_DEVICE_PARAM_NAMES = {
+  target: 'THERMOSTAT_TARGET_FEATURE',
+  mode: 'THERMOSTAT_MODE_FEATURE',
+  power: 'THERMOSTAT_POWER_FEATURE',
+  state: 'THERMOSTAT_STATE_FEATURE',
+};
 const FEATURE_ARRAY_FIELDS = ['device_features'];
 // `electric_meter`: the meter of the energy-price box and of the energy price trigger / condition
 const DEVICE_STRING_FIELDS = ['device', 'camera', 'electric_meter'];
@@ -535,6 +557,47 @@ async function executeMigration(selector, options, jobId) {
   pairs.forEach(({ sourceFeature, destinationFeature }) => {
     featureReplacements[sourceFeature.selector] = destinationFeature.selector;
   });
+  const devicesWithParamsUpdated = new Set();
+  // Before the params below, and the setpoint of the main device last, which they
+  // re-point: it is what tells that this device is the migrated one, and a run
+  // interrupted in between must find it when it is started again.
+  const otherDevicesParams = await db.DeviceParam.findAll({ where: { name: OTHER_DEVICES_PARAM_NAME } });
+  await Promise.each(otherDevicesParams, async (param) => {
+    const others = parseOtherDevices(param.value);
+    // An absent feature reads null, which a feature named « Null » would match.
+    const isMapped = (name) => typeof name === 'string' && featureReplacements[name] !== undefined;
+    const mainParams = await db.DeviceParam.findAll({
+      where: { device_id: param.device_id, name: Object.values(MAIN_DEVICE_PARAM_NAMES) },
+      raw: true,
+    });
+    const main = {};
+    Object.entries(MAIN_DEVICE_PARAM_NAMES).forEach(([key, name]) => {
+      const mainParam = mainParams.find((candidate) => candidate.name === name);
+      main[key] = mainParam ? mainParam.value : null;
+    });
+    if (![main, ...others].some((entry) => Object.values(entry).some(isMapped))) {
+      return;
+    }
+    const rewrite = (entry) => ({
+      ...Object.fromEntries(
+        Object.entries(entry).map(([key, name]) => [key, isMapped(name) ? featureReplacements[name] : name]),
+      ),
+      migrated: isMapped(entry.target),
+    });
+    // A device migrated onto another one of the same thermostat is listed twice:
+    // dropping either would lose the power that switches it off.
+    const [mergedMain, ...mergedOthers] = mergeSameTarget([main, ...others].map(rewrite));
+    await Promise.each(['mode', 'power', 'state'], async (key) => {
+      // The form stores an absent feature as an empty value: nothing to write then.
+      if (mergedMain[key] && mergedMain[key] !== main[key]) {
+        await this.setParam({ id: param.device_id }, MAIN_DEVICE_PARAM_NAMES[key], mergedMain[key]);
+      }
+    });
+    await param.update({ value: serializeOtherDevices(mergedOthers) });
+    devicesWithParamsUpdated.add(param.device_id);
+    deviceIdsToRefresh.add(param.device_id);
+  });
+
   const paramsToRewrite = await db.DeviceParam.findAll({
     where: { name: FEATURE_PARAM_NAMES, value: Object.keys(featureReplacements) },
   });
@@ -545,7 +608,6 @@ async function executeMigration(selector, options, jobId) {
   const listParams = await db.DeviceParam.findAll({
     where: { name: FEATURE_LIST_PARAM_NAMES },
   });
-  const devicesWithParamsUpdated = new Set();
   await Promise.each(paramsToRewrite, async (param) => {
     await param.update({ value: featureReplacements[param.value] });
     devicesWithParamsUpdated.add(param.device_id);

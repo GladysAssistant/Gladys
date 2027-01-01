@@ -823,6 +823,150 @@ describe('Device.migrate', function Describe() {
     expect(valueOf('THERMOSTAT_WINDOW_FEATURE')).to.equal('["salon-window","kitchen-door"]');
   });
 
+  it('should re-point the migrated features of the devices a thermostat drives', async () => {
+    const createThermostat = (suffix, value) =>
+      db.Device.create(
+        {
+          name: `Migration thermostat ${suffix}`,
+          selector: `migration-thermostat-${suffix}`,
+          external_id: `thermostat:migration-${suffix}`,
+          service_id: SEEDED_SERVICE_ID,
+          params: [
+            { name: 'THERMOSTAT_SWITCH_FEATURE', value: '["other-switch","migration-source-binary"]' },
+            { name: 'THERMOSTAT_OTHER_DEVICES', value },
+          ],
+        },
+        { include: [{ model: db.DeviceParam, as: 'params' }] },
+      );
+    const first = await createThermostat('1', '[{"target":"radiator-2","power":"migration-source-binary"}]');
+    const second = await createThermostat('2', '[{"target":"radiator-2"}]');
+
+    await deviceManager.migrate('migration-source', {
+      destination_device_selector: 'migration-destination',
+      features_mapping: { 'migration-source-binary': 'migration-destination-binary' },
+    });
+
+    const read = async (device, name) =>
+      (await db.DeviceParam.findOne({ where: { device_id: device.id, name }, raw: true })).value;
+    expect(await read(first, 'THERMOSTAT_SWITCH_FEATURE')).to.equal('["other-switch","migration-destination-binary"]');
+    expect(await read(first, 'THERMOSTAT_OTHER_DEVICES')).to.equal(
+      '[{"target":"radiator-2","power":"migration-destination-binary"}]',
+    );
+    expect(await read(second, 'THERMOSTAT_OTHER_DEVICES')).to.equal('[{"target":"radiator-2"}]');
+  });
+
+  const migrateWith = async (params) => {
+    const thermostat = await db.Device.create(
+      {
+        name: 'Migration thermostat',
+        selector: 'migration-thermostat',
+        external_id: 'thermostat:migration',
+        service_id: SEEDED_SERVICE_ID,
+        params: Object.entries(params).map(([name, value]) => ({ name, value })),
+      },
+      { include: [{ model: db.DeviceParam, as: 'params' }] },
+    );
+    await deviceManager.migrate('migration-source', {
+      destination_device_selector: 'migration-destination',
+      features_mapping: { 'migration-source-temp': 'migration-destination-temp' },
+    });
+    const rows = await db.DeviceParam.findAll({ where: { device_id: thermostat.id }, raw: true });
+    return Object.fromEntries(rows.map(({ name, value }) => [name, value]));
+  };
+
+  it('should merge a device migrated onto the main one of the same thermostat, with no control on either', async () => {
+    // Another device is migrated onto the main one, saved by the form with no control.
+    const bare = {
+      THERMOSTAT_TARGET_FEATURE: 'migration-destination-temp',
+      THERMOSTAT_MODE_FEATURE: '',
+      THERMOSTAT_POWER_FEATURE: '',
+      THERMOSTAT_STATE_FEATURE: '',
+    };
+    expect(
+      await migrateWith({ ...bare, THERMOSTAT_OTHER_DEVICES: '[{"target":"migration-source-temp"}]' }),
+    ).to.deep.equal({ ...bare, THERMOSTAT_OTHER_DEVICES: '' });
+  });
+
+  it('should give the main device of a thermostat the controls of the one it is migrated onto', async () => {
+    // The main device is migrated onto one of the others, whose power it takes.
+    expect(
+      await migrateWith({
+        THERMOSTAT_TARGET_FEATURE: 'migration-source-temp',
+        THERMOSTAT_MODE_FEATURE: 'mode-1',
+        THERMOSTAT_OTHER_DEVICES: '[{"target":"migration-destination-temp","power":"power-2"},{"target":"radiator-3"}]',
+      }),
+    ).to.deep.equal({
+      THERMOSTAT_TARGET_FEATURE: 'migration-destination-temp',
+      THERMOSTAT_MODE_FEATURE: 'mode-1',
+      THERMOSTAT_POWER_FEATURE: 'power-2',
+      THERMOSTAT_OTHER_DEVICES: '[{"target":"radiator-3"}]',
+    });
+  });
+
+  [1, 2, 3].forEach((failingWrite) => {
+    it(`should end with the same thermostat when write ${failingWrite} of its params fails and the migration is started again`, async () => {
+      const thermostat = await db.Device.create(
+        {
+          name: 'Migration thermostat',
+          selector: 'migration-thermostat',
+          external_id: 'thermostat:migration',
+          service_id: SEEDED_SERVICE_ID,
+          params: [
+            { name: 'THERMOSTAT_TARGET_FEATURE', value: 'migration-source-temp' },
+            { name: 'THERMOSTAT_POWER_FEATURE', value: 'power-1' },
+            { name: 'THERMOSTAT_OTHER_DEVICES', value: '[{"target":"migration-destination-temp","power":"power-2"}]' },
+          ],
+        },
+        { include: [{ model: db.DeviceParam, as: 'params' }] },
+      );
+      const options = {
+        destination_device_selector: 'migration-destination',
+        features_mapping: { 'migration-source-temp': 'migration-destination-temp' },
+      };
+      const { save } = db.DeviceParam.prototype;
+      let writes = 0;
+      const stub = sinon.stub(db.DeviceParam.prototype, 'save').callsFake(function failOnce(...args) {
+        writes += 1;
+        return writes === failingWrite ? Promise.reject(new Error('database busy')) : save.apply(this, args);
+      });
+      try {
+        await assert.isRejected(deviceManager.migrate('migration-source', options), 'database busy');
+      } finally {
+        stub.restore();
+      }
+      await deviceManager.migrate('migration-source', options);
+
+      const rows = await db.DeviceParam.findAll({ where: { device_id: thermostat.id }, raw: true });
+      expect(Object.fromEntries(rows.map(({ name, value }) => [name, value]))).to.deep.equal({
+        THERMOSTAT_TARGET_FEATURE: 'migration-destination-temp',
+        THERMOSTAT_POWER_FEATURE: 'power-2',
+        THERMOSTAT_OTHER_DEVICES: '',
+      });
+    });
+  });
+
+  it('should not take an absent feature for one whose selector is "null"', async () => {
+    const thermostat = await db.Device.create(
+      {
+        name: 'Migration thermostat',
+        selector: 'migration-thermostat',
+        external_id: 'thermostat:migration',
+        service_id: SEEDED_SERVICE_ID,
+        params: [{ name: 'THERMOSTAT_OTHER_DEVICES', value: '[{"target":"radiator-2"}]' }],
+      },
+      { include: [{ model: db.DeviceParam, as: 'params' }] },
+    );
+    await db.DeviceFeature.update({ selector: 'null' }, { where: { selector: 'migration-source-binary' } });
+
+    await deviceManager.migrate('migration-source', {
+      destination_device_selector: 'migration-destination',
+      features_mapping: { null: 'migration-destination-binary' },
+    });
+
+    const param = await db.DeviceParam.findOne({ where: { device_id: thermostat.id }, raw: true });
+    expect(param.value).to.equal('[{"target":"radiator-2"}]');
+  });
+
   it('should re-point a sensor list padded with whitespace', async () => {
     // Written through the API, the array may not start the value: it is still a
     // list the thermostat reads, and the migrated entry must not be lost.

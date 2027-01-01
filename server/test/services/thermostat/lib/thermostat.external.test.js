@@ -1091,6 +1091,56 @@ describe('thermostat.onExternalSetpointChanged', () => {
     assert.notCalled(handler.gladys.device.setValue);
   });
 
+  describe('on a unit two thermostats drive', () => {
+    const withMode = (id, mode, ownParams) => ({
+      id,
+      selector: id,
+      features: [
+        {
+          selector: `${id}:mode`,
+          category: DEVICE_FEATURE_CATEGORIES.THERMOSTAT,
+          type: DEVICE_FEATURE_TYPES.THERMOSTAT.MODE,
+          last_value: mode,
+        },
+      ],
+      params: [{ name: 'THERMOSTAT_TYPE', value: 'external' }, ...ownParams],
+    });
+    // Listed first, with the unit among its other devices (A.0.5).
+    const first = (mode) =>
+      withMode('first', mode, [
+        { name: 'THERMOSTAT_TARGET_FEATURE', value: 'radiator-setpoint' },
+        { name: 'THERMOSTAT_OTHER_DEVICES', value: '[{"target":"netatmo-setpoint"}]' },
+      ]);
+    const second = (mode) =>
+      withMode('second', mode, [{ name: 'THERMOSTAT_TARGET_FEATURE', value: 'netatmo-setpoint' }]);
+    const heldOn = async (devices) => {
+      const mod = loadListener();
+      const handler = withReference(buildHandler(devices), 'netatmo-setpoint', 21);
+      handler.triggerApplySchedules = fake.returns(null);
+      const features = ['radiator-setpoint', 'netatmo-setpoint'].map((selector) => ({ selector, unit: 'celsius' }));
+      handler.gladys.device.get = fake(async (query) =>
+        query.service === 'thermostat'
+          ? devices
+          : [{ features: features.filter((feature) => feature.selector === query.device_feature_selectors) }],
+      );
+      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 23);
+      return handler.gladys.device.setParam
+        .getCalls()
+        .filter((call) => call.args[1] === 'THERMOSTAT_MANUAL_SETPOINT')
+        .map((call) => [call.args[0].id, call.args[2]]);
+    };
+
+    it('should hold it on the one running, not on a stopped one listed first', async () => {
+      expect(await heldOn([first(THERMOSTAT_MODE.OFF), second(THERMOSTAT_MODE.HEATING)])).to.deep.equal([
+        ['second', '23'],
+      ]);
+    });
+
+    it('should hold it on the first one when both are stopped', async () => {
+      expect(await heldOn([first(THERMOSTAT_MODE.OFF), second(THERMOSTAT_MODE.OFF)])).to.deep.equal([['first', '23']]);
+    });
+  });
+
   // A setting made on the device arms the hold on its first report; the periodic
   // reports that follow carry that same value. Re-arming on those would push the
   // expiry forward on every report — every 15 s on Zigbee2MQTT, every two minutes
@@ -1718,9 +1768,11 @@ describe('thermostat.onExternalPowerChanged', () => {
   describe('a unit two thermostats drive, switched on from its remote', () => {
     const twoOnOneUnit = (heatingParams = []) => {
       const cooling = acThermostat({ mode: THERMOSTAT_MODE.OFF, running: 'cooling' });
+      cooling.id = 'cooling';
       cooling.selector = 'cooling-thermostat';
       cooling.params.push({ name: 'THERMOSTAT_REMOTE_STOP_UNTIL', value: 'unit' });
       const heating = acThermostat({ mode: THERMOSTAT_MODE.OFF, running: 'heating' });
+      heating.id = 'heating';
       heating.selector = 'heating-thermostat';
       heating.params.push(...heatingParams);
       return buildHandler({ devices: [cooling, heating], previous: 0 });
