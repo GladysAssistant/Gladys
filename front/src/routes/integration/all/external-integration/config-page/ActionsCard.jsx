@@ -2,7 +2,7 @@ import { Text, Localizer } from 'preact-i18n';
 import cx from 'classnames';
 
 import { ConfigField } from '../../../../../components/integration/ConfigSchemaForm';
-import { getLocalizedText } from '../utils';
+import { findRefusedField, getLocalizedText } from '../utils';
 import { RequestStatus } from '../../../../../utils/consts';
 import integrationText from '../integrationText.css';
 
@@ -43,6 +43,10 @@ const ActionsCard = ({
         const running = actionState.status === RequestStatus.Getting;
         const description = getLocalizedText(action.description, language);
         const touchedSecrets = getActionTouchedSecrets(action);
+        // the core refuses a value with a technical wording (the key of the
+        // manifest, in English): the user gets the label of the field instead
+        const refusedField =
+          actionState.status === RequestStatus.Error ? findRefusedField(action.fields, actionState.message) : null;
         return (
           <div class={cx({ 'mb-5': index < actions.length - 1 })}>
             <h4>{getLocalizedText(action.label, language) || action.key}</h4>
@@ -104,8 +108,15 @@ const ActionsCard = ({
                   role="region"
                   aria-label={<Text id="integration.externalIntegration.actions.resultRegionLabel" />}
                 >
-                  {getLocalizedText(actionState.message, language) || (
-                    <Text id="integration.externalIntegration.actions.error" />
+                  {refusedField ? (
+                    <Text
+                      id="integration.externalIntegration.actions.invalidField"
+                      fields={{ label: getLocalizedText(refusedField.label, language) || refusedField.key }}
+                    />
+                  ) : (
+                    getLocalizedText(actionState.message, language) || (
+                      <Text id="integration.externalIntegration.actions.error" />
+                    )
                   )}
                 </div>
               </Localizer>

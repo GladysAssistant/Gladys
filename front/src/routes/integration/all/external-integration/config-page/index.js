@@ -615,7 +615,8 @@ class ExternalIntegrationConfigPage extends Component {
       if (selector !== this.props.selector) {
         return;
       }
-      // an explicit refusal of the integration is a 422 carrying its message
+      // a 422 carries either the message of the integration that refused the
+      // action, or the field refused by the core (named by its label in ActionsCard)
       const message = get(e, 'response.data.properties');
       this.setState({
         actionStates: Object.assign({}, this.state.actionStates, {

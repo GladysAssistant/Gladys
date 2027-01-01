@@ -1384,6 +1384,7 @@
         "title": "Aktionen",
         "runButton": "Ausführen",
         "error": "Die Aktion ist fehlgeschlagen. Prüfen Sie, ob die Integration läuft.",
+        "invalidField": "Ungültiger Wert: {{label}}",
         "resultRegionLabel": "Ergebnis der Aktion"
       },
       "connection": {

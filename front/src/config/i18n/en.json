@@ -1384,6 +1384,7 @@
         "title": "Actions",
         "runButton": "Run",
         "error": "The action failed. Check that the integration is running.",
+        "invalidField": "Invalid value: {{label}}",
         "resultRegionLabel": "Action result"
       },
       "connection": {

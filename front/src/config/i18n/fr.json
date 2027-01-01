@@ -1384,6 +1384,7 @@
         "title": "Actions",
         "runButton": "Exécuter",
         "error": "L'action a échoué. Vérifiez que l'intégration est démarrée.",
+        "invalidField": "Valeur refusée : {{label}}",
         "resultRegionLabel": "Résultat de l'action"
       },
       "connection": {
