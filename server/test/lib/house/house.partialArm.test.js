@@ -15,6 +15,7 @@ const event = {
 describe('house.partialArm', () => {
   const session = {
     setTabletModeLocked: fake.resolves(null),
+    unlockTabletMode: fake.resolves(null),
   };
   const house = new House(event, {}, session);
   afterEach(() => {
@@ -48,6 +49,17 @@ describe('house.partialArm', () => {
     await house.partialArm('test-house');
     const promise = house.partialArm('test-house');
     return assertChai.isRejected(promise, 'House is already partially armed');
+  });
+  it('should reject partial arm while an arming countdown is running', async () => {
+    const houseInstance = new House(event, {}, session);
+    await houseInstance.update('test-house', {
+      alarm_delay_before_arming: 10,
+    });
+    await houseInstance.arm('test-house');
+    const promise = houseInstance.partialArm('test-house');
+    await assertChai.isRejected(promise, 'House is already arming');
+    // Cleanup: cancel the pending arming
+    await houseInstance.disarm('test-house');
   });
   it('should call setTabletModeLocked when alarm_code is set', async () => {
     const sessionMock = {

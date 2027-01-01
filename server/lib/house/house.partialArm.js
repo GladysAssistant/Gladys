@@ -27,6 +27,14 @@ async function partialArm(selector) {
     throw new ConflictError('House is already partially armed');
   }
 
+  // While a house is arming, its alarm mode is still "disarmed" in DB and the
+  // checks above pass. If partial arm went through now, the pending arming
+  // timeout would later flip the house to "armed" and override the partial
+  // arm the user just chose.
+  if (this.armingHouseTimeout.has(selector)) {
+    throw new ConflictError('House is already arming');
+  }
+
   // Update database
   await house.update({ alarm_mode: ALARM_MODES.PARTIALLY_ARMED });
   const alarmCodeIsDefined = !(house.alarm_code === null || house.alarm_code === '' || house.alarm_code === undefined);
