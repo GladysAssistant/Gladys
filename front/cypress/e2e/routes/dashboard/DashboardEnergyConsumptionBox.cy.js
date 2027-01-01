@@ -1,5 +1,8 @@
 describe('Dashboard Energy Consumption Box', () => {
   const serverUrl = Cypress.env('serverUrl');
+  // the label of the button follows the language of the user
+  const costButton = currency =>
+    Cypress.env('i18n').dashboard.boxes.energyConsumption.currency.replace('{{currency}}', currency);
 
   beforeEach(() => {
     cy.login();
@@ -38,7 +41,7 @@ describe('Dashboard Energy Consumption Box', () => {
   it('Should show the costs in the currency of the contract', () => {
     visitWithCurrency('CHF');
     cy.contains('h3', '12.50 CHF').should('exist');
-    cy.contains('button', 'Cost (CHF)').should('exist');
+    cy.contains('button', costButton('CHF')).should('exist');
     cy.get('.apexcharts-yaxis-label')
       .should('contain', ' CHF')
       .and('not.contain', '€');
@@ -47,7 +50,7 @@ describe('Dashboard Energy Consumption Box', () => {
   it('Should show the costs in euros', () => {
     visitWithCurrency('euro');
     cy.contains('h3', '12.50 €').should('exist');
-    cy.contains('button', 'Cost (€)').should('exist');
+    cy.contains('button', costButton('€')).should('exist');
     cy.get('.apexcharts-yaxis-label').should('contain', '€');
   });
 });

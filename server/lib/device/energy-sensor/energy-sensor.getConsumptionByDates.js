@@ -13,6 +13,12 @@ const { DEFAULT_ENERGY_PERIOD_START_DAY, parseEnergyPeriodStartDay } = require('
 const { computeFixedCharges } = require('../../energy-contract/contract.fixedCharges');
 const { getLocalContext } = require('../../energy-contract/tariff.time');
 
+// The cost features priced from the contract of the meter
+const COST_FEATURE_TYPES = [
+  DEVICE_FEATURE_TYPES.ENERGY_SENSOR.THIRTY_MINUTES_CONSUMPTION_COST,
+  DEVICE_FEATURE_TYPES.ENERGY_SENSOR.DAILY_CONSUMPTION_COST,
+];
+
 /**
  * @description Build the query grouping device feature states by a date expression.
  * @param {string} dateExpression - SQL expression returning the start of the period a state belongs to.
@@ -245,7 +251,7 @@ async function getConsumptionByDates(selectors, options = {}) {
       const originalCostFeature = deviceFeature;
       const isCostFeature =
         originalCostFeature.category === DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR &&
-        originalCostFeature.type === DEVICE_FEATURE_TYPES.ENERGY_SENSOR.THIRTY_MINUTES_CONSUMPTION_COST;
+        COST_FEATURE_TYPES.includes(originalCostFeature.type);
 
       // If display_mode is 'kwh' and this is a cost feature, hot-replace with the consumption feature
       // The cost feature has energy_parent_id pointing to the consumption feature

@@ -1136,7 +1136,7 @@ describe('EnergySensorManager.getConsumptionByDates', function Describe() {
     };
 
     // a plug, priced by the contract of the meter it is attached to
-    const query = (options) => {
+    const query = (options, costType = 'thirty-minutes-consumption-cost') => {
       const energySensorManager = new EnergySensorManager({
         get: (type) =>
           ({
@@ -1145,7 +1145,7 @@ describe('EnergySensorManager.getConsumptionByDates', function Describe() {
               name: 'Plug cost',
               device_id: 'plug-device',
               category: 'energy-sensor',
-              type: 'thirty-minutes-consumption-cost',
+              type: costType,
               unit: 'euro',
               energy_parent_id: meterFeatureId,
             },
@@ -1174,6 +1174,17 @@ describe('EnergySensorManager.getConsumptionByDates', function Describe() {
       expect(results[0].deviceFeature.is_subscription).to.equal(true);
       expect(currencyUnits(results)).to.deep.equal(['CHF', 'CHF']);
       expect(currencyUnits(await query({ display_mode: 'kwh' }))).to.deep.equal(['CHF']);
+    });
+
+    it('should return the currency of the contract for a daily cost, without any subscription', async () => {
+      await createContract(meterId, {
+        currency: 'CHF',
+        tariff: {
+          tariff_version: 1,
+          components: [{ key: 'energy', kind: 'consumption', rules: [], fallback: { price: 0.2 } }],
+        },
+      });
+      expect(currencyUnits(await query({}, 'daily-consumption-cost'))).to.deep.equal(['CHF']);
     });
 
     it('should keep the euro unit for a contract in euros', async () => {
