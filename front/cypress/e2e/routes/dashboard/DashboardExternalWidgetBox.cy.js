@@ -248,6 +248,48 @@ describe('Dashboard integration widget box', () => {
       });
   });
 
+  it('puts the badge of a list row at its end when there is room, under the text otherwise', () => {
+    const items = [{ title: 'Blackbird', subtitle: 'Turdus merula', badge: { text: 'Heard 1234 times' } }];
+    cy.intercept('GET', '**/api/v1/external_integration/widget', [buildWidget('RUNNING')]).as('getWidgets');
+    ['list', 'grid'].forEach(display => {
+      cy.intercept('GET', `${CONTENT_URL}${display}*`, {
+        expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        content: { version: 1, components: [{ type: 'card-list', display, items }] }
+      });
+    });
+    const box = mode => ({ type: 'external-widget', integration: SELECTOR, widget: WIDGET_KEY, settings: { mode } });
+    createDashboard([box('list'), box('grid')]).then(selector => {
+      dashboardSelector = selector;
+      cy.viewport(1400, 900);
+      cy.visit(`/dashboard/${selector}`);
+    });
+    const checkBadge = (index, check) =>
+      cy
+        .get('[data-cy="external-widget-box"]')
+        .eq(index)
+        .contains('button', 'Blackbird')
+        .should($item => {
+          const rect = label => {
+            const element = [...$item[0].querySelectorAll('span')].find(span => span.textContent === label);
+            return element.getBoundingClientRect();
+          };
+          check(rect('Heard 1234 times'), rect('Turdus merula'), $item[0].getBoundingClientRect());
+        });
+    checkBadge(0, (badge, subtitle, row) => {
+      expect(badge.left).to.be.at.least(subtitle.right);
+      expect(badge.right).to.be.closeTo(row.right, 1);
+      expect((badge.top + badge.bottom) / 2).to.be.closeTo((row.top + row.bottom) / 2, 1);
+    });
+    const underTheText = (badge, subtitle) => {
+      expect(badge.top).to.be.at.least(subtitle.bottom);
+      expect(badge.left).to.be.closeTo(subtitle.left, 1);
+    };
+    checkBadge(1, underTheText);
+    // the narrowest phones: beside, the badge would leave no room for the title
+    cy.viewport(320, 700);
+    checkBadge(0, underTheText);
+  });
+
   it('shows a stopped integration as stopped, without fetching any content', () => {
     cy.intercept('GET', '**/api/v1/external_integration/widget', [buildWidget('STOPPED')]).as('getWidgets');
     cy.intercept('GET', CONTENT_URL, cy.spy().as('contentRequest'));

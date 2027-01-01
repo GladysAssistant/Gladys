@@ -367,6 +367,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  container-type: inline-size;
+  container-name: widget-card-list;
 }
 
 .cardListItem {
@@ -396,6 +398,28 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+/* A row wide enough puts its badge at the end, centered, next to the title and
+   its subtitle. A narrower one keeps it under them: beside, the longest badge
+   (16 characters, ~100px) would leave no room for the title. */
+@container widget-card-list (min-width: 280px) {
+  .cardListItem .cardListText {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .cardListItem .cardTitle,
+  .cardListItem .cardMeta {
+    grid-column: 1;
+  }
+
+  .cardListItem .badge {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    margin-left: 10px;
+  }
 }
 
 .cardListText .cardTitle {
