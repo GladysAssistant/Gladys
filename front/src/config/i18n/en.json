@@ -2479,7 +2479,14 @@
       },
       "device": {
         "title": "Zigbee2MQTT devices",
-        "editButton": "Edit"
+        "editButton": "Edit",
+        "health": {
+          "missingPill": "No longer in Zigbee2MQTT",
+          "lastSeenPill": "Last heard",
+          "missingNotice": "Zigbee2MQTT no longer knows this device: it left the Zigbee network. If you no longer use it, delete it; otherwise, pair it again.",
+          "silentNotice": "Gladys has received nothing from this device for longer than the \"Time to expiry of a state\" (Settings > System). Check that it is powered (battery, mains) and within range of the Zigbee network.",
+          "silentRemoteNotice": "Gladys has received nothing from this device for longer than the \"Time to expiry of a state\" (Settings > System). A remote or a button sends nothing until it is used: this silence may be normal. Press one of its buttons to check that it answers."
+        }
       },
       "discover": {
         "title": "Zigbee2MQTT discover",
