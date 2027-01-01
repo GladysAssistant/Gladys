@@ -21,6 +21,13 @@ describe('Connection lost notice', () => {
     cy.intercept({ method: 'GET', url: `${serverUrl}${url}` }, { forceNetworkError: true });
   const gladysAnswers = url => cy.intercept({ method: 'GET', url: `${serverUrl}${url}` }, req => req.continue());
   const authenticated = () => cy.sendWebSocket({ type: 'authentication.connected', payload: {} });
+  // Waits for an answer of Gladys, and not only for the end of the request: `cy.wait` alone is
+  // satisfied with a network error too (304: the browser already had this answer)
+  const waitForAnswer = alias =>
+    cy
+      .wait(alias)
+      .its('response.statusCode')
+      .should('be.oneOf', [200, 304]);
 
   // Opens the dashboard and keeps the socket of the session at hand, to close it from the test
   const visitDashboard = () => {
@@ -222,7 +229,7 @@ describe('Connection lost notice', () => {
         .should('eq', true);
 
       // Gladys answers again: "Retry" reloads the app, which works
-      gladysAnswers('/api/v1/me');
+      gladysAnswers('/api/v1/me').as('meAgain');
       gladysAnswers('/api/v1/dashboard');
       gladysAnswers('/api/v1/ping').as('ping');
       cy.get('[data-cy=connection-lost-notice-retry]').click();
@@ -231,6 +238,10 @@ describe('Connection lost notice', () => {
         .its('pageBeforeRetry')
         .should('not.exist');
       cy.get('[data-cy=sidebar-nav]').should('exist');
+      // The session check of the reloaded page must be over before the test is: Cypress cuts the
+      // intercepted requests still running at the end of a test, and the page, which outlives it,
+      // would take it for Gladys being down and reload by itself in the middle of the next test
+      waitForAnswer('@meAgain');
       cy.get(notice).should('not.exist');
     });
 
@@ -269,7 +280,7 @@ describe('Connection lost notice', () => {
         .should('eq', true);
 
       // the user reloads; the app is healthy again, a next trouble may reload it again
-      gladysAnswers('/api/v1/me');
+      gladysAnswers('/api/v1/me').as('meAgain');
       cy.get('[data-cy=connection-lost-notice-retry]')
         .i18n('header.connectionNoticeReload')
         .click();
@@ -277,6 +288,8 @@ describe('Connection lost notice', () => {
         .its('pageAfterReload')
         .should('not.exist');
       cy.get('[data-cy=sidebar-nav]').should('exist');
+      // the app is healthy once it knows its user
+      waitForAnswer('@meAgain');
       cy.get(notice).should('not.exist');
       cy.waitForWebSocket();
       authenticated();
