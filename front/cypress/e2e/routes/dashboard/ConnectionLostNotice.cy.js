@@ -222,7 +222,7 @@ describe('Connection lost notice', () => {
         .should('eq', true);
 
       // Gladys answers again: "Retry" reloads the app, which works
-      gladysAnswers('/api/v1/me');
+      gladysAnswers('/api/v1/me').as('meAgain');
       gladysAnswers('/api/v1/dashboard');
       gladysAnswers('/api/v1/ping').as('ping');
       cy.get('[data-cy=connection-lost-notice-retry]').click();
@@ -231,6 +231,10 @@ describe('Connection lost notice', () => {
         .its('pageBeforeRetry')
         .should('not.exist');
       cy.get('[data-cy=sidebar-nav]').should('exist');
+      // The session check of the reloaded page must be over before the test is: Cypress cuts the
+      // intercepted requests still running at the end of a test, and the page, which outlives it,
+      // would take it for Gladys being down and reload by itself in the middle of the next test
+      cy.wait('@meAgain');
       cy.get(notice).should('not.exist');
     });
 
@@ -269,7 +273,7 @@ describe('Connection lost notice', () => {
         .should('eq', true);
 
       // the user reloads; the app is healthy again, a next trouble may reload it again
-      gladysAnswers('/api/v1/me');
+      gladysAnswers('/api/v1/me').as('meAgain');
       cy.get('[data-cy=connection-lost-notice-retry]')
         .i18n('header.connectionNoticeReload')
         .click();
@@ -277,6 +281,8 @@ describe('Connection lost notice', () => {
         .its('pageAfterReload')
         .should('not.exist');
       cy.get('[data-cy=sidebar-nav]').should('exist');
+      // the app is healthy once it knows its user
+      cy.wait('@meAgain');
       cy.get(notice).should('not.exist');
       cy.waitForWebSocket();
       authenticated();
