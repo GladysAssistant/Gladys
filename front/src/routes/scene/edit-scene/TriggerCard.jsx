@@ -30,7 +30,8 @@ const TriggerCard = ({ children, ...props }) => {
         props.intl.dictionary,
         props.deviceFeatures,
         props.names,
-        get(props, 'user.language') || 'en'
+        get(props, 'user.language') || 'en',
+        props.sceneIntegrations
       )
     : null;
   // a trigger declared by an external integration is titled by its manifest

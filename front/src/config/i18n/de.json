@@ -5700,6 +5700,7 @@
       "variablesAvailable": "Informationen, die an die Aktionen der Szene weitergegeben werden:",
       "outputsAvailable": "Ergebnisse, die in den folgenden Schritten verwendbar sind:",
       "variablesHint": "Tippe '{{', um Informationen der Szene einzufügen, zum Beispiel die vom Auslöser übermittelten.",
+      "fieldSummary": "{{label}}: {{value}}",
       "requiredFieldError": "Das Feld „{{field}}“ von „{{title}}“ ist erforderlich: es darf nicht leer bleiben."
     },
     "searchConditionsPlaceholder": "Nach einer Bedingung suchen…",

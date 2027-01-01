@@ -5700,6 +5700,7 @@
       "variablesAvailable": "Información transmitida a las acciones de la escena:",
       "outputsAvailable": "Resultados disponibles para los pasos siguientes:",
       "variablesHint": "Escriba '{{' para insertar información de la escena, como los datos transmitidos por el activador.",
+      "fieldSummary": "{{label}}: {{value}}",
       "requiredFieldError": "El campo \"{{field}}\" de \"{{title}}\" es obligatorio: no puede dejarse vacío."
     },
     "searchConditionsPlaceholder": "Buscar una condición…",

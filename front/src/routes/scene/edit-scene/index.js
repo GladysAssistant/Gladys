@@ -1731,16 +1731,20 @@ class EditScene extends Component {
 
   getDeviceFeatures = async () => {
     // selector -> { device, feature }: lets a collapsed card name the device
-    // it controls and the value it sends, instead of the raw selector
+    // it controls and the value it sends, instead of the raw selector.
+    // deviceNames: external_id -> name, a step declared by an external
+    // integration stores the external_id of its devices
     try {
       const devices = await this.props.httpClient.get('/api/v1/device');
       const deviceFeatures = {};
+      const deviceNames = {};
       devices.forEach(device => {
+        deviceNames[device.external_id] = device.name;
         device.features.forEach(feature => {
           deviceFeatures[feature.selector] = { device, feature };
         });
       });
-      this.setState({ deviceFeatures });
+      this.setState({ deviceFeatures, deviceNames });
     } catch (e) {
       console.error(e);
     }
@@ -2258,6 +2262,7 @@ class EditScene extends Component {
       triggersVariables: [],
       sceneIntegrations: null,
       deviceFeatures: null,
+      deviceNames: null,
       thermostatSchedules: null,
       names: null,
       runningScenes: [],
@@ -2350,6 +2355,7 @@ class EditScene extends Component {
       triggersVariables,
       sceneIntegrations,
       deviceFeatures,
+      deviceNames,
       thermostatSchedules,
       names,
       tags,
@@ -2399,7 +2405,7 @@ class EditScene extends Component {
       deviceFeatures,
       thermostatSchedules,
       // what the summaries name: the loaded selectors, and the variables of the scene
-      names: { ...(names || {}), variables, triggersVariables },
+      names: { ...(names || {}), devices: deviceNames, variables, triggersVariables },
       highLightedActions,
       setVariables: this.setVariables,
       setVariablesTrigger: this.setVariablesTrigger,
