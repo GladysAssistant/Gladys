@@ -31,6 +31,7 @@ describe('handle mcp connection', () => {
   it('should return error when MCP server is not running', async () => {
     mcpHandler = {
       schemas: null,
+      loadSchemas: stub().resolves(undefined),
       mcp: {
         StreamableHTTPServerTransport: fake(),
       },
@@ -39,6 +40,7 @@ describe('handle mcp connection', () => {
 
     await mcpHandler.proxy(req, res);
 
+    expect(mcpHandler.loadSchemas.callCount).to.eq(0);
     expect(res.json.callCount).to.eq(1);
     expect(res.json.firstCall.args[0]).to.deep.equal({
       success: false,
@@ -54,6 +56,7 @@ describe('handle mcp connection', () => {
 
     mcpHandler = {
       schemas: { resources: [], tools: [] },
+      loadSchemas: stub().resolves(undefined),
       createServer: stub().returns(server),
       mcp: {
         StreamableHTTPServerTransport: stub().returns(transport),
@@ -63,6 +66,8 @@ describe('handle mcp connection', () => {
 
     await mcpHandler.proxy(req, res);
 
+    expect(mcpHandler.loadSchemas.callCount).to.eq(1);
+    expect(mcpHandler.loadSchemas.calledBefore(mcpHandler.createServer)).to.eq(true);
     expect(mcpHandler.createServer.callCount).to.eq(1);
     expect(mcpHandler.mcp.StreamableHTTPServerTransport.callCount).to.eq(1);
     expect(mcpHandler.mcp.StreamableHTTPServerTransport.firstCall.args[0]).to.deep.equal({
@@ -87,6 +92,7 @@ describe('handle mcp connection', () => {
 
     mcpHandler = {
       schemas: { resources: [], tools: [] },
+      loadSchemas: stub().resolves(undefined),
       createServer: stub().returns(server),
       mcp: {
         StreamableHTTPServerTransport: stub().returns(transport),
@@ -112,6 +118,7 @@ describe('handle mcp connection', () => {
 
     mcpHandler = {
       schemas: { resources: [], tools: [] },
+      loadSchemas: stub().resolves(undefined),
       createServer: stub().returns(server),
       mcp: {
         StreamableHTTPServerTransport: stub().returns(transport),
@@ -131,6 +138,53 @@ describe('handle mcp connection', () => {
         message: 'Internal server error',
       },
       id: null,
+    });
+  });
+
+  it('should keep the previous schemas when reloading them fails', async () => {
+    const server = {
+      connect: fake.resolves(undefined),
+      close: fake(),
+    };
+
+    mcpHandler = {
+      schemas: { resources: [], tools: [] },
+      loadSchemas: stub().rejects(new Error('Database error')),
+      createServer: stub().returns(server),
+      mcp: {
+        StreamableHTTPServerTransport: stub().returns(transport),
+      },
+      proxy,
+    };
+
+    await mcpHandler.proxy(req, res);
+
+    expect(mcpHandler.loadSchemas.callCount).to.eq(1);
+    expect(mcpHandler.createServer.callCount).to.eq(1);
+    expect(transport.handleRequest.callCount).to.eq(1);
+    expect(res.status.callCount).to.eq(0);
+  });
+
+  it('should return error when the server stops while reloading schemas', async () => {
+    mcpHandler = {
+      schemas: { resources: [], tools: [] },
+      loadSchemas: stub().callsFake(async () => {
+        mcpHandler.schemas = null;
+      }),
+      createServer: stub(),
+      mcp: {
+        StreamableHTTPServerTransport: fake(),
+      },
+      proxy,
+    };
+
+    await mcpHandler.proxy(req, res);
+
+    expect(mcpHandler.createServer.callCount).to.eq(0);
+    expect(res.json.callCount).to.eq(1);
+    expect(res.json.firstCall.args[0]).to.deep.equal({
+      success: false,
+      error: 'MCP server is not running',
     });
   });
 });

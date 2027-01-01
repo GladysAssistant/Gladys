@@ -797,10 +797,38 @@ describe('build schemas', () => {
     expect(tools[2].config.title).to.eq('Start scene');
     expect(tools[2].config.description).to.eq('Start a home automation scene.');
 
-    const sceneResult = await tools[2].cb({ scene: 'scene-morning' });
+    const sceneResult = await tools[2].cb({ scene: 'Scene morning' });
     expect(mcpHandler.gladys.event.emit.callCount).to.eq(1);
     expect(mcpHandler.gladys.event.emit.firstCall.args[0]).to.eq('intent.scene.start');
     expect(sceneResult.content).to.deep.equal([{ type: 'text', text: 'scene.start command sent' }]);
+
+    // A scene deleted after the schemas were built must not be reported as
+    // started: the callback looks the scene up live.
+    mcpHandler.gladys.scene.get = stub().resolves([]);
+    let unknownSceneError = null;
+    try {
+      await tools[2].cb({ scene: 'Scene morning' });
+    } catch (e) {
+      unknownSceneError = e;
+    }
+    expect(unknownSceneError).to.be.an('error');
+    expect(unknownSceneError.message).to.eq('Scene "Scene morning" not found');
+    expect(mcpHandler.gladys.event.emit.callCount).to.eq(1);
+
+    // Same when a similarly named scene remains: the deleted scene must not
+    // start the other one through a fuzzy match.
+    mcpHandler.gladys.scene.get = stub().resolves([
+      { id: 'scene-3', name: 'Scene mornings', selector: 'scene-mornings' },
+    ]);
+    unknownSceneError = null;
+    try {
+      await tools[2].cb({ scene: 'Scene morning' });
+    } catch (e) {
+      unknownSceneError = e;
+    }
+    expect(unknownSceneError).to.be.an('error');
+    expect(unknownSceneError.message).to.eq('Scene "Scene morning" not found');
+    expect(mcpHandler.gladys.event.emit.callCount).to.eq(1);
 
     // Tool: device.get-state
     expect(tools[3].intent).to.eq('device.get-state');

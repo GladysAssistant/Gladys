@@ -13,6 +13,7 @@ describe('Stop server', () => {
       stopServer,
       reloadCb,
       schemas: { resources: [], tools: [] },
+      schemasGeneration: 0,
       listening: true,
       gladys: {
         event: {
@@ -31,5 +32,6 @@ describe('Stop server', () => {
 
     expect(mcpHandler.listening).to.eq(false);
     expect(mcpHandler.schemas).to.eq(null);
+    expect(mcpHandler.schemasGeneration).to.eq(1);
   });
 });

@@ -661,7 +661,19 @@ async function getAllTools(userId) {
         };
 
         if (scene) {
-          const { selector } = this.findBySimilarity(scenes, scene);
+          // Look the scene up live, not in the list captured when the schemas
+          // were built: a scene deleted since then must not be reported as
+          // started, including when a failed schema reload kept old schemas.
+          const currentScenes = await this.gladys.scene.get();
+          // Exact name match, not findBySimilarity: if the requested scene was
+          // deleted and a similarly named one remains, starting that other
+          // scene would be wrong. The enum already restricts the input to
+          // real scene names, so no fuzzy matching is needed here.
+          const currentScene = currentScenes.find((s) => s.name.toLowerCase() === scene.toLowerCase());
+          if (!currentScene) {
+            throw new Error(`Scene "${scene}" not found`);
+          }
+          const { selector } = currentScene;
           classification.entities = [{ entity: 'scene', option: selector, sourceText: scene }];
         }
 

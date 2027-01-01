@@ -14,6 +14,8 @@ async function stopServer() {
 
   this.listening = false;
   this.schemas = null;
+  // Invalidate any schema reload still in flight (see loadSchemas.js).
+  this.schemasGeneration = (this.schemasGeneration || 0) + 1;
 }
 
 module.exports = {

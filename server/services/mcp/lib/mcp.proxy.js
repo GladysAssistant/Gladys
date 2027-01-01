@@ -11,15 +11,39 @@ const logger = require('../../../utils/logger');
  */
 async function proxy(req, res, handler) {
   const mcpHandler = handler || this;
-  if (mcpHandler.schemas === null) {
+
+  const respondNotRunning = () => {
     res.json({
       success: false,
       error: 'MCP server is not running',
     });
+  };
+
+  if (mcpHandler.schemas === null) {
+    respondNotRunning();
     return;
   }
 
   try {
+    // Rebuild the schemas for every request, like the AI chat builds its
+    // tools for each message: scenes, rooms (and devices, users, houses and
+    // areas) created, renamed or deleted after startup must be reflected in
+    // the tool enums, not only device creates/updates. A failed reload must
+    // not take the MCP server down, so keep the last loaded schemas then.
+    try {
+      await mcpHandler.loadSchemas();
+    } catch (e) {
+      logger.warn('MCP: could not reload schemas, keeping the previous ones:', e);
+    }
+
+    // The server may have been stopped while the reload was pending; the
+    // invalidated reload does not restore the schemas, so reject the
+    // request instead of serving it until an explicit restart.
+    if (mcpHandler.schemas === null) {
+      respondNotRunning();
+      return;
+    }
+
     const server = mcpHandler.createServer();
     const transport = new mcpHandler.mcp.StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
