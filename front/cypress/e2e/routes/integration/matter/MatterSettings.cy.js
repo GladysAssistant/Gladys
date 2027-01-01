@@ -192,12 +192,18 @@ describe('Matter settings', () => {
     cy.visit('/dashboard/integration/device/matter/settings');
     cy.contains('[data-cy=matter-node-row]', 'Living room plug').click();
     cy.wait('@getDetails');
+    cy.get('[data-cy=matter-node-network]').should('contain', '-58 dBm');
     cy.waitForWebSocket();
     cy.sendWebSocket({
       type: 'matter.node-status-changed',
       payload: { node_id: '1', status: 'disconnected', available: false, unreachable_device_paths: [] }
     });
     cy.get('[data-cy=matter-node-unavailable]').should('be.visible');
+    // the signal read while it was connected goes away, the rest of the network stays
+    cy.get('[data-cy=matter-node-network]')
+      .should('contain', '192.168.1.20')
+      .and('not.contain', '-58 dBm')
+      .and('not.contain', i18n.integration.matter.node.network.signal);
     // its devices follow
     cy.get('[data-cy=matter-node-gladys-device]').each(row =>
       cy.wrap(row).should('contain', i18n.integration.matter.device.unavailable)
@@ -206,6 +212,109 @@ describe('Matter settings', () => {
       'contain',
       i18n.integration.matter.node.status.offline
     );
+  });
+
+  describe('when its node comes back', () => {
+    const offlineNode = { ...plugNode, is_connected: false, status: 'disconnected', available: false };
+    // read while the node is offline: no signal, no controllers
+    const offlineDetails = {
+      ...plugDetails,
+      status: 'disconnected',
+      available: false,
+      live: false,
+      network: { ...plugDetails.network, rssi: null, signal_quality: null },
+      controllers: null
+    };
+
+    // the answers to the successive reads of the sheet, the last one repeats
+    const answerDetails = replies => {
+      let reads = 0;
+      cy.intercept({ method: 'GET', url: api('/node/1') }, req => {
+        req.reply(replies[Math.min(reads, replies.length - 1)]);
+        reads += 1;
+      }).as('getNodeDetails');
+    };
+    const sendAvailability = available =>
+      cy.sendWebSocket({
+        type: 'matter.node-status-changed',
+        payload: {
+          node_id: '1',
+          status: available ? 'connected' : 'disconnected',
+          available,
+          unreachable_device_paths: []
+        }
+      });
+    const openSheet = node => {
+      cy.intercept({ method: 'GET', url: api('/node?*') }, { body: [node] });
+      cy.visit('/dashboard/integration/device/matter/settings');
+      cy.waitForWebSocket();
+      cy.contains('[data-cy=matter-node-row]', 'Living room plug').click();
+      cy.get('[data-cy=matter-node-sheet]').should('be.visible');
+    };
+
+    it('should read the sheet again', () => {
+      answerDetails([{ body: offlineDetails }, { body: plugDetails }]);
+      openSheet(offlineNode);
+      cy.get('[data-cy=matter-node-unavailable]').should('be.visible');
+      cy.get('[data-cy=matter-node-network]').should('not.contain', 'dBm');
+      sendAvailability(true);
+      cy.get('[data-cy=matter-node-network]').should('contain', '-58 dBm');
+      cy.get('[data-cy=matter-node-controller]').should('have.length', 2);
+      cy.get('[data-cy=matter-node-unavailable]').should('not.exist');
+      cy.get('[data-cy=matter-node-cached]').should('not.exist');
+    });
+
+    it('should not keep an answer prepared while the node was offline', () => {
+      // the first read is still in flight when the node comes back
+      answerDetails([{ body: offlineDetails, delay: 1500 }, { body: plugDetails }]);
+      openSheet(offlineNode);
+      sendAvailability(true);
+      cy.get('[data-cy=matter-node-network]').should('contain', '-58 dBm');
+      cy.get('[data-cy=matter-node-cached]').should('not.exist');
+      cy.get('@getNodeDetails.all').should('have.length', 2);
+    });
+
+    it('should mark the values as the last known until they are read again', () => {
+      answerDetails([
+        { body: plugDetails },
+        { statusCode: 500, body: { status: 500, message: 'Timeout' }, delay: 1500 },
+        { body: plugDetails }
+      ]);
+      openSheet(plugNode);
+      cy.get('[data-cy=matter-node-network]').should('contain', '-58 dBm');
+      cy.get('[data-cy=matter-node-cached]').should('not.exist');
+      cy.wait('@getNodeDetails');
+      sendAvailability(false);
+      cy.get('[data-cy=matter-node-unavailable]').should('be.visible');
+      // the read is slow: the signal read before the outage does not come back meanwhile
+      sendAvailability(true);
+      cy.get('[data-cy=matter-node-unavailable]').should('not.exist');
+      cy.get('[data-cy=matter-node-cached]').should('be.visible');
+      cy.get('[data-cy=matter-node-network]').should('not.contain', 'dBm');
+      // nor once it failed
+      cy.wait('@getNodeDetails');
+      cy.get('[data-cy=matter-node-cached]').should('be.visible');
+      cy.get('[data-cy=matter-node-network]').should('not.contain', 'dBm');
+      // the next read succeeds
+      sendAvailability(false);
+      cy.get('[data-cy=matter-node-unavailable]').should('be.visible');
+      sendAvailability(true);
+      cy.get('[data-cy=matter-node-network]').should('contain', '-58 dBm');
+      cy.get('[data-cy=matter-node-cached]').should('not.exist');
+    });
+
+    it('should not read a closed sheet again', () => {
+      answerDetails([{ body: offlineDetails, delay: 3000 }, { body: plugDetails }]);
+      openSheet(offlineNode);
+      sendAvailability(true);
+      cy.get('[data-cy=matter-node-sheet] [data-cy=sheet-close]').click();
+      cy.get('[data-cy=matter-node-sheet]').should('not.exist');
+      cy.wait('@getNodeDetails');
+      // long enough for a second read to be sent
+      // eslint-disable-next-line cypress/no-unnecessary-waiting
+      cy.wait(500);
+      cy.get('@getNodeDetails.all').should('have.length', 1);
+    });
   });
 
   it('should remove a node from its sheet, with its Gladys devices when asked', () => {
