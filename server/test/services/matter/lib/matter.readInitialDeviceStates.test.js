@@ -91,7 +91,7 @@ describe('Matter.readInitialDeviceStates', () => {
         getMeasuredValueAttribute: fake.resolves(2100),
       },
       [WindowCovering.Complete.id]: {
-        getCurrentPositionLiftPercent100thsAttribute: fake.resolves(5000),
+        getCurrentPositionLiftPercent100thsAttribute: fake.resolves(2000),
       },
       [LevelControl.Complete.id]: {
         getCurrentLevelAttribute: fake.resolves(128),
@@ -194,7 +194,8 @@ describe('Matter.readInitialDeviceStates', () => {
     });
     assert.calledWith(gladys.event.emit, EVENTS.DEVICE.NEW_STATE, {
       device_feature_external_id: `matter:${nodeId}:${devicePath}:${WindowCovering.Complete.id}:position`,
-      state: 50,
+      // 2000 in Matter percent100ths = 20% closed = 80% open in gladys
+      state: 80,
     });
     assert.calledWith(gladys.event.emit, EVENTS.DEVICE.NEW_STATE, {
       device_feature_external_id: `matter:${nodeId}:${devicePath}:${LevelControl.Complete.id}`,
@@ -249,6 +250,31 @@ describe('Matter.readInitialDeviceStates', () => {
       state: 50,
     });
     expect(gladys.event.emit.callCount).to.be.greaterThan(20);
+  });
+
+  it('should round and clamp the initial window covering position', async () => {
+    const windowCovering = {
+      // fractional and out-of-range device values must stay within 0-100
+      getCurrentPositionLiftPercent100thsAttribute: fake((...args) => {
+        windowCovering.calls = (windowCovering.calls || 0) + 1;
+        return windowCovering.calls === 1 ? 2930 : 10500;
+      }),
+    };
+    const device = {
+      getClusterClientById: (id) => (id === WindowCovering.Complete.id ? windowCovering : null),
+    };
+
+    await matterHandler.readInitialDeviceStates(1234n, '1', device);
+    await matterHandler.readInitialDeviceStates(1234n, '1', device);
+
+    assert.calledWith(gladys.event.emit, EVENTS.DEVICE.NEW_STATE, {
+      device_feature_external_id: `matter:1234:1:${WindowCovering.Complete.id}:position`,
+      state: 71,
+    });
+    assert.calledWith(gladys.event.emit, EVENTS.DEVICE.NEW_STATE, {
+      device_feature_external_id: `matter:1234:1:${WindowCovering.Complete.id}:position`,
+      state: 0,
+    });
   });
 
   it('should skip thermostat system mode when it has no Gladys equivalent', async () => {
@@ -485,10 +511,12 @@ describe('Matter.readInitialDeviceStates', () => {
     });
   });
 
-  it('should skip undefined window cover, humidity and thermostat readings', async () => {
+  it('should skip null and undefined window cover, humidity and thermostat readings', async () => {
     const clusterClients = {
       [WindowCovering.Complete.id]: {
-        getCurrentPositionLiftPercent100thsAttribute: fake.resolves(undefined),
+        // CurrentPositionLiftPercent100ths is nullable: a null position is unknown,
+        // not fully open
+        getCurrentPositionLiftPercent100thsAttribute: fake.resolves(null),
       },
       [RelativeHumidityMeasurement.Complete.id]: {
         getMeasuredValueAttribute: fake.resolves(undefined),
