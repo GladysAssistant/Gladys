@@ -7,7 +7,7 @@ import update from 'immutability-helper';
 import BaseEditBox from '../baseEditBox';
 import SelectDeviceFeature from '../../device/SelectDeviceFeature';
 import { HOUSE_VIEW_GALLERY } from './gallery';
-import { resolveHouseViewImage } from './HouseViewBox';
+import { resolveHouseViewImage, resolveHouseViewNightImage } from './HouseViewBox';
 import { prepareImageUpload } from '../../../utils/downscaleImage';
 import { startPinDrag, percentFromPointer, clampPercent } from './pinDrag';
 import { DASHBOARD_BOX_MAX_ITEMS } from '../../../../../server/utils/constants';
@@ -33,28 +33,93 @@ class EditHouseViewBox extends Component {
     this.props.updateBoxConfig(this.props.x, this.props.y, { name: e.target.value });
   };
 
-  selectGalleryImage = key => {
-    this.props.updateBoxConfig(this.props.x, this.props.y, { image: `gallery:${key}` });
+  // The night mode config to merge in: `enabled`, with the first house when the
+  // box has none, since the night image needs a house for its sun.
+  nightModeConfig = enabled => {
+    const config = { night_mode: enabled };
+    if (enabled && !this.props.box.house) {
+      if (this.state.houses) {
+        if (this.state.houses.length > 0) {
+          config.house = this.state.houses[0].selector;
+        }
+      } else {
+        // houses not loaded yet: getHouses picks the first one when they arrive
+        this.houseDefaultPending = true;
+      }
+    }
+    return config;
   };
 
-  uploadImage = async e => {
+  // A new box (no image yet) starts with the night mode on. A box saved
+  // before the night mode existed keeps it off until the user turns it on.
+  withDefaultNightMode = config =>
+    this.props.box.image === undefined && this.props.box.night_mode === undefined
+      ? { ...this.nightModeConfig(true), ...config }
+      : config;
+
+  selectGalleryImage = key => {
+    this.props.updateBoxConfig(this.props.x, this.props.y, this.withDefaultNightMode({ image: `gallery:${key}` }));
+  };
+
+  // `field` is the box key the uploaded asset goes to: `image` or `image_night`.
+  uploadImage = async (field, e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) {
       return;
     }
-    this.setState({ uploading: true, uploadError: false });
+    this.setState({ uploading: field, uploadError: null });
     try {
       const { contentType, data } = await prepareImageUpload(file);
       const { id } = await this.props.httpClient.post(`/api/v1/dashboard_asset/${this.props.homeDashboard.selector}`, {
         content_type: contentType,
         data
       });
-      this.props.updateBoxConfig(this.props.x, this.props.y, { image: `asset:${id}` });
+      // the editor closed during the upload: its coordinates may now hold another box
+      if (this.unmounted) {
+        return;
+      }
+      const config = { [field]: `asset:${id}` };
+      this.props.updateBoxConfig(
+        this.props.x,
+        this.props.y,
+        field === 'image' ? this.withDefaultNightMode(config) : config
+      );
     } catch (err) {
       console.error(err);
-      this.setState({ uploadError: true });
+      this.setState({ uploadError: field });
     }
-    this.setState({ uploading: false });
+    this.setState({ uploading: null });
+  };
+
+  // Turning the night mode off keeps the night image, so turning it back on
+  // restores it.
+  toggleNightMode = e => {
+    this.props.updateBoxConfig(this.props.x, this.props.y, this.nightModeConfig(e.target.checked));
+  };
+
+  removeNightImage = () => {
+    this.props.updateBoxConfig(this.props.x, this.props.y, { image_night: undefined });
+  };
+
+  updateHouse = e => {
+    // the empty option clears the house: an empty string fails the box validation
+    this.houseDefaultPending = false;
+    this.props.updateBoxConfig(this.props.x, this.props.y, { house: e.target.value || undefined });
+  };
+
+  getHouses = async () => {
+    try {
+      const houses = await this.props.httpClient.get('/api/v1/house');
+      this.setState({ houses });
+      // the night mode was turned on in this editor before the houses arrived:
+      // give it its house now, unless the editor closed or a house was picked meanwhile
+      if (this.houseDefaultPending && !this.unmounted && !this.props.box.house && houses.length > 0) {
+        this.props.updateBoxConfig(this.props.x, this.props.y, { house: houses[0].selector });
+      }
+      this.houseDefaultPending = false;
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   refreshImagePreview = async () => {
@@ -64,6 +129,14 @@ class EditHouseViewBox extends Component {
     } catch (e) {
       console.error(e);
     }
+  };
+
+  // loaded on its own, and only with the night mode on: a slow night asset
+  // never holds back the day preview and its controls
+  refreshNightPreview = async () => {
+    const { box } = this.props;
+    const nightImageUrl = box.night_mode ? await resolveHouseViewNightImage(this.props.httpClient, box) : null;
+    this.setState({ nightImageUrl });
   };
 
   addPinOnImage = e => {
@@ -137,16 +210,34 @@ class EditHouseViewBox extends Component {
 
   componentDidMount() {
     this.refreshImagePreview();
+    this.refreshNightPreview();
+    this.getHouses();
+  }
+
+  componentWillUnmount() {
+    this.unmounted = true;
   }
 
   componentDidUpdate(previousProps) {
-    if (previousProps.box.image !== this.props.box.image) {
+    const { box } = this.props;
+    if (previousProps.box.image !== box.image) {
       this.refreshImagePreview();
+    }
+    if (
+      previousProps.box.image !== box.image ||
+      previousProps.box.image_night !== box.image_night ||
+      previousProps.box.night_mode !== box.night_mode
+    ) {
+      this.refreshNightPreview();
     }
   }
 
-  render(props, { imageUrl, uploading, uploadError }) {
+  render(props, { imageUrl, nightImageUrl, houses, uploading, uploadError }) {
     const selectedImage = props.box.image || '';
+    const nightHouse = houses && houses.find(house => house.selector === props.box.house);
+    const isMissing = value => value === null || value === undefined;
+    const nightHouseHasNoCoordinates =
+      nightHouse && (isMissing(nightHouse.latitude) || isMissing(nightHouse.longitude));
     const pins = props.box.pins || [];
     const maxPinsReached = pins.length >= MAX_PINS;
     return (
@@ -177,7 +268,10 @@ class EditHouseViewBox extends Component {
                 })}
                 onClick={() => this.selectGalleryImage(galleryEntry.key)}
               >
-                <img src={galleryEntry.url} alt={galleryEntry.key} />
+                <div class={style.galleryImage}>
+                  <img src={galleryEntry.url} alt={galleryEntry.key} />
+                  {props.box.night_mode && <img class={style.galleryNight} src={galleryEntry.nightUrl} alt="" />}
+                </div>
               </div>
             ))}
           </div>
@@ -190,19 +284,93 @@ class EditHouseViewBox extends Component {
             type="file"
             accept="image/png,image/jpeg,image/webp"
             class="form-control"
-            onChange={this.uploadImage}
+            onChange={e => this.uploadImage('image', e)}
           />
-          {uploading && (
+          {uploading === 'image' && (
             <small class="d-block mt-1">
               <Text id="dashboard.boxes.house-view.uploading" />
             </small>
           )}
-          {uploadError && (
+          {uploadError === 'image' && (
             <div class="alert alert-danger mt-2">
               <Text id="dashboard.boxes.house-view.uploadError" />
             </div>
           )}
         </div>
+        {imageUrl && (
+          <div class="form-group">
+            <label class="form-label">
+              <Text id="dashboard.boxes.house-view.editNightLabel" />
+            </label>
+            <label class="custom-switch d-block">
+              <input
+                type="checkbox"
+                class="custom-switch-input"
+                checked={props.box.night_mode}
+                onClick={this.toggleNightMode}
+              />
+              <span class="custom-switch-indicator" />
+              <span class="custom-switch-description">
+                <Text id="dashboard.boxes.house-view.editNightToggle" />
+              </span>
+            </label>
+          </div>
+        )}
+        {imageUrl && props.box.night_mode && (
+          <div class="form-group">
+            <small class="d-block mb-2">
+              <Text id="dashboard.boxes.house-view.editNightDescription" />
+            </small>
+            {nightImageUrl && (
+              <div class="d-flex align-items-center mb-2">
+                <img class={style.nightPreview} src={nightImageUrl} alt="" />
+                {props.box.image_night && (
+                  <button class="btn btn-sm btn-outline-danger ml-3" onClick={this.removeNightImage}>
+                    <Text id="dashboard.boxes.house-view.editNightRemove" />
+                  </button>
+                )}
+              </div>
+            )}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              class="form-control"
+              onChange={e => this.uploadImage('image_night', e)}
+            />
+            {uploading === 'image_night' && (
+              <small class="d-block mt-1">
+                <Text id="dashboard.boxes.house-view.uploading" />
+              </small>
+            )}
+            {uploadError === 'image_night' && (
+              <div class="alert alert-danger mt-2">
+                <Text id="dashboard.boxes.house-view.uploadError" />
+              </div>
+            )}
+            {houses && (
+              <div class="mt-3">
+                <label class="form-label">
+                  <Text id="dashboard.boxes.house-view.editNightHouseLabel" />
+                </label>
+                <select class="form-control" onChange={this.updateHouse}>
+                  <option value="" selected={!props.box.house}>
+                    -------
+                  </option>
+                  {houses.map(house => (
+                    <option key={house.selector} selected={house.selector === props.box.house} value={house.selector}>
+                      {house.name}
+                    </option>
+                  ))}
+                </select>
+                {nightHouseHasNoCoordinates && (
+                  <div class="alert alert-warning mt-2 mb-0">
+                    <Text id="dashboard.boxes.house-view.nightHouseHasNoCoordinates" />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
         {imageUrl && (
           <div class="form-group">
             <label class="form-label">
