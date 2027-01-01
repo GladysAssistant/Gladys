@@ -520,10 +520,13 @@ async function followExternalSetpoint(changedSelector, newValue) {
     const drives = (candidateConfig) =>
       candidateConfig.pilot_wire_features.includes(changedSelector) ||
       externalUnits(candidateConfig).some((unit) => unit.target_feature === changedSelector);
-    const device = devices.find((candidate) => {
+    const driving = devices.filter((candidate) => {
       const candidateConfig = buildParamsConfig(candidate);
       return candidateConfig && drives(candidateConfig);
     });
+    // Two thermostats may drive one unit (G): the change is for the one running.
+    // Held on a stopped one, the running one wrote its own setpoint back over it.
+    const device = driving.find((candidate) => !isStopped(candidate)) || driving[0];
     if (!device) {
       return;
     }
