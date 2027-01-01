@@ -11,11 +11,16 @@ const logger = require('../../../utils/logger');
  */
 async function proxy(req, res, handler) {
   const mcpHandler = handler || this;
-  if (mcpHandler.schemas === null) {
+
+  const respondNotRunning = () => {
     res.json({
       success: false,
       error: 'MCP server is not running',
     });
+  };
+
+  if (mcpHandler.schemas === null) {
+    respondNotRunning();
     return;
   }
 
@@ -29,6 +34,14 @@ async function proxy(req, res, handler) {
       await mcpHandler.loadSchemas();
     } catch (e) {
       logger.warn('MCP: could not reload schemas, keeping the previous ones:', e);
+    }
+
+    // The server may have been stopped while the reload was pending; the
+    // invalidated reload does not restore the schemas, so reject the
+    // request instead of serving it until an explicit restart.
+    if (mcpHandler.schemas === null) {
+      respondNotRunning();
+      return;
     }
 
     const server = mcpHandler.createServer();

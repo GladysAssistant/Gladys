@@ -164,4 +164,27 @@ describe('handle mcp connection', () => {
     expect(transport.handleRequest.callCount).to.eq(1);
     expect(res.status.callCount).to.eq(0);
   });
+
+  it('should return error when the server stops while reloading schemas', async () => {
+    mcpHandler = {
+      schemas: { resources: [], tools: [] },
+      loadSchemas: stub().callsFake(async () => {
+        mcpHandler.schemas = null;
+      }),
+      createServer: stub(),
+      mcp: {
+        StreamableHTTPServerTransport: fake(),
+      },
+      proxy,
+    };
+
+    await mcpHandler.proxy(req, res);
+
+    expect(mcpHandler.createServer.callCount).to.eq(0);
+    expect(res.json.callCount).to.eq(1);
+    expect(res.json.firstCall.args[0]).to.deep.equal({
+      success: false,
+      error: 'MCP server is not running',
+    });
+  });
 });

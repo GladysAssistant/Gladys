@@ -8,16 +8,25 @@ const { EVENTS } = require('../../../utils/constants');
  * loadSchemas()
  */
 async function loadSchemas() {
+  // stopServer() bumps this generation, so a reload that was still pending
+  // when the server stopped can tell that its result must not be published:
+  // committing it would undo the stop and let later requests through.
+  const generation = this.schemasGeneration || 0;
+
   if (!this.listening) {
     this.gladys.event.on(EVENTS.DEVICE.CREATE, this.reloadCb);
     this.gladys.event.on(EVENTS.DEVICE.UPDATE, this.reloadCb);
     this.listening = true;
   }
 
-  this.schemas = {
+  const schemas = {
     resources: await this.getAllResources(),
     tools: await this.getAllTools(),
   };
+
+  if ((this.schemasGeneration || 0) === generation) {
+    this.schemas = schemas;
+  }
 }
 
 module.exports = {

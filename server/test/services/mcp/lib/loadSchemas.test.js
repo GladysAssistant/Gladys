@@ -3,6 +3,7 @@ const sinon = require('sinon').createSandbox();
 
 const { stub, fake } = sinon;
 const { loadSchemas } = require('../../../../services/mcp/lib/loadSchemas');
+const { stopServer } = require('../../../../services/mcp/lib/stopServer');
 
 describe('Load schemas', () => {
   let mcpHandler;
@@ -34,8 +35,9 @@ describe('Load schemas', () => {
       getAllResources: stub().resolves(resources),
       getAllTools: stub().resolves(tools),
       schemas: null,
+      schemasGeneration: 0,
       listening: false,
-      gladys: { event: { on: stub() } },
+      gladys: { event: { on: stub(), removeListener: stub() } },
     };
   });
 
@@ -84,5 +86,25 @@ describe('Load schemas', () => {
     expect(mcpHandler.getAllResources.callCount).to.eq(2);
     expect(mcpHandler.getAllTools.callCount).to.eq(1);
     expect(mcpHandler.schemas).to.deep.equal({ resources, tools: newTools });
+  });
+
+  it('should not publish schemas from a reload that was pending when the server stopped', async () => {
+    await mcpHandler.loadSchemas();
+    expect(mcpHandler.schemas).to.deep.equal({ resources, tools });
+
+    let resolveResources;
+    mcpHandler.getAllResources = stub().returns(
+      new Promise((resolve) => {
+        resolveResources = resolve;
+      }),
+    );
+
+    const pendingReload = mcpHandler.loadSchemas();
+    await stopServer.call(mcpHandler);
+    resolveResources(resources);
+    await pendingReload;
+
+    expect(mcpHandler.schemas).to.eq(null);
+    expect(mcpHandler.listening).to.eq(false);
   });
 });
