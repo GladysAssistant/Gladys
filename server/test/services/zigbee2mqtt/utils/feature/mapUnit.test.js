@@ -23,6 +23,8 @@ describe('zigbee2mqtt mapUnit', () => {
     { input: 'min', expected: DEVICE_FEATURE_UNITS.MINUTES },
     { input: 'm³/h', expected: DEVICE_FEATURE_UNITS.CUBIC_METER_PER_HOUR },
     { input: 'm³/s', expected: DEVICE_FEATURE_UNITS.CUBIC_METER_PER_SECOND },
+    { input: 'L/h', expected: DEVICE_FEATURE_UNITS.CUBIC_METER_PER_HOUR },
+    { input: 'm³', expected: DEVICE_FEATURE_UNITS.CUBIC_METER },
   ];
 
   values.forEach((value) => {

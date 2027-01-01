@@ -1,0 +1,234 @@
+{
+  "name": "TS0601_water_meter device",
+  "mqttDevice": {
+    "definition": {
+      "description": "Ultrasonic water meter",
+      "exposes": [
+        {
+          "name": "water_consumed",
+          "label": "Water consumed",
+          "access": 1,
+          "type": "numeric",
+          "property": "water_consumed",
+          "description": "Total water consumption",
+          "unit": "m³",
+          "value_min": 0,
+          "value_step": 0.001
+        },
+        {
+          "name": "month_consumption",
+          "label": "Month consumption",
+          "access": 1,
+          "type": "numeric",
+          "property": "month_consumption",
+          "description": "Monthly water consumption",
+          "unit": "m³",
+          "value_min": 0,
+          "value_step": 0.001
+        },
+        {
+          "name": "daily_consumption",
+          "label": "Daily consumption",
+          "access": 1,
+          "type": "numeric",
+          "property": "daily_consumption",
+          "description": "Daily water consumption",
+          "unit": "m³",
+          "value_min": 0,
+          "value_step": 0.001
+        },
+        {
+          "name": "flow_rate",
+          "label": "Flow rate",
+          "access": 1,
+          "type": "numeric",
+          "property": "flow_rate",
+          "description": "Instantaneous flow rate",
+          "unit": "m³/h",
+          "value_min": 0,
+          "value_step": 0.001
+        },
+        {
+          "name": "reverse_water_consumed",
+          "label": "Reverse water consumed",
+          "access": 1,
+          "type": "numeric",
+          "property": "reverse_water_consumed",
+          "description": "Reverse water consumption",
+          "unit": "m³",
+          "value_min": 0,
+          "value_step": 0.001
+        },
+        {
+          "name": "report_period",
+          "label": "Report period",
+          "access": 3,
+          "type": "enum",
+          "property": "report_period",
+          "description": "Report period",
+          "values": ["1h", "2h", "3h", "4h", "6h", "8h", "12h", "24h"]
+        },
+        {
+          "name": "meter_id",
+          "label": "Meter id",
+          "access": 1,
+          "type": "text",
+          "property": "meter_id",
+          "description": "Meter identification number"
+        },
+        {
+          "name": "temperature",
+          "label": "Temperature",
+          "access": 1,
+          "type": "numeric",
+          "property": "temperature",
+          "description": "Measured temperature value",
+          "unit": "°C"
+        },
+        {
+          "name": "voltage",
+          "label": "Voltage",
+          "access": 1,
+          "type": "numeric",
+          "property": "voltage",
+          "description": "Voltage of the battery in millivolts",
+          "unit": "mV",
+          "category": "diagnostic"
+        },
+        {
+          "name": "faults",
+          "label": "Faults",
+          "access": 1,
+          "type": "text",
+          "property": "faults",
+          "description": "Active fault status"
+        }
+      ],
+      "model": "TS0601_water_meter",
+      "options": [],
+      "supports_ota": false,
+      "vendor": "Tuya"
+    },
+    "friendly_name": "TS0601_water_meter device"
+  },
+  "gladysDevice": {
+    "name": "TS0601_water_meter device",
+    "model": "TS0601_water_meter",
+    "external_id": "zigbee2mqtt:TS0601_water_meter device",
+    "features": [
+      {
+        "read_only": true,
+        "has_feedback": false,
+        "min": 0,
+        "max": 1000000000,
+        "category": "volume-sensor",
+        "type": "decimal",
+        "unit": "cubicmeter",
+        "name": "Water consumed",
+        "external_id": "zigbee2mqtt:TS0601_water_meter device:volume-sensor:decimal:water_consumed",
+        "selector": "zigbee2mqtt-ts0601-water-meter-device-volume-sensor-decimal-water-consumed"
+      },
+      {
+        "read_only": true,
+        "has_feedback": false,
+        "min": 0,
+        "max": 1000000000,
+        "category": "volume-sensor",
+        "type": "decimal",
+        "unit": "cubicmeter",
+        "name": "Month consumption",
+        "external_id": "zigbee2mqtt:TS0601_water_meter device:volume-sensor:decimal:month_consumption",
+        "selector": "zigbee2mqtt-ts0601-water-meter-device-volume-sensor-decimal-month-consumption"
+      },
+      {
+        "read_only": true,
+        "has_feedback": false,
+        "min": 0,
+        "max": 1000000000,
+        "category": "volume-sensor",
+        "type": "decimal",
+        "unit": "cubicmeter",
+        "name": "Daily consumption",
+        "external_id": "zigbee2mqtt:TS0601_water_meter device:volume-sensor:decimal:daily_consumption",
+        "selector": "zigbee2mqtt-ts0601-water-meter-device-volume-sensor-decimal-daily-consumption"
+      },
+      {
+        "read_only": true,
+        "has_feedback": false,
+        "min": 0,
+        "max": 100,
+        "category": "flow-sensor",
+        "type": "decimal",
+        "unit": "cubic-meter-per-hour",
+        "name": "Flow rate",
+        "external_id": "zigbee2mqtt:TS0601_water_meter device:flow-sensor:decimal:flow_rate",
+        "selector": "zigbee2mqtt-ts0601-water-meter-device-flow-sensor-decimal-flow-rate"
+      },
+      {
+        "read_only": true,
+        "has_feedback": false,
+        "min": 0,
+        "max": 1000000000,
+        "category": "volume-sensor",
+        "type": "decimal",
+        "unit": "cubicmeter",
+        "name": "Reverse water consumed",
+        "external_id": "zigbee2mqtt:TS0601_water_meter device:volume-sensor:decimal:reverse_water_consumed",
+        "selector": "zigbee2mqtt-ts0601-water-meter-device-volume-sensor-decimal-reverse-water-consumed"
+      },
+      {
+        "read_only": true,
+        "has_feedback": false,
+        "min": -100,
+        "max": 150,
+        "category": "temperature-sensor",
+        "type": "decimal",
+        "unit": "celsius",
+        "name": "Temperature",
+        "external_id": "zigbee2mqtt:TS0601_water_meter device:temperature-sensor:decimal:temperature",
+        "selector": "zigbee2mqtt-ts0601-water-meter-device-temperature-sensor-decimal-temperature"
+      },
+      {
+        "read_only": true,
+        "has_feedback": false,
+        "min": 0,
+        "max": 10000,
+        "category": "switch",
+        "type": "voltage",
+        "unit": "millivolt",
+        "name": "Voltage",
+        "external_id": "zigbee2mqtt:TS0601_water_meter device:switch:voltage:voltage",
+        "selector": "zigbee2mqtt-ts0601-water-meter-device-switch-voltage-voltage"
+      }
+    ],
+    "should_poll": false,
+    "service_id": "a4c859f0-32d2-46b7-8f5a-3285960f498a"
+  },
+  "values": [
+    {
+      "internal": 12.345,
+      "external": 12.345,
+      "property": "water_consumed"
+    },
+    {
+      "internal": 3.21,
+      "external": 3.21,
+      "property": "month_consumption"
+    },
+    {
+      "internal": 0.123,
+      "external": 0.123,
+      "property": "daily_consumption"
+    },
+    {
+      "internal": 0.36,
+      "external": 0.36,
+      "property": "flow_rate"
+    },
+    {
+      "internal": 0.002,
+      "external": 0.002,
+      "property": "reverse_water_consumed"
+    }
+  ]
+}
