@@ -153,47 +153,100 @@ const sceneTags = [{ name: 'Comfort' }, { name: 'Energy' }, { name: 'Security' }
 
 // --- Calendar ------------------------------------------------------------
 
+// Tony's calendars, one of Pepper's shared with the house, and the public
+// holidays: the legend groups them by owner and says where each comes from.
+const [tony, pepper] = USERS;
 const calendars = [
   {
     id: uuid('calendar-family'),
     name: 'Family',
     selector: 'family',
     color: '#5f6ac4',
-    external_id: 'family'
+    external_id: 'family',
+    user_id: tony.id,
+    shared: true,
+    type: 'CALDAV'
   },
   {
     id: uuid('calendar-work'),
     name: 'Work',
     selector: 'work',
     color: '#f1c40f',
-    external_id: 'work'
+    external_id: 'work',
+    user_id: tony.id,
+    shared: false,
+    type: 'CALDAV'
+  },
+  {
+    id: uuid('calendar-holidays'),
+    name: 'Public holidays',
+    selector: 'public-holidays',
+    color: '#64a6e0',
+    external_id: 'public-holidays',
+    user_id: tony.id,
+    shared: true,
+    type: 'WEBCAL'
+  },
+  {
+    id: uuid('calendar-pepper'),
+    name: 'Personal',
+    selector: 'pepper-personal',
+    color: '#d6336c',
+    external_id: 'pepper-personal',
+    user_id: pepper.id,
+    shared: true,
+    type: 'CALDAV'
   }
 ];
+const [family, work, holidays, pepperPersonal] = calendars;
 
-const event = (name, calendar, startDay, startHour, durationHours) => {
+const calendarEvent = (name, calendar, start, end, extra = {}) => ({
+  id: uuid(`event-${name}-${start.format('YYYY-MM-DD')}`),
+  name,
+  selector: `event-${calendar.selector}-${start.valueOf()}`,
+  calendar_id: calendar.id,
+  calendar: { name: calendar.name, selector: calendar.selector },
+  start: start.toISOString(),
+  end: end.toISOString(),
+  full_day: false,
+  ...extra
+});
+
+const event = (name, calendar, startDay, startHour, durationHours, extra) => {
   const start = dayjs()
     .startOf('week')
     .add(startDay, 'day')
     .add(startHour, 'hour');
-  return {
-    id: uuid(`event-${name}-${startDay}`),
-    name,
-    selector: `event-${startDay}-${startHour}`,
-    calendar_id: calendar.id,
-    calendar,
-    start: start.toISOString(),
-    end: start.add(durationHours, 'hour').toISOString(),
-    full_day: false
-  };
+  return calendarEvent(name, calendar, start, start.add(durationHours, 'hour'), extra);
 };
 
+// full-day events end at the midnight after their last day
+const fullDayEvent = (name, calendar, startDay, days) => {
+  const start = dayjs()
+    .startOf('week')
+    .add(startDay, 'day');
+  return calendarEvent(name, calendar, start, start.add(days, 'day'), { full_day: true });
+};
+
+// around the time of the visit: one meeting already over, one in progress
+const now = dayjs().startOf('minute');
+
 const calendarEvents = [
-  event('Yoga class', calendars[0], 1, 19, 1),
-  event('Team meeting', calendars[1], 2, 10, 1),
-  event('Dentist', calendars[0], 3, 15, 1),
-  event('Dinner with Pepper', calendars[0], 5, 20, 2),
-  event('Sprint review', calendars[1], 4, 14, 2),
-  event('Swimming pool', calendars[0], 6, 11, 2)
+  event('Yoga class', family, 1, 19, 1),
+  event('Team meeting', work, 2, 10, 1, { location: 'Stark Tower' }),
+  event('Dentist', family, 3, 15, 1),
+  event('Dinner with Pepper', family, 5, 20, 2),
+  event('Sprint review', work, 4, 14, 2),
+  event('Swimming pool', family, 6, 11, 2),
+  event('Morning run', pepperPersonal, 2, 7, 1),
+  event('Board meeting', pepperPersonal, 4, 9, 3, { location: 'Stark Tower', description: 'Quarterly results' }),
+  calendarEvent('Design review', work, now.subtract(4, 'hour'), now.subtract(3, 'hour')),
+  calendarEvent('Suit fitting', work, now.subtract(40, 'minute'), now.add(50, 'minute'), {
+    location: 'Malibu',
+    description: 'Mark 85, last adjustments'
+  }),
+  fullDayEvent('Business trip', pepperPersonal, 9, 3),
+  fullDayEvent('Bank holiday', holidays, 8, 1)
 ];
 
 // --- Chat ----------------------------------------------------------------
