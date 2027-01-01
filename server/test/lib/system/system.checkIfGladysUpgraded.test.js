@@ -284,4 +284,32 @@ describe('system.checkIfGladysUpgraded', () => {
     // Verify version was still saved despite the error
     assert.calledOnceWithExactly(variableSetValueStub, SYSTEM_VARIABLE_NAMES.GLADYS_VERSION, currentVersion);
   });
+
+  it('should send the upgrade message in English to an admin whose language has no brain answers', async () => {
+    const japaneseAdmin = {
+      id: '3b0d5f4e-8a3c-4f0e-9f57-1c2a6f1d9b21',
+      language: 'ja',
+      selector: 'japanese-admin',
+      role: USER_ROLE.ADMIN,
+    };
+    variableGetValueStub.resolves(previousVersion);
+    userGetByRoleStub.resolves([japaneseAdmin, frenchAdmin]);
+    brainGetReplyStub.withArgs('ja').throws(new Error('No answer'));
+    brainGetReplyStub.returns('Upgrade message');
+    system.gladysVersion = currentVersion;
+
+    const gateway = {
+      getLatestGladysVersion: gatewayGetLatestGladysVersionStub,
+    };
+
+    await system.checkIfGladysUpgraded(gateway, 0);
+
+    assert.calledWith(brainGetReplyStub, 'en', 'gladys-upgraded.success', {
+      previousGladysVersion: previousVersion,
+      gladysVersion: currentVersion,
+    });
+    assert.calledWith(messageSendSystemMessageStub, japaneseAdmin.selector, 'Upgrade message');
+    assert.calledWith(messageSendSystemMessageStub, frenchAdmin.selector, 'Upgrade message');
+    assert.calledOnceWithExactly(variableSetValueStub, SYSTEM_VARIABLE_NAMES.GLADYS_VERSION, currentVersion);
+  });
 });

@@ -144,6 +144,9 @@ const Profile = ({ children, ...props }) => {
           <option value="es">
             <Text id="profile.spanish" />
           </option>
+          <option value="ja">
+            <Text id="profile.japanese" />
+          </option>
         </select>
       </div>
       {!props.disableRole && (

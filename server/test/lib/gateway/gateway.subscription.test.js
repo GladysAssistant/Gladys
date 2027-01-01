@@ -194,6 +194,24 @@ describe('gateway subscription lock', () => {
       expect(gateway.subscriptionActive).to.equal(false);
       assert.calledOnce(variable.setValue);
     });
+
+    it('should notify in English an admin whose language has no brain answers', async () => {
+      user.getByRole = fake.resolves([
+        { selector: 'tony', language: 'ja' },
+        { selector: 'pepper', language: 'fr' },
+      ]);
+      brain.getReply = sinon.stub();
+      brain.getReply.withArgs('ja').throws(new Error('No answer'));
+      brain.getReply.returns('Payment required!');
+
+      await gateway.setSubscriptionActive(false);
+
+      assert.calledWith(brain.getReply, 'en', 'gateway.payment-required');
+      assert.calledWith(message.sendSystemMessage, 'tony', 'Payment required!', null, { messageType: 'notification' });
+      assert.calledWith(message.sendSystemMessage, 'pepper', 'Payment required!', null, {
+        messageType: 'notification',
+      });
+    });
   });
 
   describe('throwIfPaymentRequired', () => {
