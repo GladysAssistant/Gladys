@@ -265,6 +265,7 @@ function createActions(store) {
           thermostatEditStateFeature: getParam('THERMOSTAT_STATE_FEATURE') || '',
           thermostatEditModeFeature: getParam('THERMOSTAT_MODE_FEATURE') || '',
           thermostatEditPowerFeature: getParam('THERMOSTAT_POWER_FEATURE') || '',
+          thermostatEditRelayFeature: getParam('THERMOSTAT_RELAY_FEATURE') || '',
           thermostatEditWindowFeatures: parseSelectorList(getParam('THERMOSTAT_WINDOW_FEATURE')),
           // A thermostat saved before the delay existed has none: the server
           // waits its default minute, which is what the field shows.
@@ -314,6 +315,15 @@ function createActions(store) {
         Object.assign(next, { thermostatEditMode: 'heating' }, carriedPresets(state, 'cooling', 'heating'));
       }
       store.setState(next);
+    },
+
+    // The relay and the power are two different questions — heat now, or in
+    // service at all — and one switch cannot answer both: picking it for one
+    // takes it out of the other (spec A.0.4).
+    updateThermostatExternalSwitch(state, field, value) {
+      const other =
+        field === 'thermostatEditRelayFeature' ? 'thermostatEditPowerFeature' : 'thermostatEditRelayFeature';
+      store.setState(value && state[other] === value ? { [field]: value, [other]: '' } : { [field]: value });
     },
 
     // The order a preset sends a pilot-wire heater that regulates itself.
@@ -397,7 +407,10 @@ function createActions(store) {
         // A pilot wire is regulated on hysteresis only: a TPI saved before it was
         // picked would be offered nowhere in the form and ignored by the loop.
         const pickedControlType = state.thermostatEditControlType || 'hysteresis';
-        const controlType = pilotWireFeature && pickedControlType === 'tpi' ? 'hysteresis' : pickedControlType;
+        // So is a heating relay: TPI would start a stove again every cycle.
+        const relayFeature = isExternalThermostat ? state.thermostatEditRelayFeature || '' : '';
+        const controlType =
+          (pilotWireFeature || relayFeature) && pickedControlType === 'tpi' ? 'hysteresis' : pickedControlType;
         // A heater is driven by one actuator or the other, never both: the form
         // clears one when the other is picked, and the save holds to it for a
         // device that already carried both.
@@ -412,8 +425,9 @@ function createActions(store) {
         const presetEco = String(toNumber(state.thermostatEditPresetEco, 18));
         const presetNight = String(toNumber(state.thermostatEditPresetNight, 17));
         const presetComfort = String(toNumber(state.thermostatEditPresetComfort, 21));
-        const hysteresisStart = toNumber(state.thermostatEditHysteresisStart, 0.5);
-        const hysteresisStop = toNumber(state.thermostatEditHysteresisStop, 0.5);
+        // There is no form submit, so the inputs' own minimum never applies.
+        const hysteresisStart = Math.max(0, toNumber(state.thermostatEditHysteresisStart, 0.5));
+        const hysteresisStop = Math.max(0, toNumber(state.thermostatEditHysteresisStop, 0.5));
         const tpiCycleTime = toInt(state.thermostatEditTpiCycleTime, 30);
         const tpiProportionalBand = toNumber(state.thermostatEditTpiProportionalBand, 2);
         const manualDuration = toInt(state.thermostatEditManualDuration, 30);
@@ -452,6 +466,13 @@ function createActions(store) {
               virtual: 'incompleteVirtual'
             }[thermostatType]
           });
+          return;
+        }
+
+        // Gladys switches the heating relay on the room sensor: without one, it
+        // would stay off for ever and nothing would say why (spec A.0.4).
+        if (relayFeature && !temperatureFeature) {
+          store.setState({ thermostatCreateStatus: RequestStatus.Error, thermostatEditError: 'incompleteRelay' });
           return;
         }
 
@@ -565,6 +586,7 @@ function createActions(store) {
               name: 'THERMOSTAT_POWER_FEATURE',
               value: isExternalThermostat ? state.thermostatEditPowerFeature || '' : ''
             },
+            { name: 'THERMOSTAT_RELAY_FEATURE', value: relayFeature },
             { name: 'THERMOSTAT_WINDOW_FEATURE', value: windowFeature },
             { name: 'THERMOSTAT_WINDOW_DELAY', value: String(windowDelay) },
             { name: 'THERMOSTAT_PRESET_FROST', value: presetFrost },
@@ -636,6 +658,7 @@ function createActions(store) {
           thermostatEditStateFeature: '',
           thermostatEditModeFeature: '',
           thermostatEditPowerFeature: '',
+          thermostatEditRelayFeature: '',
           thermostatEditWindowFeatures: [],
           thermostatEditWindowDelay: '60',
           thermostatEditShowAllRooms: false,

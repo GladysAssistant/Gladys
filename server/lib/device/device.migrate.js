@@ -28,6 +28,7 @@ const FEATURE_PARAM_NAMES = [
   'THERMOSTAT_STATE_FEATURE',
   'THERMOSTAT_MODE_FEATURE',
   'THERMOSTAT_POWER_FEATURE',
+  'THERMOSTAT_RELAY_FEATURE',
 ];
 // Of those, the params that may name several features as a JSON array
 // (docs/specs/thermostat.md A.1.1): several windows, several temperature probes.

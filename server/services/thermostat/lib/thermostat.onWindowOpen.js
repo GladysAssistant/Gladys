@@ -650,9 +650,12 @@ async function onExternalPowerChanged(changedSelector, newValue) {
       return;
     }
     const devices = await this.gladys.device.get({ service: 'thermostat' });
-    const driven = devices.filter((device) =>
-      device.params.some((param) => param.name === 'THERMOSTAT_POWER_FEATURE' && param.value === changedSelector),
-    );
+    // Read from the config, not from the raw param: a switch that is also the
+    // heating relay is not the power (A.0.4), and its cycles are no stop.
+    const driven = devices.filter((device) => {
+      const config = buildParamsConfig(device);
+      return config !== null && config.power_feature === changedSelector;
+    });
     // A unit switched on starts the thermostats it stopped itself, never one
     // stopped from Gladys: a heating thermostat stopped for the season would
     // otherwise start on every remote press, and fight the cooling one for the

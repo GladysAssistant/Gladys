@@ -62,6 +62,17 @@ Two thermostats may drive one unit, one per mode or one per setpoint of a revers
 
 In the edit form, picking an `air-conditioning` target pre-fills the mode and the power with the features of the same device when the fields are empty, and picking the setpoint of another device drops a mode or a power that belongs to the previous one. With an `air-conditioning` setpoint and no power, the form warns that nothing will stop the unit; it does not refuse the save.
 
+### A.0.4 A separate heating relay
+
+A wall thermostat is not always wired to the heater: a Zigbee panel in the hallway, and a relay on the dry contact of a pellet stove. The panel holds the setpoint and reports the temperature, but nothing switches the relay. `THERMOSTAT_RELAY_FEATURE` names that relay, a writable `binary` of the `switch` or `air-conditioning` category, and Gladys regulates it as it regulates the switch of a virtual thermostat (C.2), on `THERMOSTAT_TEMPERATURE_FEATURE`. The setpoint stays the real device's: its dial is held as anywhere else (C.0.1).
+
+- **Hysteresis only, never TPI**: the relay starts a pellet stove or a boiler, and starting it again every cycle wears its igniter out. The form does not offer TPI, and the server ignores it.
+- **It is not the power** (A.0.3), which says whether the unit is in service and stays on in a warm room. One feature cannot be both: named by the two params, it is the relay.
+- **The setpoint compared** is the one in force — the hold's or the preset's — and, when neither names one, the one the real device carries.
+- **Every stop opens it first**: thermostat stopped, `off` point, window open. So does the absence of any temperature, unlike a virtual thermostat, whose switch is then left alone.
+- **A relay let go is opened**: the thermostat deleted, or saved without it — unless a thermostat, this one included, still drives it. A write that fails is retried after each pass.
+- With no `THERMOSTAT_STATE_FEATURE`, the widget reads the relay to show whether the equipment runs.
+
 ### A.1 Configuration lives on the device
 
 Everything the control loop needs is a `THERMOSTAT_*` device param:
@@ -69,7 +80,7 @@ Everything the control loop needs is a `THERMOSTAT_*` device param:
 | Param                                              | Meaning                                                                                                                                                                                                                 |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `THERMOSTAT_TYPE`                                  | `virtual`, `external` or `pilot-wire`; absent means `virtual`; `external` with a pilot wire reads `pilot-wire`                                                                                                          |
-| `THERMOSTAT_TEMPERATURE_FEATURE`                   | the sensor(s) the loop regulates on (virtual); displayed only (external, pilot-wire). One or several (A.1.1): the loop uses their **average**                                                                           |
+| `THERMOSTAT_TEMPERATURE_FEATURE`                   | the sensor(s) the loop regulates on (virtual); displayed only (external with no relay, pilot-wire). One or several (A.1.1): the loop uses their **average**                                                                           |
 | `THERMOSTAT_HUMIDITY_FEATURE`                      | optional, displayed only                                                                                                                                                                                                |
 | `THERMOSTAT_SWITCH_FEATURE`                        | **virtual only** — the actuator the loop drives                                                                                                                                                                         |
 | `THERMOSTAT_PILOT_WIRE_FEATURE`                    | **virtual or pilot-wire** — a writable `heater` / `pilot-wire-mode` feature, driven by an order (C.1.1)                                                                                                                 |
@@ -79,6 +90,7 @@ Everything the control loop needs is a `THERMOSTAT_*` device param:
 | `THERMOSTAT_STATE_FEATURE`                         | **external only**, optional — `operating-state` or a binary boiler contact, read to show whether the equipment runs                                                                                                     |
 | `THERMOSTAT_MODE_FEATURE`                          | **external only**, optional — the real device's operating mode, if it has one: `thermostat`/`mode` or `air-conditioning`/`mode` (A.0.3)                                                                                 |
 | `THERMOSTAT_POWER_FEATURE`                         | **external only**, optional — the real device's power, a writable `air-conditioning` or `switch` `binary`: `0` to stop it, `1` to start it (A.0.3, C.0)                                                                 |
+| `THERMOSTAT_RELAY_FEATURE`                         | **external only**, optional — a separate relay Gladys regulates on the temperature sensor(s), a writable `switch` or `air-conditioning` `binary` (A.0.4) |
 | `THERMOSTAT_WINDOW_FEATURE`                        | optional opening sensor(s); one or several (A.1.1). **Any** of them open cuts the switch (virtual) or stops the real thermostat (external) — whatever the mode, so a running air conditioner is suspended like a heater |
 | `THERMOSTAT_WINDOW_DELAY`                          | how long an opening sensor has to stay open before the heating is suspended, in seconds, from `0` to `3600`; `60` when absent, `0` cuts at once (C, step 1)                                                             |
 | `THERMOSTAT_MODE`                                  | `heating` or `cooling`                                                                                                                                                                                                  |
@@ -102,7 +114,7 @@ A room has several windows, an open-plan floor is one volume for two rooms, and 
 
 **Windows: any open stops.** The heating is suspended as soon as one listed sensor has read `0` for `THERMOSTAT_WINDOW_DELAY` seconds (C, step 1), each sensor counting from its own opening, and resumes only when all are closed. A sensor that cannot be read is ignored — it is not taken as open.
 
-**Temperature: the average.** The loop regulates on the arithmetic mean of the listed sensors that carry a value, each converted into the thermostat's unit first (C.3). A sensor with no value is left out; when none has a value, the pass makes no switch decision. A sensor whose last report is more than an hour old is left out too while a fresher one reports; when every sensor is that old they are all kept. The widget displays the same mean.
+**Temperature: the average.** The loop regulates on the arithmetic mean of the listed sensors that carry a value, each converted into the thermostat's unit first (C.3). A sensor with no value is left out; when none has a value, the pass makes no switch decision, but opens a heating relay (A.0.4). A sensor whose last report is more than an hour old is left out too while a fresher one reports; when every sensor is that old they are all kept. The widget displays the same mean.
 
 A pilot-wire heater Gladys regulates (C.1.1) reads its room the same way.
 
@@ -111,7 +123,7 @@ A pilot-wire heater Gladys regulates (C.1.1) reads its room the same way.
 - Which schedule a thermostat follows is **not** a param: it is a relation, held by `t_thermostat_schedule_device` (E.1).
 - `createDevice` accepts only the params above plus the thermostat's own features (B.3); anything else in the request body is dropped. Every field the edit form offers is in that list.
 - **The state features are named after the device's `external_id`, never its selector** (`<external_id>:active-preset`…): the selector does not exist yet on the first save, and a feature renamed between two saves is deleted and recreated, losing its value, its history and the scenes written against it.
-- On an external device `createDevice` keeps only the features of B.3 and refuses a payload with no `THERMOSTAT_TARGET_FEATURE`. Switching a device back to `virtual` clears the external params (target, state, mode, power). The hysteresis, TPI and switch params are meaningless on an external device and the edit form hides them.
+- On an external device `createDevice` keeps only the features of B.3 and refuses a payload with no `THERMOSTAT_TARGET_FEATURE`, or with a relay and no temperature sensor. Switching a device back to `virtual` clears the external params (target, state, mode, power, relay). The switch param is meaningless on an external device, and so are the TPI ones, and the hysteresis ones without a relay (A.0.4): the edit form hides them.
 - The `*_FEATURE` params name a feature of another device by its selector. Migrating that device to a replacement integration rewrites them to the destination feature (`device-migration.md` B.3); inside a list only the migrated entry is replaced, in place.
 - The defaults live in `server/utils/thermostatConstants.js`, shared by the regulation loop, the widget and the edit form, so a device saved without a param is regulated exactly as the form displayed it. The preset temperatures default by use: frost 7, away 16, night 17, eco 18 and comfort 21 °C in heating; 30, 28, 25, 26 and 24 °C in cooling.
 
@@ -206,13 +218,13 @@ The service ticks every 60 s and regulates every thermostat device in parallel; 
 
 1. **Window open** — if **any** configured window sensor has read `0` for `THERMOSTAT_WINDOW_DELAY` seconds (A.1.1), the pass stops after suspending the heating: the switch is cut or the pilot-wire heater is sent `FROST_PROTECTION` (virtual, C.1.1), or the device is stopped through the stop path of C.0 (external). Until the delay has run out, the thermostat regulates as if the window were closed. A `NEW_STATE` listener applies the same cut without waiting for the next tick — at once with a delay of `0`, otherwise through a pass run when the delay ends — on every kind of thermostat, through the same path. The count runs from the **opening**, recorded in memory by the listener — not from the feature's `last_value_changed`, which moves on every report; a sensor found open with no opening recorded (after a restart) is taken as open since its `last_value_changed`. A press on a pilot-wire module, or an air conditioner switched on from its remote during an `off` point, is only refused once a window has suspended the heating. The widget shows its "window open" banner on the same delay.
 2. **Manual hold** — if a hold is armed and has not expired, the loop regulates on the held setpoint. On expiry it clears the hold, writes `schedule` back on the `preset` feature and falls through to the schedule.
-3. **Target preset** — when the `preset` feature reads `schedule`, the last transition point at or before now, broadcast to the dashboards without being written on the feature (E.3); otherwise the preset the feature carries. With the feature on `schedule` and **no point in force** — no schedule followed, or one with no point — the thermostat keeps the setpoint it has: a virtual one regulates on its setpoint feature, nothing is written to an external one.
+3. **Target preset** — when the `preset` feature reads `schedule`, the last transition point at or before now, broadcast to the dashboards without being written on the feature (E.3); otherwise the preset the feature carries. With the feature on `schedule` and **no point in force** — no schedule followed, or one with no point — the thermostat keeps the setpoint it has: a virtual one regulates on its setpoint feature, no setpoint is written to an external one, whose separate relay follows the one it carries (A.0.4).
 4. **Setpoint** — on a virtual thermostat, saved on this service's own `target-temperature` feature when it changed, alongside `operating-state`. On an external one, **written onto the real device** through the core, which routes it to the owning integration, preceded by its **power** and then its **mode** when the device exposes them (C.0). A `pilot-wire` thermostat stops here too: it is handed the preset's order and regulates alone (C.1.1).
-5. **Actuator** — **virtual only**: the switch, actuated only when its state differs from the computed one, or a pilot-wire heater Gladys regulates, sent comfort or its standby order on the same hysteresis — never TPI (C.1.1).
+5. **Actuator** — **virtual**, or the separate relay of an external one (A.0.4): the switch, actuated only when its state differs from the computed one, or a pilot-wire heater Gladys regulates, sent comfort or its standby order on the same hysteresis — never TPI (C.1.1).
 
 ### C.0 An external thermostat stops at step 4
 
-There is no step 5, and no hysteresis or TPI computation: the real thermostat runs its own heuristic off the setpoint it was given, and a second control loop would fight it. This is the entire difference between a virtual and an external thermostat.
+Unless it has a separate relay (A.0.4), there is no step 5, and no hysteresis or TPI computation: the real thermostat runs its own heuristic off the setpoint it was given, and a second control loop would fight it. This is the entire difference between a virtual and an external thermostat.
 
 Stopping has no setpoint of its own. On an external device it is expressed by what the device has:
 
@@ -331,10 +343,10 @@ The detection is the one of C.0.1, keyed by the pilot-wire selector: the two mar
 
 ### C.2 Hysteresis and TPI
 
-**Virtual thermostats only** — see C.0.
+**Virtual thermostats, and the separate relay of an external one** (A.0.4) — see C.0.
 
 - **Hysteresis** (default): heat below `setpoint - hysteresis_start`, stop above `setpoint + hysteresis_stop`, hold the current state in between. Both values are temperature **differences**, so converting a thermostat to Fahrenheit scales them by 9/5 with **no** 32° offset.
-- **TPI**: the switch is on for a fraction of each cycle proportional to the error within the proportional band. Heating only — cooling always falls back to hysteresis. An on-time below one minute is rounded down to off: the regulation step is one minute.
+- **TPI**: the switch is on for a fraction of each cycle proportional to the error within the proportional band. Heating only — cooling always falls back to hysteresis, and so does a heating relay (A.0.4). An on-time below one minute is rounded down to off: the regulation step is one minute.
 - **TPI phase.** The position inside the cycle is offset by a hash of the thermostat's feature selector, so that thermostats sharing a cycle time do not all switch on at the same minute.
 
 ### C.3 Sensor unit vs thermostat unit

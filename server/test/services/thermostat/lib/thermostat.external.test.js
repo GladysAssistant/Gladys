@@ -631,6 +631,230 @@ describe('thermostat.regulateDevice - external', () => {
   // A heat pump publishes its setpoint, its mode and its power in the
   // air-conditioning category: its mode speaks AC_MODE and has no off, and its
   // power is what stops it (A.0.3).
+  // A wall panel with no wire to the stove: Gladys switches the relay (A.0.4).
+  describe('heating relay', () => {
+    const relayParams = {
+      THERMOSTAT_RELAY_FEATURE: 'stove-relay',
+      THERMOSTAT_TEMPERATURE_FEATURE: 'panel-temp',
+      THERMOSTAT_TEMP_UNIT: 'C',
+    };
+    const relayFeatures = ({ temp = 18, relay = 0, target = {} } = {}) => ({
+      'netatmo-setpoint': targetFeature({ last_value: 21, ...target }),
+      'panel-temp': { selector: 'panel-temp', last_value: temp, unit: DEVICE_FEATURE_UNITS.CELSIUS },
+      'stove-relay': {
+        selector: 'stove-relay',
+        category: DEVICE_FEATURE_CATEGORIES.SWITCH,
+        type: DEVICE_FEATURE_TYPES.SWITCH.BINARY,
+        last_value: relay,
+      },
+    });
+    const stopped = (overrides = {}) => ({
+      ...externalDevice({ ...relayParams, ...overrides }),
+      features: [
+        {
+          selector: 'thermostat-mode',
+          category: DEVICE_FEATURE_CATEGORIES.THERMOSTAT,
+          type: DEVICE_FEATURE_TYPES.THERMOSTAT.MODE,
+          last_value: THERMOSTAT_MODE.OFF,
+        },
+      ],
+    });
+    const relayWrite = (gladys) => {
+      const call = gladys.device.setValue.getCalls().find(({ args }) => args[1].selector === 'stove-relay');
+      return call ? call.args[2] : undefined;
+    };
+
+    it('should turn the relay on in a cold room', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 18 }) });
+      await regulate(load(fullDaySchedule('comfort')), gladys, externalDevice(relayParams));
+      expect(relayWrite(gladys)).to.equal(1);
+    });
+
+    it('should turn the relay off in a warm room', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 22, relay: 1 }) });
+      await regulate(load(fullDaySchedule('comfort')), gladys, externalDevice(relayParams));
+      expect(relayWrite(gladys)).to.equal(0);
+    });
+
+    it('should leave the relay as it is inside the hysteresis band', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 21.2, relay: 1 }) });
+      await regulate(load(fullDaySchedule('comfort')), gladys, externalDevice(relayParams));
+      expect(relayWrite(gladys)).to.equal(undefined);
+    });
+
+    it('should turn the relay on in a warm room when cooling', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 27 }) });
+      const device = externalDevice({ ...relayParams, THERMOSTAT_MODE: 'cooling' });
+      await regulate(load(fullDaySchedule('comfort')), gladys, device);
+      expect(relayWrite(gladys)).to.equal(1);
+    });
+
+    it('should regulate a switch also set as the power on the temperature', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 22, relay: 0 }) });
+      const device = externalDevice({ ...relayParams, THERMOSTAT_POWER_FEATURE: 'stove-relay' });
+      await regulate(load(fullDaySchedule('comfort')), gladys, device);
+      expect(relayWrite(gladys)).to.equal(undefined);
+    });
+
+    it('should aim at the setpoint the device settled on, not past its range', async () => {
+      const features = () => relayFeatures({ temp: 22, relay: 1, target: { max: 20, last_value: 20 } });
+      const onPreset = buildGladys({ features: features() });
+      await regulate(load(null), onPreset, {
+        ...externalDevice({ ...relayParams, THERMOSTAT_PRESET_COMFORT: '25' }),
+        features: [
+          {
+            selector: 'thermostat-preset',
+            category: DEVICE_FEATURE_CATEGORIES.THERMOSTAT,
+            type: DEVICE_FEATURE_TYPES.THERMOSTAT.PRESET,
+            last_value: THERMOSTAT_PRESET.COMFORT,
+          },
+        ],
+      });
+      expect(relayWrite(onPreset)).to.equal(0);
+
+      const onHold = buildGladys({ features: features() });
+      await regulate(load(null), onHold, heldExternalDevice(25, relayParams));
+      expect(relayWrite(onHold)).to.equal(0);
+    });
+
+    it('should aim at the preset when the setpoint cannot be written', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 18, target: { last_value: 15 } }) });
+      gladys.device.setValue = fake((device, feature) =>
+        feature.selector === 'netatmo-setpoint' ? Promise.reject(new Error('offline')) : Promise.resolve(null),
+      );
+      await regulate(load(fullDaySchedule('comfort')), gladys, externalDevice(relayParams));
+      expect(relayWrite(gladys)).to.equal(1);
+    });
+
+    it('should follow a setpoint held on the dial', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 20 }) });
+      await regulate(load(fullDaySchedule('eco')), gladys, heldExternalDevice(23, relayParams));
+      expect(relayWrite(gladys)).to.equal(1);
+    });
+
+    it('should read a held setpoint in the unit of the device', async () => {
+      // 68 °F is 20 °C: a room at 22 °C is warm enough.
+      const target = { unit: DEVICE_FEATURE_UNITS.FAHRENHEIT, last_value: 68 };
+      const gladys = buildGladys({ features: relayFeatures({ temp: 22, relay: 1, target }) });
+      await regulate(load(null), gladys, heldExternalDevice(68, relayParams));
+      expect(relayWrite(gladys)).to.equal(0);
+    });
+
+    it('should follow the setpoint of the device when no preset names one', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 18 }) });
+      await regulate(load(null), gladys, externalDevice(relayParams));
+      expect(relayWrite(gladys)).to.equal(1);
+    });
+
+    it('should turn the relay off when no setpoint can be read', async () => {
+      const features = relayFeatures({ temp: 18, relay: 1 });
+      delete features['netatmo-setpoint'];
+      const gladys = buildGladys({ features });
+      await regulate(load(null), gladys, externalDevice(relayParams));
+      expect(relayWrite(gladys)).to.equal(0);
+    });
+
+    it('should turn the relay off when no temperature can be read', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: null, relay: 1 }) });
+      await regulate(load(fullDaySchedule('comfort')), gladys, externalDevice(relayParams));
+      expect(relayWrite(gladys)).to.equal(0);
+    });
+
+    it('should turn the relay off on an off point', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 18, relay: 1 }) });
+      await regulate(load(fullDaySchedule('off')), gladys, externalDevice(relayParams));
+      expect(relayWrite(gladys)).to.equal(0);
+    });
+
+    it('should turn the relay off when a window opens', async () => {
+      const gladys = buildGladys({
+        features: { ...relayFeatures({ temp: 18, relay: 1 }), window: { selector: 'window', last_value: 0 } },
+      });
+      const device = externalDevice({
+        ...relayParams,
+        THERMOSTAT_WINDOW_FEATURE: 'window',
+        THERMOSTAT_WINDOW_DELAY: '0',
+      });
+      await regulate(load(fullDaySchedule('comfort')), gladys, device);
+      expect(relayWrite(gladys)).to.equal(0);
+    });
+
+    it('should turn the relay off when the thermostat is stopped', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 18, relay: 1 }) });
+      await regulate(load(fullDaySchedule('comfort')), gladys, stopped());
+      expect(relayWrite(gladys)).to.equal(0);
+    });
+
+    it('should turn its relay off when stopped, even on a unit another thermostat runs', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 18, relay: 1 }) });
+      await load(fullDaySchedule('comfort')).regulateDevice(
+        gladys,
+        stopped({ THERMOSTAT_POWER_FEATURE: 'ac-power' }),
+        todayDow,
+        12 * 60,
+        null,
+        null,
+        null,
+        null,
+        new Set(['ac-power']),
+      );
+      expect(gladys.device.setValue.callCount).to.equal(1);
+      expect(relayWrite(gladys)).to.equal(0);
+    });
+
+    // `schedule` with no point in force: what an expired hold leaves behind.
+    it('should follow the setpoint of the device on a programme with no point', async () => {
+      const device = {
+        ...externalDevice(relayParams),
+        features: [
+          {
+            selector: 'thermostat-preset',
+            category: DEVICE_FEATURE_CATEGORIES.THERMOSTAT,
+            type: DEVICE_FEATURE_TYPES.THERMOSTAT.PRESET,
+            last_value: THERMOSTAT_PRESET.SCHEDULE,
+          },
+        ],
+      };
+      const gladys = buildGladys({ features: relayFeatures({ temp: 23, relay: 1 }) });
+      await regulate(load(null), gladys, device);
+      expect(relayWrite(gladys)).to.equal(0);
+    });
+
+    it('should not take a held setpoint for celsius when the device is gone', async () => {
+      const features = relayFeatures({ temp: 22, relay: 1 });
+      delete features['netatmo-setpoint'];
+      const gladys = buildGladys({ features });
+      await regulate(load(null), gladys, heldExternalDevice(68, relayParams));
+      expect(relayWrite(gladys)).to.equal(0);
+    });
+
+    it('should turn the relay off when the setpoint lookup fails', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 18, relay: 1 }) });
+      const { get } = gladys.device;
+      gladys.device.get = fake((query) =>
+        query.device_feature_selectors === 'netatmo-setpoint' ? Promise.reject(new Error('locked')) : get(query),
+      );
+      await regulate(load(null), gladys, externalDevice(relayParams));
+      expect(relayWrite(gladys)).to.equal(0);
+    });
+
+    it('should mark the relay it writes, which may be the power of another thermostat', async () => {
+      const gladys = buildGladys({ features: relayFeatures({ temp: 18 }) });
+      const marks = new Map();
+      const mod = load(fullDaySchedule('comfort'));
+      await mod.regulateDevice(gladys, externalDevice(relayParams), todayDow, 720, null, null, null, marks);
+      expect(marks.get('stove-relay')).to.equal(1);
+    });
+
+    it('should survive a relay that no longer exists', async () => {
+      const features = relayFeatures({ temp: 18 });
+      delete features['stove-relay'];
+      const gladys = buildGladys({ features });
+      await regulate(load(fullDaySchedule('comfort')), gladys, externalDevice(relayParams));
+      expect(relayWrite(gladys)).to.equal(undefined);
+    });
+  });
+
   describe('air conditioner', () => {
     const acDevice = (overrides = {}) =>
       externalDevice({
@@ -1574,6 +1798,22 @@ describe('thermostat.onExternalPowerChanged', () => {
       'THERMOSTAT_REMOTE_STOP_UNTIL',
       'unit',
     );
+  });
+
+  // One switch named as the power and the relay is the relay (A.0.4): its cycles
+  // must not stop the thermostat that regulates it.
+  it('should leave alone a thermostat whose power is its heating relay', async () => {
+    const mod = loadListener();
+    const stove = acThermostat();
+    stove.selector = 'stove-thermostat';
+    stove.params.push({ name: 'THERMOSTAT_RELAY_FEATURE', value: 'ac-power' });
+    const handler = buildHandler({ devices: [stove, { selector: 'bare', params: [] }, acThermostat()] });
+    handler.gladys.device.setParam = fake.resolves(null);
+
+    await mod.onExternalPowerChanged.call(handler, 'ac-power', 0);
+
+    assert.calledOnce(handler.setValue);
+    expect(handler.setValue.firstCall.args[0].selector).to.equal('ac-thermostat');
   });
 
   it('should keep it stopped when the mark cannot be recorded', async () => {

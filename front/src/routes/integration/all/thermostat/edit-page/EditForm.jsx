@@ -32,8 +32,8 @@ const PILOT_WIRE_ORDER_OPTIONS = [
   [PILOT_WIRE_MODE.COMFORT, 'comfort']
 ];
 
-const FeatureSelect = ({ value, features, onChange, emptyLabel, ariaLabel }) => (
-  <select class="form-control" value={value} onChange={onChange} aria-label={ariaLabel}>
+const FeatureSelect = ({ id, value, features, onChange, emptyLabel, ariaLabel }) => (
+  <select id={id} class="form-control" value={value} onChange={onChange} aria-label={ariaLabel}>
     <option value="">{emptyLabel}</option>
     {features &&
       features.map(f => (
@@ -108,6 +108,7 @@ const SaveError = ({ status, reason }) =>
     <div class="alert alert-danger">
       {reason === 'incompleteVirtual' && <Text id="integration.thermostat.edit.incompleteVirtualError" />}
       {reason === 'incompleteExternal' && <Text id="integration.thermostat.edit.incompleteExternalError" />}
+      {reason === 'incompleteRelay' && <Text id="integration.thermostat.edit.incompleteRelayError" />}
       {reason === 'incompletePilotWire' && <Text id="integration.thermostat.edit.incompletePilotWireError" />}
       {reason === 'pilotWireUnread' && <Text id="integration.thermostat.edit.pilotWireUnreadError" />}
       {reason === 'invertedRange' && <Text id="integration.thermostat.edit.invertedRangeError" />}
@@ -128,6 +129,9 @@ const EditForm = ({ ...props }) => {
   const isExternalThermostat = thermostatType === 'external';
   const isPilotWireThermostat = thermostatType === 'pilot-wire';
   const isVirtualThermostat = thermostatType === 'virtual';
+  // A separate relay heats for the real thermostat, and Gladys regulates it on
+  // the room sensor like the switch of a virtual one (spec A.0.4).
+  const hasRelay = isExternalThermostat && !!props.thermostatEditRelayFeature;
   // A pilot-wire heater only heats, on either of its types: cooling is neither
   // offered nor shown.
   const hasPilotWire = isPilotWireThermostat || (isVirtualThermostat && !!props.thermostatEditPilotWireFeature);
@@ -201,12 +205,22 @@ const EditForm = ({ ...props }) => {
   // A pilot wire is regulated on hysteresis only (spec C.1.1): TPI is neither
   // offered nor shown while one is picked.
   const pickedControlType = props.thermostatEditControlType || 'hysteresis';
-  const controlType = hasPilotWire && pickedControlType === 'tpi' ? 'hysteresis' : pickedControlType;
+  // Nor on a heating relay: starting a pellet stove again every cycle wears its
+  // igniter out (spec A.0.4).
+  const hysteresisOnly = hasPilotWire || hasRelay;
+  const controlType = hysteresisOnly && pickedControlType === 'tpi' ? 'hysteresis' : pickedControlType;
   // A real thermostat runs its own heuristic and drives its own heater: Gladys
   // only writes the setpoint its schedule resolves. Hysteresis, TPI and the
   // switch are therefore hidden — offering them would suggest Gladys regulates
-  // a device that regulates itself.
+  // a device that regulates itself — unless Gladys switches its heating relay.
   const switchChoices = pickable(props.switchFeatures, keep(props.thermostatEditSwitchFeature));
+  // A saved relay missing from the list — devices that failed to load, a deleted
+  // module — stays shown by its selector: Save keeps it, so it must be seen.
+  const savedRelay = props.thermostatEditRelayFeature;
+  const relayChoices = pickable(props.powerFeatures, keep(savedRelay));
+  if (savedRelay && props.powerFeatures && !relayChoices.some(feature => feature.selector === savedRelay)) {
+    relayChoices.push({ selector: savedRelay, label: savedRelay });
+  }
   const pilotWireChoices = pickable(props.pilotWireFeatures, keep(props.thermostatEditPilotWireFeature));
   // A pilot-wire heater regulating itself takes no temperature: each preset
   // sends an order instead.
@@ -423,13 +437,15 @@ const EditForm = ({ ...props }) => {
     // An air conditioner has one mode and one power, on the same device as its
     // setpoint: they are suggested when the fields are still empty (spec A.0.3).
     // Without the power, a heat pump can only be "stopped" by a setpoint it
-    // clamps to its own minimum and keeps heating to.
+    // clamps to its own minimum and keeps heating to. A switch already picked as
+    // the relay is not the power (spec A.0.4).
     if (picked.category === DEVICE_FEATURE_CATEGORIES.AIR_CONDITIONING) {
       const sameUnit = features =>
         (features || []).find(
           feature =>
             feature.deviceSelector === picked.deviceSelector &&
-            feature.category === DEVICE_FEATURE_CATEGORIES.AIR_CONDITIONING
+            feature.category === DEVICE_FEATURE_CATEGORIES.AIR_CONDITIONING &&
+            feature.selector !== props.thermostatEditRelayFeature
         );
       const unitMode = sameUnit(props.modeFeatures);
       const unitPower = sameUnit(props.powerFeatures);
@@ -681,7 +697,7 @@ const EditForm = ({ ...props }) => {
                     <FeatureSelect
                       value={props.thermostatEditPowerFeature || ''}
                       features={pickable(props.powerFeatures, keep(props.thermostatEditPowerFeature))}
-                      onChange={e => props.updateThermostatField('thermostatEditPowerFeature', e.target.value)}
+                      onChange={e => props.updateThermostatExternalSwitch('thermostatEditPowerFeature', e.target.value)}
                       emptyLabel={<Text id="global.emptySelectOption" />}
                     />
                   </Localizer>
@@ -692,6 +708,29 @@ const EditForm = ({ ...props }) => {
                   )}
                   <small class="form-text text-muted">
                     <Text id="integration.thermostat.edit.powerFeatureHelp" />
+                  </small>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" htmlFor="thermostat-relay-feature">
+                    <Text id={`integration.thermostat.edit.relayFeatureLabel.${modeSuffix}`} />
+                  </label>
+                  <Localizer>
+                    <FeatureSelect
+                      id="thermostat-relay-feature"
+                      value={props.thermostatEditRelayFeature || ''}
+                      features={relayChoices}
+                      onChange={e => props.updateThermostatExternalSwitch('thermostatEditRelayFeature', e.target.value)}
+                      emptyLabel={<Text id="global.emptySelectOption" />}
+                    />
+                  </Localizer>
+                  {hasRelay && (props.thermostatEditTemperatureFeatures || []).length === 0 && (
+                    <div class="alert alert-warning mt-2 mb-0">
+                      <Text id="integration.thermostat.edit.incompleteRelayError" />
+                    </div>
+                  )}
+                  <small class="form-text text-muted">
+                    <Text id={`integration.thermostat.edit.relayFeatureHelp.${modeSuffix}`} />
                   </small>
                 </div>
               </div>
@@ -825,12 +864,13 @@ const EditForm = ({ ...props }) => {
                 all have working defaults, and putting them ahead of the sensor
                 and the actuator buried the two fields that decide whether the
                 thermostat regulates at all. A real thermostat runs its own
-                heuristic, so none of this applies to it — nor to a pilot-wire
+                heuristic, so none of this applies to it, unless Gladys switches
+                a separate relay for it — nor to a pilot-wire
                 heater left to regulate on its own.
 
                 The unit and the bounds stay out of the fold below: they are the
                 thermostat's own, external ones included. */}
-            {isVirtualThermostat && (
+            {(isVirtualThermostat || hasRelay) && (
               <details class={cx('mb-3', style.tuningDetails)}>
                 {/* With a chevron: styled as a form-label alone, the summary
                     looked like a plain heading and nothing said it opened. */}
@@ -853,7 +893,7 @@ const EditForm = ({ ...props }) => {
                       </option>
                       {/* TPI modulates the on-time over a cycle, which only makes sense
                     for heating: a compressor cannot be pulsed that way */}
-                      {mode !== 'cooling' && !hasPilotWire && (
+                      {mode !== 'cooling' && !hysteresisOnly && (
                         <option value="tpi">
                           <Text id="integration.thermostat.edit.controlType.tpi" />
                         </option>

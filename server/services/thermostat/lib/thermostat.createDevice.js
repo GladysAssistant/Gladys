@@ -9,10 +9,13 @@ const {
   THERMOSTAT_ACTIVE_PRESET,
 } = require('../../../utils/constants');
 const { THERMOSTAT_TYPES, DEFAULT_THERMOSTAT_TYPE, defaultTempRange } = require('../../../utils/thermostatConstants');
+const { parseSelectorList } = require('../../../utils/thermostatSelectorList');
 const { toNumber } = require('./thermostat.deviceConfig');
+const { releaseHeatingRelay } = require('./thermostat.heatingRelay');
 
 // The params that make an external thermostat drive a real device: its
-// setpoint, its running state, its mode and its power. A pilot-wire heater has
+// setpoint, its running state, its mode, its power and the separate relay that
+// heats for it (A.0.4). A pilot-wire heater has
 // none: it takes an order (C.1.1). A real thermostat never carries a pilot wire:
 // given one, it is a `pilot-wire` thermostat.
 const EXTERNAL_SETPOINT_PARAMS = [
@@ -20,6 +23,7 @@ const EXTERNAL_SETPOINT_PARAMS = [
   'THERMOSTAT_STATE_FEATURE',
   'THERMOSTAT_MODE_FEATURE',
   'THERMOSTAT_POWER_FEATURE',
+  'THERMOSTAT_RELAY_FEATURE',
 ];
 
 // Runtime state kept as params rather than features: a hold, a stop the
@@ -56,6 +60,7 @@ const ALLOWED_PARAMS = [
   'THERMOSTAT_STATE_FEATURE',
   'THERMOSTAT_MODE_FEATURE',
   'THERMOSTAT_POWER_FEATURE',
+  'THERMOSTAT_RELAY_FEATURE',
   'THERMOSTAT_WINDOW_FEATURE',
   'THERMOSTAT_WINDOW_DELAY',
   'THERMOSTAT_MODE',
@@ -206,9 +211,15 @@ async function createDevice(device) {
   // silently drop it — and the next regulation pass would overwrite the setpoint
   // the user, a scene or the physical dial had just chosen. Carry it over from
   // the device as it stands, unless the caller sent it explicitly.
-  if (device.selector) {
+  let existing = null;
+  if (device.id || device.external_id || device.selector) {
     const devices = await this.gladys.device.get({ service: 'thermostat' });
-    const existing = (devices || []).find((candidate) => candidate.selector === device.selector);
+    // The core matches a device it already has on its id, then on its external
+    // id: a client may save one without its selector.
+    const matching = ['id', 'external_id', 'selector']
+      .filter((key) => device[key])
+      .map((key) => (devices || []).find((candidate) => candidate[key] === device[key]));
+    existing = matching.find((candidate) => candidate !== undefined) || null;
     const existingParams = (existing && existing.params) || [];
     RUNTIME_PARAMS.forEach((name) => {
       if (params.some((param) => param.name === name)) {
@@ -260,6 +271,16 @@ async function createDevice(device) {
     });
   }
 
+  // The params of a real device mean nothing on another type (A.1): cleared here
+  // as in the form, for a client writing the params directly.
+  if (!external) {
+    params
+      .filter((param) => EXTERNAL_SETPOINT_PARAMS.includes(param.name))
+      .forEach((param) => {
+        param.value = '';
+      });
+  }
+
   // An inverted range bounds nothing anyone could mean, and one with no width
   // pins the dial to a single value: refused here as in the form, so a client
   // writing the params directly cannot save one either. A
@@ -291,6 +312,23 @@ async function createDevice(device) {
     if (!targetParam || !targetParam.value) {
       throw new Error('Thermostat: an external thermostat needs a THERMOSTAT_TARGET_FEATURE param');
     }
+    // The relay is regulated on the room sensor: without one it would stay off
+    // for ever. Refused here as in the form (A.0.4).
+    const valueOf = (name) => (params.find((param) => param.name === name) || {}).value;
+    if (
+      valueOf('THERMOSTAT_RELAY_FEATURE') &&
+      parseSelectorList(valueOf('THERMOSTAT_TEMPERATURE_FEATURE')).length === 0
+    ) {
+      throw new BadParameters('Thermostat: a THERMOSTAT_RELAY_FEATURE needs a THERMOSTAT_TEMPERATURE_FEATURE param');
+    }
+    // Nor is it ever pulsed within a cycle, as the loop would not (A.0.4).
+    if (valueOf('THERMOSTAT_RELAY_FEATURE')) {
+      params
+        .filter((param) => param.name === 'THERMOSTAT_CONTROL_TYPE')
+        .forEach((param) => {
+          param.value = 'hysteresis';
+        });
+    }
   } else if (features.length === 0) {
     throw new Error('Thermostat: a thermostat device needs a thermostat/target-temperature feature');
   }
@@ -319,6 +357,9 @@ async function createDevice(device) {
   // The window sensor and the feature set may have changed: drop the caches
   // derived from them so the next read rebuilds them.
   this.invalidateDeviceCaches();
+  if (existing) {
+    await releaseHeatingRelay.call(this, existing);
+  }
   return createdDevice;
 }
 

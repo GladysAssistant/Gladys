@@ -23,6 +23,8 @@ const PARAM_FIELDS = [
   ['state_feature', 'THERMOSTAT_STATE_FEATURE'],
   ['mode_feature', 'THERMOSTAT_MODE_FEATURE'],
   ['power_feature', 'THERMOSTAT_POWER_FEATURE'],
+  // The separate relay Gladys switches for a real thermostat (spec A.0.4).
+  ['relay_feature', 'THERMOSTAT_RELAY_FEATURE'],
   // Any of several opening sensors open suspends the heating (spec A.1.1).
   ['window_features', 'THERMOSTAT_WINDOW_FEATURE', parseSelectorList],
   // Seconds an opening has to last before the heating is suspended.

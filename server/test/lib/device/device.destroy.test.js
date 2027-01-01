@@ -198,6 +198,19 @@ describe('Device.destroy', () => {
     expect(isTooMuchStatesError(new BadParameters('Another bad parameter'))).to.equal(false);
     expect(isTooMuchStatesError(new Error('12000 states in DB. Too much states!'))).to.equal(false);
   });
+  it('should tell the service of the deletion with the params the device had', async () => {
+    const stateManager = new StateManager(event);
+    const serviceManager = new ServiceManager({}, stateManager);
+    const device = new Device(event, {}, stateManager, serviceManager, {}, {}, job);
+    device.notify = fake.resolves(null);
+    const { id } = await db.Device.findOne({ where: { selector: 'test-device' } });
+    await db.DeviceParam.create({ device_id: id, name: 'DESTROY_TEST', value: 'kept' });
+
+    await device.destroy('test-device');
+
+    const [deleted] = device.notify.firstCall.args;
+    expect(deleted.params.find((param) => param.name === 'DESTROY_TEST').value).to.equal('kept');
+  });
   it('should destroy a device without features', async () => {
     const stateManager = new StateManager(event);
     const serviceManager = new ServiceManager({}, stateManager);
