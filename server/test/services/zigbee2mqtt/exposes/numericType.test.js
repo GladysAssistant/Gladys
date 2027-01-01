@@ -233,4 +233,26 @@ describe('zigbee2mqtt numericType', () => {
       });
     });
   });
+  describe('ZLinky_TIC average phase voltage features', () => {
+    it('should map the average voltage of each phase to its own feature type', () => {
+      assert.deepEqual(numericType.names.UMOY1.feature, {
+        name: 'Tension moyenne Phase 1',
+        category: DEVICE_FEATURE_CATEGORIES.TELEINFORMATION,
+        type: DEVICE_FEATURE_TYPES.TELEINFORMATION.UMOY1,
+        unit: DEVICE_FEATURE_UNITS.VOLT,
+      });
+      assert.deepEqual(numericType.names.UMOY2.feature, {
+        name: 'Tension moyenne Phase 2',
+        category: DEVICE_FEATURE_CATEGORIES.TELEINFORMATION,
+        type: DEVICE_FEATURE_TYPES.TELEINFORMATION.UMOY2,
+        unit: DEVICE_FEATURE_UNITS.VOLT,
+      });
+      assert.deepEqual(numericType.names.UMOY3.feature, {
+        name: 'Tension moyenne Phase 3',
+        category: DEVICE_FEATURE_CATEGORIES.TELEINFORMATION,
+        type: DEVICE_FEATURE_TYPES.TELEINFORMATION.UMOY3,
+        unit: DEVICE_FEATURE_UNITS.VOLT,
+      });
+    });
+  });
 });
