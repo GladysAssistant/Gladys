@@ -38,7 +38,14 @@ function createServer() {
       try {
         return await cb(...args);
       } catch (e) {
-        logger.error(`MCP tool ${intent} failed:`, e?.stack || e);
+        // Only a string stack goes to the log, never the raw rejection:
+        // an integration can reject with a plain object carrying its
+        // request config (headers included), and logging that object
+        // would put it in the logs verbatim.
+        logger.error(
+          `MCP tool ${intent} failed:`,
+          typeof e?.stack === 'string' && e.stack ? e.stack : 'no stack available',
+        );
         return {
           content: [
             {

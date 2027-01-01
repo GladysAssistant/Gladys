@@ -4,6 +4,7 @@ const sinon = require('sinon').createSandbox();
 const { stub, fake } = sinon;
 const { createServer } = require('../../../../services/mcp/lib/createServer');
 const { ServiceNotConfiguredError } = require('../../../../utils/coreErrors');
+const logger = require('../../../../utils/logger');
 
 describe('Create server', () => {
   let mcpHandler;
@@ -126,6 +127,30 @@ describe('Create server', () => {
       content: [{ type: 'text', text: 'unknown error' }],
       isError: true,
     });
+  });
+
+  it('should not log the raw rejection when it has no string stack', async () => {
+    // An integration can reject with a plain object carrying its request
+    // config: logging that object would put its headers in the logs.
+    const rejection = { config: { headers: { Authorization: 'Bearer synthetic-test-token' } } };
+    tools[0].cb = stub().rejects(rejection);
+    const loggerStub = stub(logger, 'error');
+    try {
+      const server = mcpHandler.createServer();
+      const registeredCb = server.registerTool.firstCall.args[2];
+      const result = await registeredCb({ action: 'on', device: 'Lampe Salon' });
+
+      expect(result).to.deep.equal({
+        content: [{ type: 'text', text: 'unknown error' }],
+        isError: true,
+      });
+      expect(loggerStub.callCount).to.eq(1);
+      expect(loggerStub.firstCall.args).to.deep.equal(['MCP tool device.turn-on-off failed:', 'no stack available']);
+      expect(JSON.stringify(loggerStub.firstCall.args)).to.not.include('synthetic-test-token');
+      expect(JSON.stringify(loggerStub.firstCall.args)).to.not.include('Authorization');
+    } finally {
+      loggerStub.restore();
+    }
   });
 
   it('should create a new server on each call', () => {
