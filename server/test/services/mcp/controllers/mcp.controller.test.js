@@ -32,7 +32,7 @@ describe('POST /api/v1/service/mcp/proxy', () => {
     mcpHandler = {
       schemas: null,
       mcp: {
-        StreamableHTTPServerTransport: fake(),
+        NodeStreamableHTTPServerTransport: fake(),
       },
     };
 
@@ -56,7 +56,7 @@ describe('POST /api/v1/service/mcp/proxy', () => {
       schemas: { resources: [], tools: [] },
       createServer: stub().returns(server),
       mcp: {
-        StreamableHTTPServerTransport: stub().returns(transport),
+        NodeStreamableHTTPServerTransport: stub().returns(transport),
       },
     };
 
@@ -64,8 +64,8 @@ describe('POST /api/v1/service/mcp/proxy', () => {
     await mcpController['post /api/v1/service/mcp/proxy'].controller(req, res);
 
     expect(mcpHandler.createServer.callCount).to.eq(1);
-    expect(mcpHandler.mcp.StreamableHTTPServerTransport.callCount).to.eq(1);
-    expect(mcpHandler.mcp.StreamableHTTPServerTransport.firstCall.args[0]).to.deep.equal({
+    expect(mcpHandler.mcp.NodeStreamableHTTPServerTransport.callCount).to.eq(1);
+    expect(mcpHandler.mcp.NodeStreamableHTTPServerTransport.firstCall.args[0]).to.deep.equal({
       sessionIdGenerator: undefined,
     });
     expect(res.on.callCount).to.eq(1);
@@ -88,7 +88,7 @@ describe('POST /api/v1/service/mcp/proxy', () => {
       schemas: { resources: [], tools: [] },
       createServer: stub().returns(server),
       mcp: {
-        StreamableHTTPServerTransport: stub().returns(transport),
+        NodeStreamableHTTPServerTransport: stub().returns(transport),
       },
     };
 
@@ -113,7 +113,7 @@ describe('POST /api/v1/service/mcp/proxy', () => {
       schemas: { resources: [], tools: [] },
       createServer: stub().returns(server),
       mcp: {
-        StreamableHTTPServerTransport: stub().returns(transport),
+        NodeStreamableHTTPServerTransport: stub().returns(transport),
       },
     };
 

@@ -1,5 +1,6 @@
 const { expect } = require('chai');
 const sinon = require('sinon').createSandbox();
+const z = require('../../../../services/mcp/node_modules/zod/v4');
 
 const { stub, fake } = sinon;
 const { createServer } = require('../../../../services/mcp/lib/createServer');
@@ -71,6 +72,23 @@ describe('Create server', () => {
       { description: 'Turn on/off device' },
       tools[0].cb,
     ]);
+  });
+
+  it('should register the input of a tool as a Zod object', () => {
+    const inputSchema = { device: z.string().describe('Device name') };
+    const config = { description: 'Turn on/off device', inputSchema };
+    mcpHandler.schemas = { resources: [], tools: [{ ...tools[0], config }] };
+
+    const server = mcpHandler.createServer();
+
+    const [name, registeredConfig, cb] = server.registerTool.firstCall.args;
+    expect(name).to.eq('device_turn_on_off');
+    expect(cb).to.eq(tools[0].cb);
+    expect(registeredConfig.description).to.eq('Turn on/off device');
+    expect(registeredConfig.inputSchema).to.be.instanceOf(z.ZodObject);
+    expect(registeredConfig.inputSchema.shape).to.deep.equal(inputSchema);
+    // The loaded schemas are shared by every request: they are left untouched
+    expect(config.inputSchema).to.eq(inputSchema);
   });
 
   it('should create a new server on each call', () => {
