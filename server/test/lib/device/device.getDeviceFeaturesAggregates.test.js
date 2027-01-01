@@ -369,6 +369,56 @@ describe('Device.getDeviceFeaturesAggregates non binary feature', function Descr
     const promise = device.getDeviceFeaturesAggregates('test-device-feature', 24 * 60, 100, null, -60);
     return assert.isRejected(promise, 'Invalid offset parameter');
   });
+  const setpointFeature = (extra) => ({
+    id: 'ca91dfdf-55b2-4cf8-a58b-99c0fbf6f5e4',
+    name: 'setpoint',
+    read_only: false,
+    ...extra,
+  });
+  it('should leave a dense measure curve as recorded, with no value in force', async () => {
+    await insertStates(120);
+    const stateManager = {
+      get: fake.returns({
+        ...setpointFeature({ last_value: 1999, last_value_changed: new Date(Date.now() - 4000) }),
+        read_only: true,
+      }),
+    };
+    const deviceInstance = new Device(event, {}, stateManager, {}, {}, { getValue: fake.resolves(null) }, job);
+    const result = await deviceInstance.getDeviceFeaturesAggregates('temperature', 60, 100);
+    expect(result.values).to.have.lengthOf(100);
+    expect(result).to.include({ value_at_start: null, value_at_end: null });
+  });
+  it('should give a dense setpoint curve its values in force next to the recorded values', async () => {
+    await insertStates(120);
+    const stateManager = {
+      get: fake.returns(setpointFeature({ last_value: 1999, last_value_changed: new Date(Date.now() - 4000) })),
+    };
+    const deviceInstance = new Device(event, {}, stateManager, {}, {}, { getValue: fake.resolves(null) }, job);
+    const result = await deviceInstance.getDeviceFeaturesAggregates('setpoint', 60, 100);
+    // The recorded values only, exactly as the query returns them
+    expect(result.values).to.have.lengthOf(100);
+    expect(result.values.every((value) => value.carried_forward === undefined)).to.equal(true);
+    expect(result.value_at_start).to.be.closeTo(1000, 1);
+    // The last recorded state, not the average of the last bucket
+    expect(result.value_at_end).to.equal(1999);
+  });
+  it('should give a setpoint that has not moved for months as its value in force, with no recorded value', async () => {
+    // Set to frost protection six months ago, never changed since
+    const changedAt = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000);
+    await db.duckDbInsertState('ca91dfdf-55b2-4cf8-a58b-99c0fbf6f5e4', 7, changedAt);
+    const stateManager = { get: fake.returns(setpointFeature({ last_value: 7, last_value_changed: changedAt })) };
+    const deviceInstance = new Device(event, {}, stateManager, {}, {}, { getValue: fake.resolves(null) }, job);
+    const result = await deviceInstance.getDeviceFeaturesAggregates('setpoint', 24 * 60, 100, null, 60);
+    expect(result.values).to.deep.equal([]);
+    expect(result).to.include({ value_at_start: 7, value_at_end: 7 });
+  });
+  it('should give no value in force to a grouped chart', async () => {
+    const changedAt = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000);
+    const stateManager = { get: fake.returns(setpointFeature({ last_value: 7, last_value_changed: changedAt })) };
+    const deviceInstance = new Device(event, {}, stateManager, {}, {}, { getValue: fake.resolves(null) }, job);
+    const result = await deviceInstance.getDeviceFeaturesAggregates('setpoint', 24 * 60, undefined, 'hour');
+    expect(result).to.include({ value_at_start: null, value_at_end: null });
+  });
   it('should return error, device feature doesnt exist', async () => {
     const variable = {
       getValue: fake.resolves(null),
@@ -473,6 +523,44 @@ describe('Device.getDeviceFeaturesAggregates binary feature', function Describe(
     for (let i = 1; i < values.length; i += 1) {
       expect(values[i].value).to.not.equal(values[i - 1].value);
     }
+  });
+
+  it('should give a switch left on for days its state in force, with no recorded change', async () => {
+    const changedAt = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    await db.duckDbInsertState('ca91dfdf-55b2-4cf8-a58b-99c0fbf6f5e5', 1, changedAt);
+    const stateManager = {
+      get: fake.returns({
+        id: 'ca91dfdf-55b2-4cf8-a58b-99c0fbf6f5e5',
+        name: 'switch',
+        type: 'binary',
+        read_only: false,
+        last_value: 1,
+        last_value_changed: changedAt,
+      }),
+    };
+    const deviceInstance = new Device(event, {}, stateManager, {}, {}, { getValue: fake.resolves(null) }, job);
+    const result = await deviceInstance.getDeviceFeaturesAggregates('switch', 24 * 60, 300);
+    expect(result.values).to.deep.equal([]);
+    // A timeline carries its last segment to the end itself: no value at the end
+    expect(result).to.include({ value_at_start: 1, value_at_end: null });
+  });
+
+  it('should give no value in force to a button push', async () => {
+    const pushedAt = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    await db.duckDbInsertState('ca91dfdf-55b2-4cf8-a58b-99c0fbf6f5e5', 1, pushedAt);
+    const stateManager = {
+      get: fake.returns({
+        id: 'ca91dfdf-55b2-4cf8-a58b-99c0fbf6f5e5',
+        name: 'button',
+        type: 'push',
+        read_only: false,
+        last_value: 1,
+        last_value_changed: pushedAt,
+      }),
+    };
+    const deviceInstance = new Device(event, {}, stateManager, {}, {}, { getValue: fake.resolves(null) }, job);
+    const result = await deviceInstance.getDeviceFeaturesAggregates('button', 24 * 60, 300);
+    expect(result).to.include({ value_at_start: null, value_at_end: null });
   });
 
   it('should return the current unit of the device feature', async () => {
