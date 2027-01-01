@@ -17,7 +17,7 @@ async function setValue(device, deviceFeature, value) {
   );
 
   if (!this.mqttClient) {
-    throw new ServiceNotConfiguredError();
+    throw new ServiceNotConfiguredError('MQTT is not configured.');
   }
 
   // Devices created through the Home Assistant discovery protocol
