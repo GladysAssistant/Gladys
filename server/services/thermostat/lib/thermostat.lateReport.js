@@ -1,6 +1,8 @@
 // How long after a write the setpoint it replaced is still taken for a late
-// report of the device, and not for a change made on it.
-const LATE_REPORT_DELAY_MS = 10 * 1000;
+// report of the device, and not for a change made on it. Late reports come about
+// half a second after the write; a longer delay would swallow real changes, which
+// the widget, the scenes and the API make on the device too.
+const LATE_REPORT_DELAY_MS = 3 * 1000;
 
 // The setpoints the last writes replaced and when they were written, by selector,
 // next to the marks of the setpoints this service wrote (`selfWrittenSetpoints`).
@@ -42,10 +44,26 @@ function noteReplacedSetpoint(selfWritten, selector, value) {
  */
 function forgetReplacedSetpoint(selfWritten, selector, record) {
   const bySelector = replacedSetpoints.get(selfWritten);
+  // A change made on the device while the write was failing has forgotten them all.
   bySelector.set(
     selector,
-    bySelector.get(selector).filter((other) => other !== record),
+    (bySelector.get(selector) || []).filter((other) => other !== record),
   );
+}
+
+/**
+ * @description Forget every setpoint replaced on a feature, once a real change is
+ * accepted on it: going back to one of them step by step is a change as well.
+ * @param {Map<string, number>} selfWritten - Marks of the setpoints this service wrote.
+ * @param {string} selector - Selector of the setpoint feature.
+ * @example
+ * forgetAllReplacedSetpoints(handler.selfWrittenSetpoints, 'netatmo-setpoint');
+ */
+function forgetAllReplacedSetpoints(selfWritten, selector) {
+  const bySelector = replacedSetpoints.get(selfWritten);
+  if (bySelector) {
+    bySelector.delete(selector);
+  }
 }
 
 /**
@@ -70,5 +88,6 @@ function isLateReport(selfWritten, selector, value) {
 module.exports = {
   noteReplacedSetpoint,
   forgetReplacedSetpoint,
+  forgetAllReplacedSetpoints,
   isLateReport,
 };

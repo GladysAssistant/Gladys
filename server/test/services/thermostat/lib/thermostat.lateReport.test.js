@@ -4,6 +4,7 @@ const sinon = require('sinon').createSandbox();
 const {
   noteReplacedSetpoint,
   forgetReplacedSetpoint,
+  forgetAllReplacedSetpoints,
   isLateReport,
 } = require('../../../../services/thermostat/lib/thermostat.lateReport');
 
@@ -33,10 +34,10 @@ describe('thermostat.lateReport', () => {
     expect(isLateReport(new Map(), 'netatmo-setpoint', 16.5)).to.equal(false);
   });
 
-  it('should stop recognising it 10 seconds after the write', () => {
+  it('should stop recognising it 3 seconds after the write', () => {
     noteReplacedSetpoint(selfWritten, 'netatmo-setpoint', 16.5);
 
-    clock.tick(9999);
+    clock.tick(2999);
     expect(isLateReport(selfWritten, 'netatmo-setpoint', 16.5)).to.equal(true);
     clock.tick(1);
     expect(isLateReport(selfWritten, 'netatmo-setpoint', 16.5)).to.equal(false);
@@ -44,12 +45,12 @@ describe('thermostat.lateReport', () => {
 
   it('should give each of two close writes its own delay', () => {
     noteReplacedSetpoint(selfWritten, 'netatmo-setpoint', 16.5);
-    clock.tick(6000);
+    clock.tick(2000);
     noteReplacedSetpoint(selfWritten, 'netatmo-setpoint', 22.5);
 
     expect(isLateReport(selfWritten, 'netatmo-setpoint', 16.5)).to.equal(true);
     expect(isLateReport(selfWritten, 'netatmo-setpoint', 22.5)).to.equal(true);
-    clock.tick(5000);
+    clock.tick(1500);
     expect(isLateReport(selfWritten, 'netatmo-setpoint', 16.5)).to.equal(false);
     expect(isLateReport(selfWritten, 'netatmo-setpoint', 22.5)).to.equal(true);
   });
@@ -62,5 +63,20 @@ describe('thermostat.lateReport', () => {
 
     expect(isLateReport(selfWritten, 'netatmo-setpoint', 16.5)).to.equal(true);
     expect(isLateReport(selfWritten, 'netatmo-setpoint', 22.5)).to.equal(false);
+  });
+
+  it('should forget every replaced setpoint of a feature, and keep those of the others', () => {
+    forgetAllReplacedSetpoints(selfWritten, 'netatmo-setpoint');
+    noteReplacedSetpoint(selfWritten, 'netatmo-setpoint', 16.5);
+    const pending = noteReplacedSetpoint(selfWritten, 'netatmo-setpoint', 22.5);
+    noteReplacedSetpoint(selfWritten, 'other-setpoint', 16.5);
+
+    forgetAllReplacedSetpoints(selfWritten, 'netatmo-setpoint');
+    // The write still pending fails afterwards.
+    forgetReplacedSetpoint(selfWritten, 'netatmo-setpoint', pending);
+
+    expect(isLateReport(selfWritten, 'netatmo-setpoint', 16.5)).to.equal(false);
+    expect(isLateReport(selfWritten, 'netatmo-setpoint', 22.5)).to.equal(false);
+    expect(isLateReport(selfWritten, 'other-setpoint', 16.5)).to.equal(true);
   });
 });

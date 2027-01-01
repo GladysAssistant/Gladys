@@ -13,6 +13,7 @@ const {
   AC_MODE,
 } = require('../../../../utils/constants');
 const { getCurrentDayAndMinutes } = require('../../../../utils/thermostatSchedule');
+const { isLateReport } = require('../../../../services/thermostat/lib/thermostat.lateReport');
 
 const todayDow = getCurrentDayAndMinutes(new Date(), 'Europe/Paris').dayOfWeek;
 
@@ -1339,7 +1340,7 @@ describe('thermostat.onExternalSetpointChanged', () => {
 
       await report(mod, handler, 0, 22.5);
       await report(mod, handler, 460, 16.5);
-      await report(mod, handler, 11 * 1000, 16.5);
+      await report(mod, handler, 4 * 1000, 16.5);
 
       expect(heldSetpoint(handler)).to.equal(null);
     });
@@ -1349,7 +1350,7 @@ describe('thermostat.onExternalSetpointChanged', () => {
       const handler = await buildWritten();
 
       await report(mod, handler, 0, 22.5);
-      await report(mod, handler, 11 * 1000, 16.5);
+      await report(mod, handler, 4 * 1000, 16.5);
 
       expect(heldSetpoint(handler)).to.equal('16.5');
     });
@@ -1360,8 +1361,8 @@ describe('thermostat.onExternalSetpointChanged', () => {
 
       await report(mod, handler, 0, 22.5);
       await report(mod, handler, 460, 16.5);
-      await report(mod, handler, 8540, 22.5);
-      // 11 seconds after the write, 2 after its last echo.
+      await report(mod, handler, 1540, 22.5);
+      // 4 seconds after the write, 2 after its last echo.
       await report(mod, handler, 2000, 16.5);
 
       expect(heldSetpoint(handler)).to.equal('16.5');
@@ -1375,6 +1376,22 @@ describe('thermostat.onExternalSetpointChanged', () => {
       await report(mod, handler, 460, 19);
 
       expect(heldSetpoint(handler)).to.equal('19');
+    });
+
+    it('should hold every step back to the previous setpoint right after a write', async () => {
+      const mod = loadListener();
+      const handler = await buildWritten();
+
+      await report(mod, handler, 0, 22.5);
+      await report(mod, handler, 500, 20);
+      await report(mod, handler, 500, 18);
+      await report(mod, handler, 500, 16.5);
+
+      const held = handler.gladys.device.setParam
+        .getCalls()
+        .filter((call) => call.args[1] === 'THERMOSTAT_MANUAL_SETPOINT')
+        .map((call) => call.args[2]);
+      expect(held).to.deep.equal(['20', '18', '16.5']);
     });
 
     it('should not hold the setpoint of a first write reported after a second one', async () => {
@@ -1399,6 +1416,8 @@ describe('thermostat.onExternalSetpointChanged', () => {
       gladys.device.setValue = fake.rejects(new Error('offline'));
       const { writeExternalSetpoint } = load(null);
       await writeExternalSetpoint(gladys, 'netatmo-setpoint', 22.5, 'C', 'test', handler.selfWrittenSetpoints);
+      // Before any change, which would forget it too.
+      expect(isLateReport(handler.selfWrittenSetpoints, 'netatmo-setpoint', 16.5)).to.equal(false);
 
       await report(mod, handler, 1000, 19);
       expect(heldSetpoint(handler)).to.equal('19');
