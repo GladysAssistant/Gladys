@@ -113,6 +113,21 @@ describe('Create server', () => {
     });
   });
 
+  it('should return a tool error with a fallback text when the error message is not a string', async () => {
+    const error = new Error();
+    error.message = { code: 42 };
+    tools[0].cb = stub().rejects(error);
+
+    const server = mcpHandler.createServer();
+    const registeredCb = server.registerTool.firstCall.args[2];
+    const result = await registeredCb({ action: 'on', device: 'Lampe Salon' });
+
+    expect(result).to.deep.equal({
+      content: [{ type: 'text', text: 'unknown error' }],
+      isError: true,
+    });
+  });
+
   it('should create a new server on each call', () => {
     const firstServer = mcpHandler.createServer();
     const secondServer = mcpHandler.createServer();

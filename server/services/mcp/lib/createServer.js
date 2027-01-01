@@ -38,9 +38,14 @@ function createServer() {
       try {
         return await cb(...args);
       } catch (e) {
-        logger.error(`MCP tool ${intent} failed:`, e);
+        logger.error(`MCP tool ${intent} failed:`, e?.stack || e);
         return {
-          content: [{ type: 'text', text: e?.message || 'unknown error' }],
+          content: [
+            {
+              type: 'text',
+              text: typeof e?.message === 'string' && e.message ? e.message : 'unknown error',
+            },
+          ],
           isError: true,
         };
       }
