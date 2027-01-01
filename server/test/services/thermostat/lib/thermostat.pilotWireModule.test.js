@@ -414,6 +414,18 @@ describe('thermostat pilot wire: an order changed on the module', () => {
     expect(handler.setValue.firstCall.args[2]).to.equal(THERMOSTAT_PRESET.ECO);
   });
 
+  it('should take the previous order pressed right after a write', async () => {
+    // Only a setpoint is reported late: an order pressed back is a decision.
+    const mod = loadListener();
+    const handler = buildHandler(thermostat());
+    handler.selfWrittenSetpoints.set('heater-pilot-wire', PILOT_WIRE_MODE.ECO);
+
+    await press(mod, handler, PILOT_WIRE_MODE.ECO);
+    await press(mod, handler, PILOT_WIRE_MODE.COMFORT);
+
+    expect(handler.setValue.firstCall.args[2]).to.equal(THERMOSTAT_PRESET.COMFORT);
+  });
+
   it('should seed the order reference at start, like a setpoint', async () => {
     // Without it, the first press after every restart would only establish the
     // reference, and the next pass would write the scheduled order back over it.

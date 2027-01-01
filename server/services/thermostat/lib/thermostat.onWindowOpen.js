@@ -32,6 +32,7 @@ const {
 const { getScheduleOfDevice } = require('./thermostat.scheduleDevice');
 const { programmeKeepsOff } = require('./thermostat.offPoint');
 const { pointInForce } = require('./thermostat.getSchedules');
+const { forgetAllReplacedSetpoints, isLateReport } = require('./thermostat.lateReport');
 
 /**
  * @description Invalidate the caches derived from this service's devices: the
@@ -432,6 +433,13 @@ async function onExternalSetpointChanged(changedSelector, newValue) {
       await onPilotWireOrderChanged.call(this, device, config, newValue);
       return;
     }
+    // The setpoint our write just replaced, reported once more. It stays the
+    // observed one: were the device to keep reporting it, nothing would be held,
+    // and the next pass would write the scheduled setpoint again.
+    if (isLateReport(this.selfWrittenSetpoints, changedSelector, newValue)) {
+      logger.debug(`Thermostat: late report of the previous setpoint ${newValue} ignored for ${changedSelector}`);
+      return;
+    }
     // Already held at this value, which is the same reasoning one step further:
     // the first report of a setting made on the device arms the hold, and every
     // periodic report after it carries that same value. Re-arming on those would
@@ -452,6 +460,7 @@ async function onExternalSetpointChanged(changedSelector, newValue) {
     // that was in AUTO, OFF or its own vendor programme into heating or cooling.
     // The value is stored in the feature's own unit, which is what a hold on an
     // external thermostat is stored in (C.3).
+    forgetAllReplacedSetpoints(this.selfWrittenSetpoints, changedSelector);
     await setManualHold.call(this, device, newValue, await holdExpiry.call(this, device));
   } catch (e) {
     logger.warn(`Thermostat: could not hold an external setpoint change: ${e.message}`);

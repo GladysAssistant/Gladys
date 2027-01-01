@@ -26,6 +26,7 @@ const {
 const { programmeKeepsOff } = require('./thermostat.offPoint');
 const { nextTransitionTimestamp } = require('../../../utils/thermostatSchedule');
 const { presetName, savePreset, setManualHold, clearManualHold, isStopped } = require('./thermostat.state');
+const { noteReplacedSetpoint, forgetReplacedSetpoint } = require('./thermostat.lateReport');
 
 /**
  * @description The setpoint a preset arms its hold on, in the unit the hold is
@@ -99,6 +100,7 @@ async function writeSetpoint(device, deviceFeature, value) {
   // and the listener must not mistake our own write for a change made on the
   // thermostat itself.
   this.selfWrittenSetpoints.set(deviceFeature.selector, value);
+  const replaced = noteReplacedSetpoint(this.selfWrittenSetpoints, deviceFeature.selector, owner.feature.last_value);
   try {
     await this.gladys.device.setValue(owner.device, owner.feature, value);
   } catch (e) {
@@ -107,6 +109,7 @@ async function writeSetpoint(device, deviceFeature, value) {
     // later on. The error still propagates — the caller (a scene, the API, the
     // widget) must know the setpoint was not applied.
     this.selfWrittenSetpoints.delete(deviceFeature.selector);
+    forgetReplacedSetpoint(this.selfWrittenSetpoints, deviceFeature.selector, replaced);
     throw e;
   }
 }

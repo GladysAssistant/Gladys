@@ -13,6 +13,7 @@ const {
   AC_MODE,
 } = require('../../../../utils/constants');
 const { getCurrentDayAndMinutes } = require('../../../../utils/thermostatSchedule');
+const { isLateReport } = require('../../../../services/thermostat/lib/thermostat.lateReport');
 
 const todayDow = getCurrentDayAndMinutes(new Date(), 'Europe/Paris').dayOfWeek;
 
@@ -1295,6 +1296,136 @@ describe('thermostat.onExternalSetpointChanged', () => {
     await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', 21);
 
     expect(handler.observedSetpoints.get('netatmo-setpoint')).to.equal(21);
+  });
+
+  // Zigbee2MQTT announces a write before the device confirms it, and a SONOFF
+  // TP-WGZBA then reported its previous setpoint once more, half a second later:
+  // comfort at 05:45 was held at the night setpoint, and the stove never started.
+  describe('previous setpoint reported again after a write', () => {
+    let clock;
+
+    beforeEach(() => {
+      clock = sinon.useFakeTimers({ now: 1798692303000, toFake: ['Date'] });
+    });
+
+    // The device was at 16.5 for the night, and the schedule writes 22.5.
+    const buildWritten = async () => {
+      const handler = withReference(buildHandler(), 'netatmo-setpoint', 16.5);
+      const gladys = buildGladys({ features: { 'netatmo-setpoint': targetFeature({ last_value: 16.5 }) } });
+      const { writeExternalSetpoint } = load(null);
+      await writeExternalSetpoint(gladys, 'netatmo-setpoint', 22.5, 'C', 'test', handler.selfWrittenSetpoints);
+      return handler;
+    };
+
+    // Reports a setpoint once some time has passed since the previous report.
+    const report = async (mod, handler, delayMs, value) => {
+      clock.tick(delayMs);
+      await mod.onExternalSetpointChanged.call(handler, 'netatmo-setpoint', value);
+    };
+
+    it('should not hold the previous setpoint reported right after a write', async () => {
+      const mod = loadListener();
+      const handler = await buildWritten();
+
+      await report(mod, handler, 0, 22.5);
+      await report(mod, handler, 460, 16.5);
+      await report(mod, handler, 500, 22.5);
+
+      expect(heldSetpoint(handler)).to.equal(null);
+    });
+
+    it('should not hold the previous setpoint a device keeps reporting', async () => {
+      const mod = loadListener();
+      const handler = await buildWritten();
+
+      await report(mod, handler, 0, 22.5);
+      await report(mod, handler, 460, 16.5);
+      await report(mod, handler, 4 * 1000, 16.5);
+
+      expect(heldSetpoint(handler)).to.equal(null);
+    });
+
+    it('should hold the previous setpoint set on the device later on', async () => {
+      const mod = loadListener();
+      const handler = await buildWritten();
+
+      await report(mod, handler, 0, 22.5);
+      await report(mod, handler, 4 * 1000, 16.5);
+
+      expect(heldSetpoint(handler)).to.equal('16.5');
+    });
+
+    it('should count the delay from the write, not from the reports that follow', async () => {
+      const mod = loadListener();
+      const handler = await buildWritten();
+
+      await report(mod, handler, 0, 22.5);
+      await report(mod, handler, 460, 16.5);
+      await report(mod, handler, 1540, 22.5);
+      // 4 seconds after the write, 2 after its last echo.
+      await report(mod, handler, 2000, 16.5);
+
+      expect(heldSetpoint(handler)).to.equal('16.5');
+    });
+
+    it('should hold another setpoint set on the device right after a write', async () => {
+      const mod = loadListener();
+      const handler = await buildWritten();
+
+      await report(mod, handler, 0, 22.5);
+      await report(mod, handler, 460, 19);
+
+      expect(heldSetpoint(handler)).to.equal('19');
+    });
+
+    it('should hold every step back to the previous setpoint right after a write', async () => {
+      const mod = loadListener();
+      const handler = await buildWritten();
+
+      await report(mod, handler, 0, 22.5);
+      await report(mod, handler, 500, 20);
+      await report(mod, handler, 500, 18);
+      await report(mod, handler, 500, 16.5);
+
+      const held = handler.gladys.device.setParam
+        .getCalls()
+        .filter((call) => call.args[1] === 'THERMOSTAT_MANUAL_SETPOINT')
+        .map((call) => call.args[2]);
+      expect(held).to.deep.equal(['20', '18', '16.5']);
+    });
+
+    it('should not hold the setpoint of a first write reported after a second one', async () => {
+      const mod = loadListener();
+      const handler = await buildWritten();
+      const gladys = buildGladys({ features: { 'netatmo-setpoint': targetFeature({ last_value: 22.5 }) } });
+      const { writeExternalSetpoint } = load(null);
+
+      await report(mod, handler, 0, 22.5);
+      clock.tick(100);
+      await writeExternalSetpoint(gladys, 'netatmo-setpoint', 21, 'C', 'test', handler.selfWrittenSetpoints);
+      await report(mod, handler, 0, 21);
+      await report(mod, handler, 360, 16.5);
+
+      expect(heldSetpoint(handler)).to.equal(null);
+    });
+
+    it('should hold the previous setpoint set on the device after a failed write', async () => {
+      const mod = loadListener();
+      const handler = withReference(buildHandler(), 'netatmo-setpoint', 16.5);
+      const gladys = buildGladys({ features: { 'netatmo-setpoint': targetFeature({ last_value: 16.5 }) } });
+      gladys.device.setValue = fake.rejects(new Error('offline'));
+      const { writeExternalSetpoint } = load(null);
+      await writeExternalSetpoint(gladys, 'netatmo-setpoint', 22.5, 'C', 'test', handler.selfWrittenSetpoints);
+      // Before any change, which would forget it too.
+      expect(isLateReport(handler.selfWrittenSetpoints, 'netatmo-setpoint', 16.5)).to.equal(false);
+
+      await report(mod, handler, 1000, 19);
+      expect(heldSetpoint(handler)).to.equal('19');
+      handler.gladys.device.setParam.resetHistory();
+      await report(mod, handler, 1000, 16.5);
+
+      expect(heldSetpoint(handler)).to.equal('16.5');
+    });
   });
 
   // Seeding the reference from the database at service start, so it is in place
