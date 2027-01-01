@@ -35,6 +35,7 @@ describe('MatterController', () => {
         deleted_devices: [{ name: 'Plug', selector: 'plug' }],
         failed_devices: [],
       }),
+      regroupDevices: fake.resolves({ name: 'Power strip', selector: 'power-strip' }),
       listenToStateChange: fake.resolves(null),
       reset: fake.resolves(null),
       getNodeDetails: fake.resolves({ node_id: '1234', name: 'Kitchen plug' }),
@@ -245,6 +246,48 @@ describe('MatterController', () => {
           scopeid: 0,
         },
       ],
+    });
+  });
+  it('should regroup the devices of a product', async () => {
+    const req = {
+      body: {
+        device: { id: 'outlet-1-id', external_id: 'matter:1234:1', name: 'Outlet 1' },
+        devices_to_regroup: [{ id: 'outlet-2-id', external_id: 'matter:1234:2', name: 'Outlet 2' }],
+      },
+    };
+    const res = {
+      json: fake.returns(null),
+    };
+
+    await controller['post /api/v1/service/matter/regroup'].controller(req, res);
+    assert.calledOnceWithExactly(matterHandler.regroupDevices, { id: 'outlet-1-id', external_id: 'matter:1234:1' }, [
+      { id: 'outlet-2-id', external_id: 'matter:1234:2' },
+    ]);
+    assert.calledOnceWithExactly(res.json, { name: 'Power strip', selector: 'power-strip' });
+  });
+  [
+    ['no devices to regroup', { device: { id: 'id', external_id: 'matter:1234:1' } }],
+    ['an empty list of devices', { device: { id: 'id', external_id: 'matter:1234:1' }, devices_to_regroup: [] }],
+    ['no device to keep', { devices_to_regroup: [{ id: 'id', external_id: 'matter:1234:2' }] }],
+    [
+      'a device without its external_id',
+      { device: { id: 'id', external_id: 'matter:1234:1' }, devices_to_regroup: [{ id: 'id-2' }] },
+    ],
+    [
+      'a device without its id',
+      { device: { external_id: 'matter:1234:1' }, devices_to_regroup: [{ id: 'id', external_id: 'matter:1234:2' }] },
+    ],
+  ].forEach(([name, body]) => {
+    it(`should refuse to regroup with ${name}`, async () => {
+      const res = {
+        json: fake.returns(null),
+      };
+      const next = fake.returns(null);
+      await controller['post /api/v1/service/matter/regroup'].controller({ body }, res, next);
+      assert.calledOnce(next);
+      expect(next.firstCall.args[0]).to.be.instanceOf(BadParameters);
+      assert.notCalled(matterHandler.regroupDevices);
+      assert.notCalled(res.json);
     });
   });
   it('should decommission a node', async () => {

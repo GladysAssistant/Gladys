@@ -15,6 +15,7 @@ import { withMobileViewport } from '../../../../components/mobile';
 import MatterDeviceSaveErrorAlert from './MatterDeviceSaveErrorAlert';
 import MatterPage from './MatterPage';
 import DeviceFeatures from '../../../../components/device/view/DeviceFeatures';
+import ConfirmSheet from '../../../../components/mobile/ConfirmSheet';
 import { getDeviceParam, stripDeviceStatesForSave } from '../../../../utils/device';
 import withIntlAsProp from '../../../../utils/withIntlAsProp';
 import normalizeSearchText from '../../../../utils/normalizeSearchText';
@@ -25,6 +26,9 @@ import {
   buildNodesStatus,
   createStatusEventsTracker,
   getDeviceAvailability,
+  getDevicePath,
+  getDevicesToRegroup,
+  getRegroupErrorMessage,
   keepFeatureNames,
   nameNewDevice,
   suggestDeviceName
@@ -104,12 +108,14 @@ const mergePairedDeviceIntoGladysDevice = (gladysDevice, pairedDevice, dictionar
 const findGladysDeviceByExternalId = (matterDevices, externalId) =>
   matterDevices.find(device => device.external_id === externalId);
 
-// A re-paired device (new node id) replaces the existing Gladys device: on top of the merge, every
-// matched feature takes over the id, the selector and the energy parent of the existing feature.
+// A re-paired device (new node id) replaces the existing Gladys device, and a paired device is saved
+// on the device its product was regrouped into: on top of the merge, every matched feature takes over
+// the id, the selector, the history setting and the energy parent of the existing feature.
 // The paired device is not mutated, so a failed save leaves its card as it was.
 const replaceGladysDeviceWithPairedDevice = (gladysDevice, pairedDevice, dictionary) => {
-  const oldExternalId = gladysDevice.external_id;
-  const newExternalId = pairedDevice.external_id;
+  // a feature keeps the path of its endpoint, which may not be the path of its device (a Gladys
+  // device is a product, server/services/matter/docs/names-and-nodes.md, A.4): only the node changes
+  const gladysFeatures = new Map(gladysDevice.features.map(feature => [getDevicePath(feature.external_id), feature]));
   const deviceToSave = mergePairedDeviceIntoGladysDevice(gladysDevice, pairedDevice, dictionary);
 
   // the energy features derived by the server point to the ids of the paired features:
@@ -117,10 +123,8 @@ const replaceGladysDeviceWithPairedDevice = (gladysDevice, pairedDevice, diction
   const replacedFeatureIds = new Map();
   deviceToSave.features = deviceToSave.features.map(pairedFeature => {
     const feature = { ...pairedFeature };
-    // try to find match feature to replace the external_id
-    const gladysFeature = gladysDevice.features.find(gladysF => {
-      return gladysF.external_id.replace(oldExternalId, newExternalId) === feature.external_id;
-    });
+    // the existing feature is the same one, on the former node or on this one
+    const gladysFeature = gladysFeatures.get(getDevicePath(feature.external_id));
     // If a matching feature is found, give the id of the feature
     if (gladysFeature) {
       if (feature.id) {
@@ -129,6 +133,7 @@ const replaceGladysDeviceWithPairedDevice = (gladysDevice, pairedDevice, diction
       feature.id = gladysFeature.id;
       feature.selector = gladysFeature.selector;
       feature.name = gladysFeature.name;
+      feature.keep_history = gladysFeature.keep_history;
       // the server could not see the existing device (new node id): its index fell back on the
       // main meter, the meter the user chose (or none, for a root) is kept
       feature.energy_parent_id = gladysFeature.energy_parent_id || null;
@@ -142,6 +147,27 @@ const replaceGladysDeviceWithPairedDevice = (gladysDevice, pairedDevice, diction
   });
   return deviceToSave;
 };
+
+const getDeviceNames = devices => devices.map(device => device.name).join(', ');
+
+const getDeviceIdentity = ({ id, external_id: externalId }) => ({ id, external_id: externalId });
+
+const isSameDevice = (device, otherDevice) =>
+  device.id === otherDevice.id && device.external_id === otherDevice.external_id;
+
+const getRegroupError = error => {
+  const errorMessage = getRegroupErrorMessage(error);
+  return errorMessage ? { errorMessage, errorDetail: null, isKnownError: true } : getMatterDeviceSaveError(error);
+};
+
+// The confirmation of a regroup: it can not be undone
+const getRegroupConfirm = (devicesToRegroup, dictionary) => ({
+  title: get(dictionary, 'integration.matter.device.regroupConfirmTitle'),
+  text: (
+    <Text id="integration.matter.device.regroupConfirmText" fields={{ devices: getDeviceNames(devicesToRegroup) }} />
+  ),
+  confirmLabel: <Text id="integration.matter.device.regroup" />
+});
 
 class MatterDevices extends Component {
   constructor(props) {
@@ -160,6 +186,13 @@ class MatterDevices extends Component {
       error: null,
       matterEnabled: null,
       devicesThatAlreadyExistButWithDifferentNodeId: new Map(),
+      // the devices of Gladys each paired device regroups (one device per product, not per endpoint)
+      devicesToRegroup: new Map(),
+      // the paired device whose regroup is asked, and the devices the confirmation names (kept while
+      // it slides out): only those are regrouped
+      regroupConfirmDevice: null,
+      regroupConfirmDevices: [],
+      regroupConfirmOpen: false,
       // the status of each node, kept live by the matter.node-status-changed message
       nodesStatus: new Map(),
       pairedDeviceErrors: new Map(),
@@ -305,9 +338,24 @@ class MatterDevices extends Component {
         }
       });
 
+      // The devices added before, one per endpoint, that the device of their product regroups
+      // (server/services/matter/docs/names-and-nodes.md, A.4)
+      const devicesToRegroup = new Map();
+      filteredPairedDevices.forEach(pairedDevice => {
+        const replacedDevice = findGladysDeviceByExternalId(
+          this.state.allMatterDevices,
+          devicesThatAlreadyExistButWithDifferentNodeId.get(pairedDevice.external_id)
+        );
+        const devices = getDevicesToRegroup(pairedDevice, this.state.allMatterDevices, replacedDevice);
+        if (devices.length > 0) {
+          devicesToRegroup.set(pairedDevice.external_id, devices);
+        }
+      });
+
       this.setState({
         pairedDevices: filteredPairedDevices,
         devicesThatAlreadyExistButWithDifferentNodeId,
+        devicesToRegroup,
         getPairedDevicesLoading: false
       });
     } catch (e) {
@@ -421,6 +469,83 @@ class MatterDevices extends Component {
     }
   };
 
+  // One Gladys device per product (server/services/matter/docs/names-and-nodes.md, A.4): the server
+  // moves the features of the devices added before, one per endpoint, to one of them, then the paired
+  // device is saved on it like any other one. A save that fails loses nothing: the device kept has
+  // every feature, and its card offers to update or replace it. Only the devices the user confirmed
+  // are regrouped. Resolves to false when the regroup could not be done.
+  regroupDevices = async (device, confirmedDevices) => {
+    const { external_id: externalId } = device;
+    this.setPairedDeviceLoading(externalId, true);
+    this.setPairedDeviceError(externalId, null);
+    try {
+      // read again: not filtered by the search, and as they are now
+      const allGladysDevices = await this.getAllGladysMatterDevices();
+      const replacedDevice = findGladysDeviceByExternalId(
+        allGladysDevices,
+        this.state.devicesThatAlreadyExistButWithDifferentNodeId.get(externalId)
+      );
+      const devicesToRegroup = getDevicesToRegroup(device, allGladysDevices, replacedDevice);
+      // a device the confirmation did not name (added or re-paired since the page was loaded) is not
+      // regrouped without asking: nothing is, the list shown again names it
+      if (devicesToRegroup.some(gladysDevice => !confirmedDevices.some(other => isSameDevice(gladysDevice, other)))) {
+        this.setPairedDeviceError(externalId, {
+          errorMessage: 'integration.matter.error.regroupDevicesChanged',
+          errorDetail: null,
+          isKnownError: true
+        });
+        await this.getMatterDevices();
+        await this.getPairedDevices();
+        return false;
+      }
+      // the device of the product is kept, or any other when it is not in Gladys
+      const keptDevice =
+        replacedDevice || findGladysDeviceByExternalId(allGladysDevices, externalId) || devicesToRegroup[0];
+      const otherDevices = devicesToRegroup.filter(gladysDevice => gladysDevice !== keptDevice);
+      const regroupedDevice =
+        otherDevices.length > 0
+          ? await this.props.httpClient.post('/api/v1/service/matter/regroup', {
+              device: getDeviceIdentity(keptDevice),
+              devices_to_regroup: otherDevices.map(getDeviceIdentity)
+            })
+          : keptDevice;
+      const deviceToSave = regroupedDevice
+        ? replaceGladysDeviceWithPairedDevice(regroupedDevice, device, this.getDictionary())
+        : nameNewDevice(device, this.getDictionary());
+      await this.props.httpClient.post('/api/v1/device', stripDeviceStatesForSave(deviceToSave));
+      await this.getMatterDevices();
+      await this.getPairedDevices();
+      return true;
+    } catch (e) {
+      console.error(e);
+      this.setPairedDeviceError(externalId, getRegroupError(e));
+      // the devices may be regrouped already, or have changed
+      await this.getMatterDevices();
+      await this.getPairedDevices();
+      return false;
+    } finally {
+      this.setPairedDeviceLoading(externalId, false);
+    }
+  };
+
+  askRegroup = device =>
+    this.setState(prevState => ({
+      regroupConfirmDevice: device,
+      regroupConfirmDevices: prevState.devicesToRegroup.get(device.external_id) || [],
+      regroupConfirmOpen: true
+    }));
+
+  cancelRegroup = () => this.setState({ regroupConfirmOpen: false });
+
+  // one confirmation is one regroup: the confirmation closes before the regroup starts
+  confirmRegroup = async () => {
+    if (!this.state.regroupConfirmOpen) {
+      return;
+    }
+    this.setState({ regroupConfirmOpen: false });
+    await this.regroupDevices(this.state.regroupConfirmDevice, this.state.regroupConfirmDevices);
+  };
+
   async getHouses() {
     this.setState({
       housesGetStatus: RequestStatus.Getting
@@ -470,6 +595,10 @@ class MatterDevices extends Component {
       pairedDevices,
       housesWithRooms,
       devicesThatAlreadyExistButWithDifferentNodeId,
+      devicesToRegroup,
+      regroupConfirmDevice,
+      regroupConfirmDevices,
+      regroupConfirmOpen,
       matterEnabled,
       nodesStatus,
       pairedDeviceErrors,
@@ -531,10 +660,14 @@ class MatterDevices extends Component {
             matterDevices={matterDevices}
             pairedItems={sortedPairedDevices.map(device => {
               const isNodeIdChanged = devicesThatAlreadyExistButWithDifferentNodeId.has(device.external_id);
+              const regroupedDevices = devicesToRegroup.get(device.external_id);
               return {
                 device,
                 pairedError: pairedDeviceErrors.get(device.external_id),
                 isNodeIdChanged,
+                // the devices added before, one per endpoint, that this device replaces
+                devicesToRegroup: regroupedDevices,
+                regroupConfirm: regroupedDevices && getRegroupConfirm(regroupedDevices, this.getDictionary()),
                 // like the desktop card: looked up whatever the search, and named after the Gladys device
                 isUpdate: Boolean(getDeviceToUpdate(device)),
                 title: getPairedDeviceTitle(device),
@@ -546,6 +679,7 @@ class MatterDevices extends Component {
             nodesStatus={nodesStatus}
             addDeviceToGladys={this.addDeviceToGladys}
             replaceGladysDevice={this.replaceGladysDevice}
+            regroupDevices={this.regroupDevices}
           />
         </MatterPage>
       );
@@ -611,6 +745,8 @@ class MatterDevices extends Component {
                         const isPairedDeviceLoading = pairedDeviceLoading.get(device.external_id);
                         const isNodeIdChanged = devicesThatAlreadyExistButWithDifferentNodeId.has(device.external_id);
                         const isUpdate = !!getDeviceToUpdate(device);
+                        // the devices added before, one per endpoint, that this device replaces
+                        const regroupedDevices = devicesToRegroup.get(device.external_id);
 
                         return (
                           <div key={device.external_id} class="col-md-6" data-cy="matter-paired-device">
@@ -635,12 +771,20 @@ class MatterDevices extends Component {
                                         isKnownError={pairedError.isKnownError}
                                       />
                                     )}
-                                    {isNodeIdChanged && (
+                                    {regroupedDevices && (
+                                      <div class="alert alert-info" data-cy="matter-paired-device-regroup-notice">
+                                        <Text
+                                          id="integration.matter.device.regroupNotice"
+                                          fields={{ devices: getDeviceNames(regroupedDevices) }}
+                                        />
+                                      </div>
+                                    )}
+                                    {!regroupedDevices && isNodeIdChanged && (
                                       <div class="alert alert-info">
                                         <Text id="integration.matter.device.deviceAlreadyExist" />
                                       </div>
                                     )}
-                                    {isUpdate && (
+                                    {!regroupedDevices && isUpdate && (
                                       <div class="alert alert-info">
                                         <Text id="integration.matter.device.deviceHasUpdates" />
                                       </div>
@@ -653,7 +797,21 @@ class MatterDevices extends Component {
                                         <DeviceFeatures features={device.features} />
                                       </div>
                                     )}
-                                    {isNodeIdChanged && (
+                                    {regroupedDevices && (
+                                      <div class="form-group">
+                                        <button
+                                          onClick={() => this.askRegroup(device)}
+                                          data-cy="matter-paired-device-regroup"
+                                          class={cx('btn btn-info', {
+                                            loading: isPairedDeviceLoading
+                                          })}
+                                          disabled={isPairedDeviceLoading}
+                                        >
+                                          <Text id="integration.matter.device.regroup" />
+                                        </button>
+                                      </div>
+                                    )}
+                                    {!regroupedDevices && isNodeIdChanged && (
                                       <div class="form-group">
                                         <button
                                           onClick={() => this.replaceGladysDevice(device)}
@@ -667,7 +825,7 @@ class MatterDevices extends Component {
                                         </button>
                                       </div>
                                     )}
-                                    {!isNodeIdChanged && (
+                                    {!regroupedDevices && !isNodeIdChanged && (
                                       <div class="form-group">
                                         <button
                                           onClick={() => this.addDeviceToGladys(device)}
@@ -727,6 +885,14 @@ class MatterDevices extends Component {
             </div>
           </div>
         </div>
+        {/* a regroup can not be undone: nothing is regrouped without a confirmation */}
+        <ConfirmSheet
+          open={regroupConfirmOpen}
+          {...(regroupConfirmDevice ? getRegroupConfirm(regroupConfirmDevices, this.getDictionary()) : {})}
+          onConfirm={this.confirmRegroup}
+          onCancel={this.cancelRegroup}
+          dataCy="matter-regroup-confirm"
+        />
       </MatterPage>
     );
   }

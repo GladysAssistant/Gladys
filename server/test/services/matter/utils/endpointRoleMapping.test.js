@@ -1,6 +1,6 @@
 const { expect } = require('chai');
 
-const { getEndpointRole } = require('../../../../services/matter/utils/endpointRoleMapping');
+const { getEndpointRole, isAggregatorEndpoint } = require('../../../../services/matter/utils/endpointRoleMapping');
 
 const endpointWithTypes = (...codes) => ({ getDeviceTypes: () => codes.map((code) => ({ code })) });
 
@@ -28,5 +28,10 @@ describe('Matter.endpointRoleMapping', () => {
     expect(getEndpointRole({})).to.equal(null);
     expect(getEndpointRole({ getDeviceTypes: () => undefined })).to.equal(null);
     expect(getEndpointRole(undefined)).to.equal(null);
+  });
+  it('should tell the aggregator of a bridge', () => {
+    expect(isAggregatorEndpoint(endpointWithTypes(0x000e))).to.equal(true);
+    expect(isAggregatorEndpoint(endpointWithTypes(0x0013, 0x0100))).to.equal(false);
+    expect(isAggregatorEndpoint({})).to.equal(false);
   });
 });

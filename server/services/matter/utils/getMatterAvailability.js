@@ -73,9 +73,29 @@ function parseMatterExternalId(externalId) {
   return { nodeId, devicePath: devicePath.join(':') };
 }
 
+/**
+ * @description Splits the external_id of a Matter feature: the path of its endpoint is the first
+ * endpoint number, followed by a `child_endpoint:<number>` pair per level; the cluster comes next.
+ * A Gladys device groups the endpoints of a product, so the endpoint of a feature is read from
+ * the feature, not from its device (docs/names-and-nodes.md, A.4).
+ * @param {string} externalId - The external_id (matter:<nodeId>:<devicePath>:<clusterId>[:<suffix>]).
+ * @returns {object} The node ID and the path of the endpoint of the feature, as strings.
+ * @example
+ * parseMatterFeatureExternalId('matter:12:1:child_endpoint:3:6'); // { nodeId: '12', devicePath: '1:child_endpoint:3' }
+ */
+function parseMatterFeatureExternalId(externalId) {
+  const [, nodeId, firstEndpoint, ...rest] = externalId.split(':');
+  const devicePath = [firstEndpoint];
+  for (let i = 0; rest[i] === 'child_endpoint'; i += 2) {
+    devicePath.push(rest[i], rest[i + 1]);
+  }
+  return { nodeId, devicePath: devicePath.join(':') };
+}
+
 module.exports = {
   getGraceDeadline,
   isDevicePathUnder,
   getMatterAvailability,
   parseMatterExternalId,
+  parseMatterFeatureExternalId,
 };

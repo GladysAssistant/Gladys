@@ -22,7 +22,7 @@ const {
 const { convertGladysRunModeToMatter, convertGladysCleanModeToMatter } = require('../utils/vacuumCleanerStateMapping');
 const { gladysAcModeToMatterSystemMode } = require('../utils/thermostatMatterMapping');
 const { ensureNodeConnected } = require('../utils/ensureNodeConnected');
-const { isDevicePathUnder } = require('../utils/getMatterAvailability');
+const { isDevicePathUnder, parseMatterFeatureExternalId } = require('../utils/getMatterAvailability');
 
 /**
  * @description Find a device recursively through child endpoints.
@@ -83,8 +83,9 @@ async function setValue(gladysDevice, gladysFeature, value) {
     throw new Error(`No devices found for node ${nodeId}`);
   }
 
-  // Remove 'matter' and nodeId from parts to get the device path
-  const devicePath = parts.slice(2);
+  // The endpoint of the feature: a Gladys device groups the endpoints of a product, so its
+  // features may come from different endpoints (docs/names-and-nodes.md, A.4)
+  const devicePath = parseMatterFeatureExternalId(gladysFeature.external_id).devicePath.split(':');
   const rootDevice = devices.find((d) => d.number === Number(devicePath[0]));
   if (!rootDevice) {
     throw new Error(`Root device ${devicePath[0]} not found`);

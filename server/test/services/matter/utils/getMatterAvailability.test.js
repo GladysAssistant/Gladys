@@ -5,6 +5,7 @@ const {
   isDevicePathUnder,
   getMatterAvailability,
   parseMatterExternalId,
+  parseMatterFeatureExternalId,
 } = require('../../../../services/matter/utils/getMatterAvailability');
 
 describe('Matter.getMatterAvailability', () => {
@@ -46,6 +47,19 @@ describe('Matter.getMatterAvailability', () => {
   });
   it('should split an external_id', () => {
     expect(parseMatterExternalId('matter:12:1:child_endpoint:3')).to.deep.equal({
+      nodeId: '12',
+      devicePath: '1:child_endpoint:3',
+    });
+  });
+  it('should give the endpoint of a feature, whatever its device', () => {
+    expect(parseMatterFeatureExternalId('matter:12:2:1029')).to.deep.equal({ nodeId: '12', devicePath: '2' });
+    expect(parseMatterFeatureExternalId('matter:12:1:258:position')).to.deep.equal({ nodeId: '12', devicePath: '1' });
+    expect(parseMatterFeatureExternalId('matter:12:1:child_endpoint:3:child_endpoint:5:6')).to.deep.equal({
+      nodeId: '12',
+      devicePath: '1:child_endpoint:3:child_endpoint:5',
+    });
+    // the external_id of a device gives its own path
+    expect(parseMatterFeatureExternalId('matter:12:1:child_endpoint:3')).to.deep.equal({
       nodeId: '12',
       devicePath: '1:child_endpoint:3',
     });

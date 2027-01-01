@@ -65,7 +65,11 @@ describe('Matter.setValue', () => {
       getDevices: fake.returns([{ number: 1, getChildEndpoints: () => [bridgedDevice] }]),
     });
     matterHandler.unreachableDevicePaths.set('12345', new Set(['1:child_endpoint:3']));
-    const promise = matterHandler.setValue({ external_id: 'matter:12345:1:child_endpoint:3' }, { type: 'binary' }, 1);
+    const promise = matterHandler.setValue(
+      { external_id: 'matter:12345:1:child_endpoint:3' },
+      { external_id: 'matter:12345:1:child_endpoint:3:6', type: 'binary' },
+      1,
+    );
     await chaiAssert.isRejected(promise, 'Matter: Device 1:child_endpoint:3 of node 12345 is unreachable');
     assert.notCalled(onOff.on);
   });
@@ -87,8 +91,53 @@ describe('Matter.setValue', () => {
       node.isConnected = true;
     };
     matterHandler.nodesMap.set(12345n, node);
-    const promise = matterHandler.setValue({ external_id: 'matter:12345:1:child_endpoint:3' }, { type: 'binary' }, 1);
+    const promise = matterHandler.setValue(
+      { external_id: 'matter:12345:1:child_endpoint:3' },
+      { external_id: 'matter:12345:1:child_endpoint:3:6', type: 'binary' },
+      1,
+    );
     await chaiAssert.isRejected(promise, 'Matter: Device 1:child_endpoint:3 of node 12345 is unreachable');
+    assert.notCalled(onOff.on);
+  });
+
+  it('should send the command to the endpoint of the feature, not to the one of its device', async () => {
+    // a power strip: one Gladys device for the product, one outlet per endpoint
+    const firstOutlet = { on: fake.resolves(null), off: fake.resolves(null) };
+    const secondOutlet = { on: fake.resolves(null), off: fake.resolves(null) };
+    matterHandler.nodesMap.set(12345n, {
+      ...createDisconnectedNode(),
+      getDevices: fake.returns([
+        { number: 1, getClusterClientById: () => firstOutlet, getChildEndpoints: () => [] },
+        { number: 2, getClusterClientById: () => secondOutlet, getChildEndpoints: () => [] },
+      ]),
+    });
+    await matterHandler.setValue(
+      { external_id: 'matter:12345:1' },
+      { external_id: 'matter:12345:2:6', type: 'binary' },
+      1,
+    );
+    assert.calledOnce(secondOutlet.on);
+    assert.notCalled(firstOutlet.on);
+  });
+
+  it('should refuse a command to an endpoint of a bridged device its bridge can not reach', async () => {
+    const onOff = { on: fake.resolves(null) };
+    const outlet = { number: 5, getClusterClientById: () => onOff, getChildEndpoints: () => [] };
+    const bridgedDevice = { number: 3, getChildEndpoints: () => [outlet] };
+    matterHandler.nodesMap.set(12345n, {
+      ...createDisconnectedNode(),
+      getDevices: fake.returns([{ number: 1, getChildEndpoints: () => [bridgedDevice] }]),
+    });
+    matterHandler.unreachableDevicePaths.set('12345', new Set(['1:child_endpoint:3']));
+    const promise = matterHandler.setValue(
+      { external_id: 'matter:12345:1:child_endpoint:3' },
+      { external_id: 'matter:12345:1:child_endpoint:3:child_endpoint:5:6', type: 'binary' },
+      1,
+    );
+    await chaiAssert.isRejected(
+      promise,
+      'Matter: Device 1:child_endpoint:3:child_endpoint:5 of node 12345 is unreachable',
+    );
     assert.notCalled(onOff.on);
   });
 
@@ -98,6 +147,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:6',
       type: 'binary',
     };
 
@@ -132,6 +182,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:6',
       type: 'binary',
     };
 
@@ -166,6 +217,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:child_endpoint:2:child_endpoint:2:6',
       type: 'binary',
     };
 
@@ -213,6 +265,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:258:position',
       category: DEVICE_FEATURE_CATEGORIES.SHUTTER,
       type: DEVICE_FEATURE_TYPES.SHUTTER.POSITION,
     };
@@ -246,6 +299,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:258:state',
       category: DEVICE_FEATURE_CATEGORIES.SHUTTER,
       type: DEVICE_FEATURE_TYPES.SHUTTER.STATE,
     };
@@ -284,6 +338,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:8',
       category: DEVICE_FEATURE_CATEGORIES.LIGHT,
       type: DEVICE_FEATURE_TYPES.LIGHT.BRIGHTNESS,
     };
@@ -331,6 +386,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:8',
       category: DEVICE_FEATURE_CATEGORIES.LIGHT,
       type: DEVICE_FEATURE_TYPES.LIGHT.BRIGHTNESS,
     };
@@ -369,6 +425,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:258:state',
       category: DEVICE_FEATURE_CATEGORIES.SHUTTER,
       type: DEVICE_FEATURE_TYPES.SHUTTER.STATE,
     };
@@ -398,6 +455,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:258:state',
       category: DEVICE_FEATURE_CATEGORIES.SHUTTER,
       type: DEVICE_FEATURE_TYPES.SHUTTER.STATE,
     };
@@ -431,6 +489,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:768:color',
       category: DEVICE_FEATURE_CATEGORIES.LIGHT,
       type: DEVICE_FEATURE_TYPES.LIGHT.COLOR,
     };
@@ -478,6 +537,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:513:heating',
       category: DEVICE_FEATURE_CATEGORIES.THERMOSTAT,
       type: DEVICE_FEATURE_TYPES.THERMOSTAT.TARGET_TEMPERATURE,
     };
@@ -511,6 +571,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:513:cooling',
       category: DEVICE_FEATURE_CATEGORIES.AIR_CONDITIONING,
       type: DEVICE_FEATURE_TYPES.AIR_CONDITIONING.TARGET_TEMPERATURE,
     };
@@ -635,6 +696,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:6',
       type: 'binary',
     };
 
@@ -649,6 +711,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:6',
       type: 'binary',
     };
 
@@ -668,6 +731,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:6',
       type: 'binary',
     };
 
@@ -695,6 +759,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:2:6',
       type: 'binary',
     };
 
@@ -722,6 +787,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:child_endpoint:2:6',
       type: 'binary',
     };
 
@@ -751,10 +817,11 @@ describe('Matter.setValue', () => {
   });
   it('should return an error when device has no child endpoints', async () => {
     const gladysDevice = {
-      external_id: 'matter:12345:1:2',
+      external_id: 'matter:12345:1:child_endpoint:2',
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:child_endpoint:2:6',
       type: 'binary',
     };
 
@@ -770,7 +837,7 @@ describe('Matter.setValue', () => {
     });
 
     const promise = matterHandler.setValue(gladysDevice, gladysFeature, 1);
-    await chaiAssert.isRejected(promise, 'Device not found for path 1:2');
+    await chaiAssert.isRejected(promise, 'Device not found for path 1:child_endpoint:2');
   });
   it('should set fan mode', async () => {
     const gladysDevice = {
@@ -993,6 +1060,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:child_endpoint:2:97:dock',
       category: DEVICE_FEATURE_CATEGORIES.VACUUM_CLEANER,
       type: DEVICE_FEATURE_TYPES.VACUUM_CLEANER.DOCK,
     };
@@ -1031,6 +1099,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:1:child_endpoint:2:97:dock',
       category: DEVICE_FEATURE_CATEGORIES.VACUUM_CLEANER,
       type: DEVICE_FEATURE_TYPES.VACUUM_CLEANER.DOCK,
     };
@@ -1070,6 +1139,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:2:84',
       category: DEVICE_FEATURE_CATEGORIES.VACUUM_CLEANER,
       type: DEVICE_FEATURE_TYPES.VACUUM_CLEANER.RUN_MODE,
     };
@@ -1103,6 +1173,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:2:85',
       category: DEVICE_FEATURE_CATEGORIES.VACUUM_CLEANER,
       type: DEVICE_FEATURE_TYPES.VACUUM_CLEANER.CLEAN_MODE,
     };
@@ -1136,6 +1207,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:2:97:dock',
       category: DEVICE_FEATURE_CATEGORIES.VACUUM_CLEANER,
       type: DEVICE_FEATURE_TYPES.VACUUM_CLEANER.DOCK,
     };
@@ -1164,6 +1236,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:2:84',
       category: DEVICE_FEATURE_CATEGORIES.VACUUM_CLEANER,
       type: DEVICE_FEATURE_TYPES.VACUUM_CLEANER.RUN_MODE,
     };
@@ -1192,6 +1265,7 @@ describe('Matter.setValue', () => {
     };
 
     const gladysFeature = {
+      external_id: 'matter:12345:2:85',
       category: DEVICE_FEATURE_CATEGORIES.VACUUM_CLEANER,
       type: DEVICE_FEATURE_TYPES.VACUUM_CLEANER.CLEAN_MODE,
     };
@@ -1228,6 +1302,7 @@ describe('Matter.setValue', () => {
 
   const lockGladysDevice = { external_id: 'matter:12345:1' };
   const lockGladysFeature = {
+    external_id: 'matter:12345:1:257:lock',
     category: DEVICE_FEATURE_CATEGORIES.LOCK,
     type: DEVICE_FEATURE_TYPES.LOCK.BINARY,
   };
@@ -1368,7 +1443,11 @@ describe('Matter.setValue', () => {
     matterHandler.nodesMap.set(12345n, node);
 
     try {
-      const promise = matterHandler.setValue({ external_id: 'matter:12345:1' }, { type: 'binary' }, 1);
+      const promise = matterHandler.setValue(
+        { external_id: 'matter:12345:1' },
+        { external_id: 'matter:12345:1:6', type: 'binary' },
+        1,
+      );
       const rejection = chaiAssert.isRejected(
         promise,
         'Matter: Node 12345 is unreachable, the command could not be sent',
@@ -1414,7 +1493,11 @@ describe('Matter.setValue', () => {
     };
     matterHandler.nodesMap.set(12345n, node);
 
-    const promise = matterHandler.setValue({ external_id: 'matter:12345:1' }, { type: 'binary' }, 1);
+    const promise = matterHandler.setValue(
+      { external_id: 'matter:12345:1' },
+      { external_id: 'matter:12345:1:6', type: 'binary' },
+      1,
+    );
     await Promise.resolve();
     assert.calledOnce(node.connect);
     node.isConnected = true;

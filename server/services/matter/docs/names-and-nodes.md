@@ -39,14 +39,15 @@ device of `GET /api/v1/service/matter/paired-device` carries:
   `productLabel`, `productName`, `vendorName`), or `null`. A bridged device is a product of its
   own, named after its own labels, for itself and its children; a bridged device without any label
   is named after the bridge, within the bridge.
-- **`role`**: what the endpoint is, read from its Matter device types (an On/Off Plug-in Unit is an
-  `outlet`, a Temperature Sensor is `temperature`). Utility device types (root node, bridged node,
-  aggregator, power source) carry none; the electrical sensor only names an endpoint which declares
-  nothing more specific.
-- **`alone`**: the product has a single Gladys device.
-- **`index` / `count`**: the rank of the device among the devices of its product sharing its role
-  (without a role: the category of its first feature, which the front shows in its place), and how
-  many share it.
+- **`role`**: what the device is: the role of the first of its endpoints which has one, read from
+  its Matter device types (an On/Off Plug-in Unit is an `outlet`, a Temperature Sensor is
+  `temperature`). Utility device types (root node, bridged node, aggregator, power source) carry
+  none; the electrical sensor only names an endpoint which declares nothing more specific.
+- **`alone`**: the device is the only one named after its product. A device is a product (A.4), so
+  it is alone unless bridged devices without any label of their own are named after the bridge.
+- **`index` / `count`**: the rank of the device among the devices named after the same product
+  sharing its role (without a role: the category of its first feature, which the front shows in its
+  place), and how many share it.
 
 The `name` of the paired device stays `Vendor (Product) number`: the fallback of a client that does
 not read the hints.
@@ -72,6 +73,40 @@ Updating a device already in Gladys, or replacing it with a re-paired one
 features already in Gladys. A feature matches by `external_id`, or by the replaced `external_id`
 on a replacement; only a feature new to Gladys gets a suggested name. Devices created before this
 change are never renamed.
+
+### A.4 One device per product
+
+A Gladys device is a product, not a Matter endpoint: the node with all its endpoints outside its
+bridged devices, or a bridged device with its own endpoints. A sensor measuring the temperature and
+the humidity on two endpoints, or a remote with one endpoint per button, is one device; a bridge
+stays one device per bridged device. A bridged device is an endpoint carrying
+`BridgedDeviceBasicInformation`, or any child of an aggregator.
+
+- The device is `matter:<nodeId>:<path>`: the path of the bridged device, or for the node the path
+  of its first endpoint with features, so that a product with a single endpoint keeps the device it
+  always had.
+- A feature keeps the path of its endpoint (`matter:<nodeId>:<endpoint path>:<cluster>…`): its
+  states are read, and its commands sent, on that endpoint.
+- A product is published only when all its endpoints could be read. When an endpoint fails, the
+  ones after it are not read: the product of the failing endpoint, and the product the endpoints not
+  read belong to, are left out until the next refresh, since an update with part of its features
+  would delete the others from its device. The products read in full are published (a bridged device
+  that fails does not hide the bridged devices read before it), and the error goes up.
+- The devices added before, one per endpoint, keep working as they are. The paired device of their
+  product offers to regroup them. Once the user confirms, `POST /api/v1/service/matter/regroup`
+  moves all their features to one of them, then the paired device is saved on it (A.3). The device
+  kept is the one the paired device updates or replaces, else any of them; it keeps its name.
+  - A feature moves with its id: its history, its selector (the scenes and the dashboards using it
+    still work), its name and its settings follow. So do the energy contracts of its device.
+  - The devices left empty are deleted. A scene acting on one of them as a whole, not on a feature,
+    is not rewritten: it would act on the first switch or light of the product, like the scenes
+    acting on the device kept. The confirmation asks to check these scenes.
+  - A link between the energy features of two of these devices would become a derived link
+    (`docs/specs/energy-hierarchy.md`, B): the feature hangs under the meter above them instead.
+  - All or nothing, in one transaction. Nothing changes when a device is not the one the user
+    confirmed anymore (`id` and `external_id`), is being deleted or migrated, when two of them hold
+    the same feature (a device paired again, then added a second time), or when their energy
+    contracts overlap.
 
 ## B. Node status and unavailable devices
 
