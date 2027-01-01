@@ -989,7 +989,7 @@
         "year": "Jahr",
         "month": "Monat",
         "day": "Tag",
-        "currency": "Kosten (€)",
+        "currency": "Kosten ({{currency}})",
         "kwh": "Verbrauch (kWh)",
         "consumptionCost": "Verbrauchskosten",
         "totalConsumptionCost": "Gesamtverbrauchskosten",
