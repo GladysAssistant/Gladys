@@ -22,4 +22,15 @@ describe('externalIntegration.saveStatus', () => {
       },
     });
   });
+
+  it('should keep STOPPED an integration being uninstalled', async () => {
+    const service = await seedExternalService({ status: SERVICE_STATUS.STOPPED });
+    const { externalIntegration, event } = buildSupervisor();
+    externalIntegration.uninstallsInProgress.add(service.id);
+    const status = await externalIntegration.saveStatus(service, SERVICE_STATUS.DEGRADED);
+    expect(status).to.equal(SERVICE_STATUS.STOPPED);
+    const serviceInDb = await db.Service.findOne({ where: { id: service.id } });
+    expect(serviceInDb.status).to.equal(SERVICE_STATUS.STOPPED);
+    sinonAssert.notCalled(event.emit);
+  });
 });

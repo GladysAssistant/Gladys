@@ -50,6 +50,37 @@ describe('Device.destroyAfterStatesPurge', () => {
     expect(device.devicesBeingDestroyed.size).to.equal(0);
   });
 
+  it('should let a caller wait for the end of the deletion', async () => {
+    const deviceToDestroy = await findTestDevice();
+    let endPurge;
+    device.purgeStatesThenDestroy = fake(
+      () =>
+        new Promise((resolve, reject) => {
+          endPurge = reject;
+        }),
+    );
+    const deletionDone = device.destroyAfterStatesPurge(deviceToDestroy, 12000);
+    let waitEnded = false;
+    const waitDone = (async () => {
+      await device.waitForBackgroundDeletion(deviceToDestroy.id);
+      waitEnded = true;
+    })();
+    await Promise.resolve();
+    expect(waitEnded).to.equal(false);
+    // a failed deletion ends the wait too: the device is still there, the caller looks
+    endPurge(new Error('purge failed'));
+    await waitDone;
+    await deletionDone;
+    expect(device.backgroundDeletions.size).to.equal(0);
+    expect(device.devicesBeingDestroyed.size).to.equal(0);
+  });
+
+  it('should not wait when the device is not being deleted in the background', async () => {
+    const deviceToDestroy = await findTestDevice();
+    await device.waitForBackgroundDeletion(deviceToDestroy.id);
+    expect(device.backgroundDeletions.size).to.equal(0);
+  });
+
   it('should not start a second deletion of a device already being deleted', async () => {
     const deviceToDestroy = await findTestDevice();
     const firstDeletion = { id: deviceToDestroy.id, selector: 'test-device', statesCount: 12000 };

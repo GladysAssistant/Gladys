@@ -66,6 +66,14 @@ describe('externalIntegration.checkSubContainersHealth', () => {
 });
 
 describe('externalIntegration.scheduleSubContainerRestart', () => {
+  it('should not schedule the restart of a sub-container of an integration being uninstalled', async () => {
+    const { externalIntegration } = buildSupervisor();
+    const service = await seedMultiContainerService({ failure_count: 0 });
+    externalIntegration.uninstallsInProgress.add(service.id);
+    await externalIntegration.scheduleSubContainerRestart(service, TEST_CONTAINERS_MANIFEST.containers[1]);
+    expect(externalIntegration.restartTimers.size).to.equal(0);
+  });
+
   it('should restart the sub-container after the backoff delay', async () => {
     const clock = sinon.useFakeTimers();
     const { externalIntegration } = buildSupervisor();

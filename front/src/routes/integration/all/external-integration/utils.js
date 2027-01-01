@@ -1,3 +1,5 @@
+import get from 'get-value';
+
 import { getLocalizedText } from '../../../../utils/getLocalizedText';
 
 // re-exported from its historical home: the scene editor needs it too, so the
@@ -9,6 +11,11 @@ export { getLocalizedText };
 // (dashboard widgets), AI providers and text-to-speech providers. Their
 // card and their direct URLs land on the configuration screen.
 export const TYPES_WITHOUT_DEVICE_SCREENS = ['communication', 'weather', 'calendar', 'provider', 'ai', 'tts'];
+
+// An uninstalled integration cannot be installed again until its last devices,
+// deleted in the background, are gone: true when the server refused for that
+export const isUninstallInProgressError = e =>
+  get(e, 'response.data.error') === 'EXTERNAL_INTEGRATION_UNINSTALL_IN_PROGRESS';
 
 // Badge color for each external integration status
 export const EXTERNAL_INTEGRATION_STATUS_BADGES = {

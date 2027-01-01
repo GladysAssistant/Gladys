@@ -28,14 +28,21 @@ async function destroyAfterStatesPurge(device, statesCount) {
     statesCount,
   };
   this.devicesBeingDestroyed.set(device.id, deletion);
-  try {
-    await this.purgeStatesThenDestroy(deletion);
-  } catch (e) {
-    // the job of the deletion is marked as failed, with this error
-    logger.error(`Unable to delete device ${device.selector} after the purge of its states`, e);
-  } finally {
-    this.devicesBeingDestroyed.delete(device.id);
-  }
+  const run = async () => {
+    try {
+      await this.purgeStatesThenDestroy(deletion);
+    } catch (e) {
+      // the job of the deletion is marked as failed, with this error
+      logger.error(`Unable to delete device ${device.selector} after the purge of its states`, e);
+    } finally {
+      this.devicesBeingDestroyed.delete(device.id);
+      this.backgroundDeletions.delete(device.id);
+    }
+  };
+  // kept so that a caller can wait for the end of the deletion (device.waitForBackgroundDeletion.js)
+  const deletionDone = run();
+  this.backgroundDeletions.set(device.id, deletionDone);
+  await deletionDone;
 }
 
 module.exports = {

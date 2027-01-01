@@ -34,6 +34,11 @@ async function install({ dockerImage, manifest, storeSlug = null, grantedDevices
   }
   if (storeSlug) {
     const existing = await db.Service.findOne({ where: { store_slug: storeSlug, type: SERVICE_TYPES.EXTERNAL } });
+    if (existing !== null && this.uninstallsInProgress.has(existing.id)) {
+      // not listed anymore, but its row stays until its last devices are deleted
+      // in the background (see uninstall): "already installed" would make no sense
+      throw new ConflictError('EXTERNAL_INTEGRATION_UNINSTALL_IN_PROGRESS');
+    }
     if (existing !== null) {
       throw new ConflictError('EXTERNAL_INTEGRATION_ALREADY_INSTALLED');
     }

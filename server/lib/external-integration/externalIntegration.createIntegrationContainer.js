@@ -1,5 +1,6 @@
 const db = require('../../models');
 const logger = require('../../utils/logger');
+const { NotFoundError } = require('../../utils/coreErrors');
 const { generateIntegrationToken } = require('../../utils/integrationToken');
 
 /**
@@ -32,7 +33,21 @@ async function createIntegrationContainer(service) {
     const privateNetworkName = await this.ensurePrivateNetwork(service);
     await this.system.connectToNetwork(privateNetworkName, container.id);
   }
-  await db.Service.update({ token_version: tokenVersion, container_id: container.id }, { where: { id: service.id } });
+  // Only if the version is still the one read before the creation, in a single write: an
+  // uninstall during the creation has revoked it, or has even removed the row. This container
+  // would be left behind, with a token of the very version published by the uninstall.
+  const [updatedCount] = await db.Service.update(
+    { token_version: tokenVersion, container_id: container.id },
+    { where: { id: service.id, token_version: service.token_version } },
+  );
+  if (updatedCount === 0) {
+    try {
+      await this.system.removeContainer(container.id, { force: true });
+    } catch (e) {
+      logger.warn(`Unable to remove the container of the uninstalled integration ${service.selector}`, e);
+    }
+    throw new NotFoundError('EXTERNAL_INTEGRATION_NOT_FOUND');
+  }
   return container;
 }
 

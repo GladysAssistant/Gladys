@@ -1,6 +1,7 @@
 const db = require('../../models');
 const logger = require('../../utils/logger');
 const { SERVICE_STATUS } = require('../../utils/constants');
+const { NotFoundError } = require('../../utils/coreErrors');
 const { WEBSOCKET_PING_INTERVAL_MS, MAX_MISSED_PINGS } = require('./constants');
 
 /**
@@ -16,6 +17,10 @@ const { WEBSOCKET_PING_INTERVAL_MS, MAX_MISSED_PINGS } = require('./constants');
  * await gladys.externalIntegration.integrationConnected(service, ws);
  */
 async function integrationConnected(service, ws) {
+  if (this.uninstallsInProgress.has(service.id)) {
+    // its token was validated right before the uninstall revoked it
+    throw new NotFoundError('EXTERNAL_INTEGRATION_NOT_FOUND');
+  }
   logger.info(`External integration ${service.selector} connected in websocket`);
   const existingConnection = this.connections.get(service.id);
   if (existingConnection && existingConnection !== ws) {

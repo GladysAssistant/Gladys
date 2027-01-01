@@ -50,6 +50,7 @@ module.exports = function DeviceController(gladys) {
     // only here: the integrations which save their devices by themselves are not users looking
     // at a stale card
     gladys.device.checkNotBeingDestroyed(req.body);
+    gladys.externalIntegration.checkNotBeingUninstalled(req.body.service_id);
     const device = await gladys.device.create(req.body);
     res.json(device);
   }

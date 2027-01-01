@@ -3,7 +3,12 @@ const sinon = require('sinon').createSandbox();
 
 const { fake, assert } = sinon;
 
-const { BadParameters, NotFoundError, ExternalIntegrationUnavailableError } = require('../../../utils/coreErrors');
+const {
+  BadParameters,
+  ConflictError,
+  NotFoundError,
+  ExternalIntegrationUnavailableError,
+} = require('../../../utils/coreErrors');
 const { Error422 } = require('../../../utils/httpErrors');
 const { WEBSOCKET_MESSAGE_TYPES, SYSTEM_VARIABLE_NAMES, AI_CHAT_PURPOSES } = require('../../../utils/constants');
 const { validateManifest } = require('../../../lib/external-integration/externalIntegration.validateManifest');
@@ -382,6 +387,76 @@ describe('externalIntegration.setAiProvider', () => {
     expect(await variable.getValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER)).to.equal(null);
   });
 
+  it('should roll back when the uninstall of the provider waits for its last devices', async () => {
+    // the t_service row is still there, but the integration is gone for the user
+    const { externalIntegration, variable } = buildSupervisor();
+    const aiService = await seedAiService();
+    const { setValue } = variable;
+    variable.setValue = async (...args) => {
+      externalIntegration.uninstallsInProgress.add(aiService.id);
+      return setValue.apply(variable, args);
+    };
+    await expect(externalIntegration.setAiProvider(aiService.selector)).to.be.rejectedWith(NotFoundError);
+    expect(await variable.getValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER)).to.equal(null);
+  });
+
+  describe('when the uninstall of the provider selected until now clears the variable', () => {
+    // provider A is selected, and its uninstall clears the variable while the selection of
+    // provider B has read it and is about to update it: this update changes no row
+    const selectWhileCleared = async (supervisor) => {
+      const { externalIntegration } = supervisor;
+      const providerA = await seedAiService();
+      const providerB = await seedAiService({
+        name: 'ext-dev-other-ai-provider',
+        selector: 'ext-dev-other-ai-provider',
+      });
+      await externalIntegration.setAiProvider(providerA.selector);
+      const { update } = db.Variable.prototype;
+      const updateStub = sinon.stub(db.Variable.prototype, 'update').callsFake(async function updateVariable(...args) {
+        updateStub.restore();
+        await externalIntegration.clearAiProviderSelection(providerA);
+        return update.apply(this, args);
+      });
+      await expect(externalIntegration.setAiProvider(providerB.selector)).to.be.rejectedWith(ConflictError);
+    };
+
+    it('should say that the selection was not saved', async () => {
+      const supervisor = buildSupervisor();
+      await selectWhileCleared(supervisor);
+      expect(await supervisor.variable.getValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER)).to.equal(null);
+    });
+
+    it('should not replace the selection of a third provider made since', async () => {
+      const supervisor = buildSupervisor();
+      const { externalIntegration, variable } = supervisor;
+      const providerC = await seedAiService({
+        name: 'ext-dev-third-ai-provider',
+        selector: 'ext-dev-third-ai-provider',
+      });
+      const { getValue } = variable;
+      variable.getValue = async (...args) => {
+        const value = await getValue.apply(variable, args);
+        variable.getValue = getValue;
+        await externalIntegration.setAiProvider(providerC.selector);
+        return value;
+      };
+      await selectWhileCleared({
+        externalIntegration: {
+          setAiProvider: async (selector) => {
+            if (selector === 'ext-dev-claude-provider-demo') {
+              // the first selection is not the one under test
+              await variable.setValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER, selector);
+              return selector;
+            }
+            return externalIntegration.setAiProvider(selector);
+          },
+          clearAiProviderSelection: (service) => externalIntegration.clearAiProviderSelection(service),
+        },
+      });
+      expect(await variable.getValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER)).to.equal(providerC.selector);
+    });
+  });
+
   it('should not undo a later selection of another provider when rolling back', async () => {
     // provider A is removed while its selection is being re-checked, and
     // provider B is selected successfully in the meantime: the rollback of
@@ -418,14 +493,14 @@ describe('externalIntegration.uninstall (ai provider cleanup)', () => {
   });
 
   it('should clear a selection written while the uninstall was running', async () => {
-    // setAiProvider validated the row before the uninstall deleted it and
-    // wrote the selector in the middle of the uninstall: the cleanup runs
-    // after the row deletion, so it catches that write too
+    // setAiProvider validated the row before the uninstall and wrote the
+    // selector in the middle of it: the cleanup also runs after the row
+    // deletion, so it catches that write too
     const { externalIntegration, variable, system } = buildSupervisor();
     const aiService = await seedAiService();
     const { getGladysBasePath } = system;
     system.getGladysBasePath = async () => {
-      await externalIntegration.setAiProvider(aiService.selector);
+      await variable.setValue(SYSTEM_VARIABLE_NAMES.AI_PROVIDER, aiService.selector);
       return getGladysBasePath();
     };
     await externalIntegration.uninstall(aiService.selector);

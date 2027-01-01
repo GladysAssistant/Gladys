@@ -62,6 +62,24 @@ describe('POST /api/v1/device (device being deleted in the background)', () => {
   });
 });
 
+describe('POST /api/v1/device (integration being uninstalled)', () => {
+  it('should not save a device in an integration whose last devices are being deleted', async () => {
+    const serviceId = 'a810b8db-6d04-4697-bed3-c4b72c996279';
+    const { uninstallsInProgress } = global.TEST_GLADYS_INSTANCE.externalIntegration;
+    uninstallsInProgress.add(serviceId);
+    try {
+      const res = await authenticatedRequest
+        .post('/api/v1/device')
+        .send({ name: 'Late device', external_id: 'late-device', service_id: serviceId })
+        .expect(409);
+      expect(res.body).to.have.property('error', 'EXTERNAL_INTEGRATION_UNINSTALL_IN_PROGRESS');
+    } finally {
+      uninstallsInProgress.delete(serviceId);
+    }
+    expect(await db.Device.findOne({ where: { external_id: 'late-device' } })).to.equal(null);
+  });
+});
+
 describe('GET /api/v1/device/:device_selector', () => {
   it('should get device by selector', async () => {
     await authenticatedRequest

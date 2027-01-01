@@ -1,7 +1,7 @@
 import { Component } from 'preact';
 import { connect } from 'unistore/preact';
 import { route } from 'preact-router';
-import { Text } from 'preact-i18n';
+import { Text, MarkupText } from 'preact-i18n';
 import { Link } from 'preact-router/match';
 import cx from 'classnames';
 import get from 'get-value';
@@ -10,6 +10,7 @@ import {
   getLocalizedText,
   getGithubRepoUrl,
   getRequestedHardwareClasses,
+  isUninstallInProgressError,
   TYPES_WITHOUT_DEVICE_SCREENS
 } from '../utils';
 import BackToIntegrationsLink from '../../../../../components/integration/BackToIntegrationsLink';
@@ -103,7 +104,7 @@ class ExternalIntegrationInstallPage extends Component {
   };
 
   install = async () => {
-    this.setState({ installStatus: RequestStatus.Getting });
+    this.setState({ installStatus: RequestStatus.Getting, uninstallInProgress: false });
     try {
       const storeSlug = `${this.props.owner}/${this.props.repo}`;
       const body = { store_slug: storeSlug };
@@ -126,7 +127,7 @@ class ExternalIntegrationInstallPage extends Component {
       }
     } catch (e) {
       console.error(e);
-      this.setState({ installStatus: RequestStatus.Error });
+      this.setState({ installStatus: RequestStatus.Error, uninstallInProgress: isUninstallInProgressError(e) });
     }
   };
 
@@ -142,7 +143,15 @@ class ExternalIntegrationInstallPage extends Component {
 
   render(
     props,
-    { storeIntegration, loadStatus, installStatus, detectedClasses = {}, grantedDevices = [], duplicateOfInstalled }
+    {
+      storeIntegration,
+      loadStatus,
+      installStatus,
+      uninstallInProgress,
+      detectedClasses = {},
+      grantedDevices = [],
+      duplicateOfInstalled
+    }
   ) {
     const language = get(props, 'user.language') || 'en';
     const manifest = (storeIntegration && storeIntegration.manifest) || {};
@@ -354,7 +363,11 @@ class ExternalIntegrationInstallPage extends Component {
                             )}
                             {installStatus === RequestStatus.Error && (
                               <div class="alert alert-danger">
-                                <Text id="integration.externalIntegration.install.installError" />
+                                {uninstallInProgress ? (
+                                  <MarkupText id="integration.externalIntegration.install.uninstallInProgress" />
+                                ) : (
+                                  <Text id="integration.externalIntegration.install.installError" />
+                                )}
                               </div>
                             )}
 

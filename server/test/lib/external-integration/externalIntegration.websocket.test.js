@@ -6,7 +6,7 @@ const WebSocket = require('ws');
 const { assert: sinonAssert, fake } = sinon;
 
 const db = require('../../../models');
-const { ExternalIntegrationUnavailableError, BadParameters } = require('../../../utils/coreErrors');
+const { ExternalIntegrationUnavailableError, BadParameters, NotFoundError } = require('../../../utils/coreErrors');
 const { SERVICE_STATUS, WEBSOCKET_MESSAGE_TYPES } = require('../../../utils/constants');
 const { buildSupervisor, seedExternalService } = require('./testUtils.test');
 
@@ -31,6 +31,19 @@ describe('externalIntegration.integrationConnected', () => {
     expect(serviceInDb.last_heartbeat).to.not.equal(null);
     externalIntegration.clearTimers(service.id);
     clearInterval(ws.integrationPingInterval);
+  });
+
+  it('should refuse the connection of an integration being uninstalled', async () => {
+    const service = await seedExternalService({ status: SERVICE_STATUS.STOPPED });
+    const { externalIntegration } = buildSupervisor();
+    externalIntegration.uninstallsInProgress.add(service.id);
+    try {
+      await externalIntegration.integrationConnected(service, buildFakeWs());
+      throw new Error('should have thrown');
+    } catch (e) {
+      expect(e).to.be.instanceOf(NotFoundError);
+    }
+    expect(externalIntegration.connections.has(service.id)).to.equal(false);
   });
 
   it('should not stack ping loops when the same socket re-authenticates', async () => {
