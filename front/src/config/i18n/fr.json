@@ -130,6 +130,31 @@
       "askAdmin": "Les calendriers arrivent dans Gladys par des intégrations de type « calendrier ». Demandez à un administrateur de cette instance Gladys d'en installer une, puis activez-la pour votre compte.",
       "browseCatalog": "Voir les intégrations de calendrier",
       "sharedCalendars": "Un autre membre du foyer peut aussi partager un de ses calendriers : il apparaîtra alors ici."
+    },
+    "legend": {
+      "label": "Calendriers",
+      "me": "Moi",
+      "unknownOwner": "Autre membre",
+      "shared": "Partagé avec le foyer",
+      "only": "Seul",
+      "onlyTitle": "N'afficher que ce calendrier",
+      "showAll": "Tout afficher",
+      "collapse": "Réduire la légende",
+      "expand": "Afficher la légende",
+      "hint": "Cliquez sur un calendrier pour le masquer, double-cliquez pour ne garder que lui.",
+      "hintTouch": "Touchez un calendrier pour le masquer, appui long pour ne garder que lui.",
+      "hiddenCount": {
+        "one": "1 calendrier masqué",
+        "other": "{{count}} calendriers masqués"
+      }
+    },
+    "eventDetails": {
+      "dayCount": {
+        "one": "1 jour",
+        "other": "{{count}} jours"
+      },
+      "inProgress": "En cours · fin {{relative}}",
+      "ended": "Terminé"
     }
   },
   "device": {
