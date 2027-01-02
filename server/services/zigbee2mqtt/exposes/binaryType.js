@@ -108,6 +108,14 @@ const names = {
       type: DEVICE_FEATURE_TYPES.SENSOR.BINARY,
     },
   },
+  // Some leak detectors publish the alarm as `water` instead of `water_leak`,
+  // e.g. the IAS zone water devices of zigbee-herdsman-converters.
+  water: {
+    feature: {
+      category: DEVICE_FEATURE_CATEGORIES.LEAK_SENSOR,
+      type: DEVICE_FEATURE_TYPES.SENSOR.BINARY,
+    },
+  },
   battery_low: {
     feature: {
       category: DEVICE_FEATURE_CATEGORIES.BATTERY_LOW,
