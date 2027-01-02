@@ -15,6 +15,10 @@ function mapUnit(deviceUnit, featureUnit) {
       return DEVICE_FEATURE_UNITS.HECTO_PASCAL;
     case 'ppm':
       return DEVICE_FEATURE_UNITS.PPM;
+    case 'ppb':
+      return DEVICE_FEATURE_UNITS.PPB;
+    case 'µg/m³':
+      return DEVICE_FEATURE_UNITS.MICROGRAM_PER_CUBIC_METER;
     case 'A':
       return DEVICE_FEATURE_UNITS.AMPERE;
     case 'V':
