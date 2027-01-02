@@ -245,5 +245,17 @@ describe('zigbee2mqtt numericType', () => {
         max: 5500,
       });
     });
+
+    it('should let the expose unit decide between µg/m³ and ppb devices', () => {
+      // Some devices override the preset unit to ppb (LifeControl MCLH-08, Tuya TS0601 air boxes):
+      // their readings must stay ppb, the µg/m³ ones must stay mass concentrations.
+      const { buildFeatures } = require('../../../../services/zigbee2mqtt/utils/features/buildFeatures');
+
+      const [µgFeature] = buildFeatures('aqara-voc', { type: 'numeric', name: 'voc', property: 'voc', access: 1, unit: 'µg/m³' });
+      assert.equal(µgFeature.unit, DEVICE_FEATURE_UNITS.MICROGRAM_PER_CUBIC_METER);
+
+      const [ppbFeature] = buildFeatures('lifecontrol-voc', { type: 'numeric', name: 'voc', property: 'voc', access: 1, unit: 'ppb' });
+      assert.equal(ppbFeature.unit, DEVICE_FEATURE_UNITS.PPB);
+    });
   });
 });
