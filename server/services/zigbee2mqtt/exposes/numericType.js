@@ -1116,7 +1116,8 @@ module.exports = {
       feature: {
         category: DEVICE_FEATURE_CATEGORIES.VOC_SENSOR,
         type: DEVICE_FEATURE_TYPES.VOC_SENSOR.DECIMAL,
-        unit: DEVICE_FEATURE_UNITS.PPB,
+        // zigbee2mqtt presets the voc expose with µg/m³, the values are mass concentrations
+        unit: DEVICE_FEATURE_UNITS.MICROGRAM_PER_CUBIC_METER,
         min: 0,
         max: 5500,
       },

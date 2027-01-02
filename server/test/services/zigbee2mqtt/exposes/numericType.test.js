@@ -233,4 +233,17 @@ describe('zigbee2mqtt numericType', () => {
       });
     });
   });
+  describe('VOC features', () => {
+    it('should keep the unit zigbee2mqtt publishes for voc (µg/m³, not ppb)', () => {
+      // zigbee-herdsman-converters presets the voc expose with .withUnit("µg/m³"):
+      // the values reaching Gladys are mass concentrations, not ppb.
+      assert.deepEqual(numericType.names.voc.feature, {
+        category: DEVICE_FEATURE_CATEGORIES.VOC_SENSOR,
+        type: DEVICE_FEATURE_TYPES.VOC_SENSOR.DECIMAL,
+        unit: DEVICE_FEATURE_UNITS.MICROGRAM_PER_CUBIC_METER,
+        min: 0,
+        max: 5500,
+      });
+    });
+  });
 });
