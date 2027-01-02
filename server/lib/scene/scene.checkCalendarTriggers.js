@@ -47,8 +47,14 @@ async function checkCalendarTriggers() {
       `Checking calendar trigger ${trigger.calendar_event_name_comparator} ${trigger.calendar_event_name} ${trigger.duration} ${trigger.unit}`,
     );
     const generatedDate = now.add(trigger.duration, trigger.unit);
-    const twentyFiveSecondBefore = new Date(generatedDate.valueOf() - 25 * 1000);
-    const twentyFiveSecondAfter = new Date(generatedDate.valueOf() + 25 * 1000);
+    // checkCalendarTriggers only runs from the "* * * * *" cron, at second 0 of every
+    // minute. Two ±25s windows centered one minute apart leave the seconds 26..34 of
+    // each minute permanently uncovered: an event starting there never fired. Tile the
+    // timeline instead — each tick matches [target - 59s, target + 1s), so consecutive
+    // windows are disjoint and cover every possible second exactly once, and an event
+    // still triggers exactly once.
+    const windowStart = new Date(generatedDate.valueOf() - 59 * 1000);
+    const windowEnd = new Date(generatedDate.valueOf() + 1 * 1000);
     const queryParams = {
       include: [
         {
@@ -65,8 +71,8 @@ async function checkCalendarTriggers() {
       ],
       where: {
         [trigger.calendar_event_attribute]: {
-          [Op.gte]: twentyFiveSecondBefore,
-          [Op.lte]: twentyFiveSecondAfter,
+          [Op.gte]: windowStart,
+          [Op.lt]: windowEnd,
         },
         '$calendar.selector$': {
           [Op.in]: trigger.calendars,
